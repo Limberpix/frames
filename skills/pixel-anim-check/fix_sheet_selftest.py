@@ -1,7 +1,8 @@
 """fix_sheet.py's own test, the case the tools are for: an image model's 10-pose idle sheet (6 times the game size,
 on a green key) whose mouth is missing in poses 2 and 9. --features lists the face's eyes and mouth; one run with
 the confirmed list brings the sheet onto the drawing's grid, draws the mouth back in frames 2 and 9, and checks
-clean: the fixed strip is the game-size idle, pixel for pixel.
+clean: the fixed strip is the game-size idle, pixel for pixel. A painted drawing (a tone of its own on every pixel)
+is brought onto the strip's palette and gives the same face.
 
     python fix_sheet_selftest.py        (or: python fix_sheet.py --selftest)
 """
@@ -12,6 +13,7 @@ import os
 import sys
 import tempfile
 
+import numpy as np
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -66,6 +68,20 @@ def run():
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             both = fs.main(base + ["--features", "--keep", keep])
         case("--features with --keep is a usage error", both == 2, both)
+
+        painted = pst._rgba(truth[0]).astype(int)          # every pixel a tone of its own: over 64 colours
+        i = np.arange(painted[..., 0].size).reshape(painted.shape[:2])
+        jitter = np.stack([i % 7 - 3, i // 7 % 7 - 3, i // 49 % 5 - 2], -1)
+        painted[..., :3] = np.clip(painted[..., :3] + jitter, 0, 255)
+        Image.fromarray(painted.astype(np.uint8), "RGBA").save(drawing)
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            listed = fs.main(base + ["--features"])
+        with open(os.path.join(d, "face_features.json"), encoding="utf-8") as fh:
+            found = json.load(fh)
+        kinds = sorted((f["kind"], f["blink"], f["keep"]) for f in found["features"])
+        case("a painted drawing is read on the strip's palette", listed == 0 and os.path.isfile(
+            os.path.join(d, "face_drawing.png")) and kinds == [("mark", False, True)] + [("mark", True, True)] * 2,
+            (listed, kinds))
     print("selftest:", "all hold" if ok else "FAILED")
     return ok
 

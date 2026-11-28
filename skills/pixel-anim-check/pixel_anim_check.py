@@ -35,8 +35,9 @@ optional. Options:
   --no-preview        print the same checks and motion tracks without rendering a PNG or GIF
   --features          list what must stay: the marks of the approved drawing (--ref, else the first frame) and the
                       pieces apart from it, numbered on <name>_features.png and written to <name>_features.json in
-                      --out. Name them, set "keep", add "transient" boxes for what comes and goes (a staff's spark);
-                      nothing is checked
+                      --out. With --eye the face's marks are kept and the rest listed unkept; without it the marks
+                      the frames hold in most poses. Name them, set "keep", add "transient" boxes for what comes and
+                      goes (a staff's spark); nothing is checked
   --keep PATH         that list, confirmed: every kept feature must show on every frame (keep, in place of lostmark),
                       and a piece wholly inside a transient box is no apart fault
   --json PATH         also write the findings as JSON: each fault and warning with its rule, its loop, the frames it
@@ -163,6 +164,7 @@ animated creatures, with 15 accept or reject judgements on them by one reviewer;
 stated in each function. No source gives a pixel threshold for judder: rerun the check on every animation you have
 accepted whenever a threshold changes."""
 import colorsys
+import copy
 import json
 import math
 import os
@@ -1493,18 +1495,19 @@ class _PoseFault(str):
 
 
 def lostmark(loops, spec):
-    """The redrawn style: marks drawn inside a patch of one colour (a mouth on a face, a stud on a coat) that vanish
-    in some poses. Every patch of one colour of PATCH_MIN px and PATCH_FRAC of the figure or more in the first pose
-    is followed through the distinct poses: in each, the patch of its colour nearest its last place, within
-    PATCH_REACH of the figure's height and within PATCH_SIZE times its last size either way (a patch not found in
-    some pose is let go). Its marks are voted on by the poses (_lost_marks): each mark is followed by its place on
-    the patch, and one kept by LOST_HAVE of the poses and missing in the others is lost there, even in one frame.
-    A mark of the eye colour lost in fewer than LOST_RUNS separate runs of poses is a blink and passes. With a keep
-    list (--keep) kept() judges what the user said must stay instead.
+    """The redrawn style: marks drawn inside a patch of one colour (a mouth on a face, a stud on a coat) that vanish in
+    some poses. Every patch of one colour of PATCH_MIN px and PATCH_FRAC of the figure or more in the first pose is
+    followed through the distinct poses: in each, the patch of its colour nearest its last place, within PATCH_REACH of
+    the figure's height and within PATCH_SIZE times its last size either way. A pose where it is not found does not
+    vote; a patch found in fewer than LOST_HAVE of the poses is let go. Its marks are voted on by the poses
+    (_lost_marks): each mark is followed by its place on the patch, and one kept by LOST_HAVE of the poses and missing
+    in the others is lost there, even in one frame. A mark of the eye colour lost in fewer than LOST_RUNS separate runs
+    of poses is a blink and passes. With a keep list (--keep) kept() judges what the user said must stay instead.
     Tried on: the generated wizard idle the user judged, whose mouth they saw missing in poses 9, 10, 13 and 15: it
     names the mouth in exactly those, and two of the robe's gold stars lost in some poses (seen on crops). The hat's
     yellow specks sit across the hat's shades and close in no one patch: spots finds those. The two cut-out wizard
-    idles, the showcase's nine loops, the fighter and six test creatures: nothing. Not proven beyond these."""
+    idles, the showcase's nine loops, the fighter and six test creatures: nothing. On six Codex sheets with marks erased
+    in chosen frames (tests/known_losses.py) it names 36 of 53 erased frames and one other. Not proven beyond these."""
     out = []
     for a, frames in loops.items():
         if a in spec.actions:
@@ -1537,22 +1540,22 @@ def lostmark(loops, spec):
                     near = [(math.dist(ce, last[1]), y_, x_, ce) for y_, x_, ce in found[i].get(c, [])
                             if 1 / PATCH_SIZE <= len(y_) / last[0] <= PATCH_SIZE]
                     near = [t for t in near if t[0] <= reach]
-                    if not near:
-                        track = None
-                        break
+                    if not near:                          # not found in this pose: it does not vote there
+                        track.append(None)
+                        continue
                     _, y_, x_, ce = min(near, key=lambda t: t[0])
                     track.append((y_, x_))
                     last = (len(y_), ce)
-                if not track:
+                if sum(t is not None for t in track) < LOST_HAVE * len(P):
                     continue
                 least_mark = max(1, round(height / MARK_SCALE))
-                for gone, place, size, eye, shown in _lost_marks(track, P, eye_codes, rgbs.get(c), rgbs, least_mark,
-                                                                 ink):
+                for gone, place, size, eye, shown, have in _lost_marks(track, P, eye_codes, rgbs.get(c), rgbs,
+                                                                       least_mark, ink):
                     times = sum(1 for i in gone if (i - 1) % len(P) not in gone)
                     if eye and times < LOST_RUNS:                 # an eye closing once or twice is a blink
                         continue
                     line = (f"lostmark: {a} the {'eye' if eye else 'mark'} inside a patch at row {place[0]}, column "
-                            f"{place[1]} (a mouth on a face, a stud on a coat: {size} px, in {len(P) - len(gone)} "
+                            f"{place[1]} (a mouth on a face, a stud on a coat: {size} px, in {have} "
                             f"of {len(P)} poses) vanishes in {', '.join(_pose_ref(a, runs, i, n) for i in gone)}: a "
                             f"generated frame dropping it. Draw it on every pose")
                     out.append(_PoseFault(line, a, (runs[i] for i in gone), row=place[0], column=place[1], px=size,
@@ -1561,17 +1564,21 @@ def lostmark(loops, spec):
 
 
 def _lost_marks(track, P, eye_codes, patch_rgb, rgbs, least, ink=()):
-    """The marks a tracked patch closes in, voted on by its poses: [(poses without it, (row, column) where it is
-    first, its px there, whether it is the eye, the first pose showing it)]. A mark is a piece of what the patch
-    closes in (_enclosed_mask) of least px or more, its commonest colour MARK_CONTRAST or more off the patch's in
-    some channel (air counts: a hole; a grain speck or a shading tone is a near tone), placed by its offset from the
-    patch's centre; a pose has it when one of its pieces lies within MARK_REACH of the patch's radius of that place.
-    A mark kept by LOST_HAVE of the poses and missing in the others is lost there. A patch closing in over MARK_MOST
-    marks a pose (a texture) is not read. The outline touching the patch closes in too, so a mark must have
-    MARK_ON_PATCH of its rim on the patch itself and be at most MARK_SIZE of the patch (not a lock of hair the line
-    walls off)."""
+    """The marks a tracked patch closes in, voted on by its poses: [(poses without it, (row, column) where it is first,
+    its px there, whether it is the eye, the first pose showing it, how many poses show it)]. A pose where the patch was
+    not found (None in the track) does not vote. A mark is a piece of what the patch closes in (_enclosed_mask) of least
+    px or more, its commonest colour MARK_CONTRAST or more off the patch's in some channel (air counts: a hole; a grain
+    speck or a shading tone is a near tone), placed by its offset from the patch's centre; a pose has it when one of its
+    pieces lies within MARK_REACH of the patch's radius of that place. A mark kept by LOST_HAVE of the poses and missing
+    in the others is lost there. A patch closing in over MARK_MOST marks a pose (a texture) is not read. The outline
+    touching the patch closes in too, so a mark must have MARK_ON_PATCH of its rim on the patch itself and be at most
+    MARK_SIZE of the patch (not a lock of hair the line walls off)."""
     holes = []
-    for i, (ys, xs) in enumerate(track):
+    for i, got in enumerate(track):
+        if got is None:                                   # the patch not found in this pose: no vote
+            holes.append(None)
+            continue
+        ys, xs = got
         y0, x0, m = _enclosed_mask(ys, xs, P[i], _outline(P[i], ink))
         plain = _enclosed_mask(ys, xs)[2]
         cy, cx = ys.mean(), xs.mean()
@@ -1590,12 +1597,14 @@ def _lost_marks(track, P, eye_codes, patch_rgb, rgbs, least, ink=()):
             pieces.append(((hy.mean() - cy, hx.mean() - cx), (int(hy.min()), int(hx.min())), len(hy),
                            bool(eye_codes & set(codes))))
         holes.append(pieces)
-    if not holes or statistics.median(len(h) for h in holes) > MARK_MOST:
+    known = [i for i, h in enumerate(holes) if h is not None]
+    if not known or statistics.median(len(holes[i]) for i in known) > MARK_MOST:
         return []
-    reach = max(1.5, MARK_REACH * math.sqrt(statistics.median(len(ys) for ys, _ in track) / math.pi))
+    radius = math.sqrt(statistics.median(len(t[0]) for t in track if t is not None) / math.pi)
+    reach = max(1.5, MARK_REACH * radius)
     marks = []                                            # [offset, {pose: piece}]
-    for i, pieces in enumerate(holes):
-        free = list(pieces)
+    for i in known:
+        free = list(holes[i])
         for mark in marks:
             near = [(math.dist(p[0], mark[0]), p) for p in free]
             near = [t for t in near if t[0] <= reach]
@@ -1606,10 +1615,10 @@ def _lost_marks(track, P, eye_codes, patch_rgb, rgbs, least, ink=()):
         marks += [[p[0], {i: p}] for p in free]
     out = []
     for offset, seen in marks:
-        gone = [i for i in range(len(P)) if i not in seen]
-        if gone and len(seen) >= LOST_HAVE * len(P):
+        gone = [i for i in known if i not in seen]
+        if gone and len(seen) >= LOST_HAVE * len(known):
             first = seen[min(seen)]
-            out.append((gone, first[1], first[2], any(p[3] for p in seen.values()), min(seen)))
+            out.append((gone, first[1], first[2], any(p[3] for p in seen.values()), min(seen), len(seen)))
     return out
 
 
@@ -1630,69 +1639,187 @@ def _contrast(p, q):
     return max(abs(u - v) for u, v in zip(p, q))
 
 
-def _pose_marks(p, ink, rgbs, eye_codes, most=MARK_MOST):
-    """Every mark a patch of one colour closes in, in one pose (an int array): [{"box": (top, left, bottom, right),
-    "centre", "px", "code" (0: a hole), "eye", "pixels": [(row, column)]}], read as lostmark reads them
-    (MARK_CONTRAST, MARK_SCALE, MARK_ON_PATCH, MARK_SIZE). A patch closing in over most marks (a texture) gives
-    none; most=None reads them all (kept() looks for one feature at its place, so a shaded face's specks do not
-    hide its mouth)."""
+def _flood(m, y, x):
+    """(ys, xs): the 4-connected piece of a boolean array holding pixel (y, x)."""
+    H, W = m.shape
+    seen = np.zeros_like(m, bool)
+    seen[y, x] = True
+    stack, ys, xs = [(y, x)], [], []
+    while stack:
+        cy, cx = stack.pop()
+        ys.append(cy)
+        xs.append(cx)
+        for ny, nx in ((cy + 1, cx), (cy - 1, cx), (cy, cx + 1), (cy, cx - 1)):
+            if 0 <= ny < H and 0 <= nx < W and m[ny, nx] and not seen[ny, nx]:
+                seen[ny, nx] = True
+                stack.append((ny, nx))
+    return np.array(ys), np.array(xs)
+
+
+def _pose_marks(p, ink, rgbs, eye_codes, most=MARK_MOST, patches=None):
+    """Every mark a patch closes in, in one pose (an int array): [{"box": (top, left, bottom, right), "centre", "px",
+    "code" (its commonest colour; 0: a hole), "eye", "pixels": [(row, column)], "patch": the index of the patch
+    closing it in, in patches (a list, filled with each patch read as (ys, xs))}] (MARK_CONTRAST, MARK_SCALE,
+    MARK_ON_PATCH, MARK_SIZE). A patch is a piece of one colour of PATCH_MIN px and PATCH_FRAC of the figure or more,
+    grown 4 ways over its near tones (under MARK_CONTRAST off its own colour in every channel, never chained): a model
+    paints a face in three skins, and a mouth closed in by the commonest skin alone opened onto the hair at a cheek
+    the model drew in another skin (a Codex wizard). A mark is an 8-connected piece of what the patch closes in, so
+    an eye drawn as two pixels touching at a corner is one mark and not two (the one left after the other was erased
+    stood in for it). Patches are read biggest first, and a piece one patch has read is not read again. A patch
+    closing in over most marks (a texture) gives none; most=None reads them all (kept() looks for one feature at its
+    place, so a shaded face's specks do not hide its mouth). lostmark reads patches of one colour (_lost_marks)."""
     rows = np.nonzero(p.any(1))[0]
     if not len(rows):
         return []
     least_patch = max(PATCH_MIN, PATCH_FRAC * int((p > 0).sum()))
     least = max(1, round(int(rows.max() - rows.min() + 1) / MARK_SCALE))
     line = _outline(p, ink)
-    out = []
-    for c in np.unique(p):
-        if c == 0 or c in ink:
+    codes = [int(c) for c in np.unique(p) if c and c not in ink]
+    lut = np.full((int(p.max()) + 1, 3), 1 << 20, np.int64)   # air and ink are near no tone
+    for c in codes:
+        lut[c] = rgbs[c][:3]
+    tones = lut[p]
+    seeds = sorted(((ys, xs, c) for c in codes for ys, xs in _comps4(p == c) if len(ys) >= least_patch),
+                   key=lambda s: -len(s[0]))
+    grown, read, out = {}, np.zeros(p.shape, bool), []
+    for sy, sx, c in seeds:
+        if c in grown and grown[c][sy[0], sx[0]]:        # this colour's grown patch already read
             continue
-        for ys, xs in _comps4(p == c):
-            if len(ys) < least_patch:
+        ys, xs = _flood(np.abs(tones - lut[c]).max(-1) < MARK_CONTRAST, sy[0], sx[0])
+        grown.setdefault(c, np.zeros(p.shape, bool))[ys, xs] = True
+        if patches is None:
+            patches = []
+        patches.append((ys, xs))
+        y0, x0, m = _enclosed_mask(ys, xs, p, line)
+        plain = _enclosed_mask(ys, xs)[2]
+        got = []
+        for hy, hx in _blobs(m):
+            if len(hy) < LINE_MARK and not plain[hy, hx].all():   # walled in by the outline: shading
                 continue
-            y0, x0, m = _enclosed_mask(ys, xs, p, line)
-            plain = _enclosed_mask(ys, xs)[2]
-            got = []
-            for hy, hx in _comps4(m):
-                if len(hy) < LINE_MARK and not plain[hy, hx].all():   # walled in by the outline: shading
-                    continue
-                hy, hx = hy + y0, hx + x0
-                codes = p[hy, hx].tolist()
-                commonest = max(set(codes), key=codes.count)
-                if len(hy) < least or (commonest and _contrast(rgbs[commonest], rgbs[c]) < MARK_CONTRAST):
-                    continue
-                if len(hy) > MARK_SIZE * len(ys) or _on_patch(hy, hx, ys, xs) < MARK_ON_PATCH:
-                    continue
-                got.append({"box": (int(hy.min()), int(hx.min()), int(hy.max()), int(hx.max())),
-                            "centre": (float(hy.mean()), float(hx.mean())), "px": len(hy), "code": int(commonest),
-                            "eye": bool(eye_codes & set(codes)), "pixels": list(zip(hy.tolist(), hx.tolist()))})
-            if most is None or len(got) <= most:          # more is a texture
-                out += got
+            hy, hx = hy + y0, hx + x0
+            if read[hy, hx].any():
+                continue
+            codes_in = p[hy, hx].tolist()
+            commonest = max(set(codes_in), key=codes_in.count)
+            if len(hy) < least or (commonest and _contrast(rgbs[commonest], rgbs[c]) < MARK_CONTRAST):
+                continue
+            if len(hy) > MARK_SIZE * len(ys) or _on_patch(hy, hx, ys, xs) < MARK_ON_PATCH:
+                continue
+            got.append({"box": (int(hy.min()), int(hx.min()), int(hy.max()), int(hx.max())),
+                        "centre": (float(hy.mean()), float(hx.mean())), "px": len(hy), "code": int(commonest),
+                        "eye": bool(eye_codes & set(codes_in)), "pixels": list(zip(hy.tolist(), hx.tolist())),
+                        "patch": len(patches) - 1})
+        if most is None or len(got) <= most:              # more is a texture
+            for g in got:
+                read[tuple(np.array(g["pixels"]).T)] = True
+            out += got
     return out
 
 
-def features(ref, spec):
+def _merged(marks, reach):
+    """Marks whose centres are within reach of each other (chained) joined into one: the keep check looks reach
+    from a feature's place, so two features nearer than that fight over the one mark a frame draws there (a Codex
+    wizard's nose and mouth, 2.5 px apart on the drawing, and one mark between them on each frame: the nose took it
+    and the mouth was named missing in 6 frames of 8)."""
+    groups = [[m] for m in marks]
+    joined = True
+    while joined:
+        joined = False
+        for i in range(len(groups)):
+            for j in range(i + 1, len(groups)):
+                if any(math.dist(p["centre"], q["centre"]) <= reach for p in groups[i] for q in groups[j]):
+                    groups[i] += groups.pop(j)
+                    joined = True
+                    break
+            if joined:
+                break
+    out = []
+    for g in groups:
+        big = max(g, key=lambda m: m["px"])
+        pixels = [q for m in g for q in m["pixels"]]
+        ys, xs = [q[0] for q in pixels], [q[1] for q in pixels]
+        out.append(dict(big, box=(min(ys), min(xs), max(ys), max(xs)), px=len(pixels), pixels=pixels,
+                        eye=any(m["eye"] for m in g), patches={m["patch"] for m in g}))
+    return out
+
+
+def _held(loops, spec, found):
+    """{feature id: the share of the distinct poses the keep check finds it in}, every mark of found judged at once
+    (kept()), over the loops that are not actions."""
+    marks = [dict(f, keep=True) for f in found["features"] if f["kind"] == "mark"]
+    if not marks:
+        return {}
+    judge = copy.copy(spec)
+    judge.keep = read_keep(dict(found, features=marks))
+    poses = {a: len(_same_runs(_arrays(fr, spec, {})[0])) for a, fr in loops.items() if a not in spec.actions}
+    total = sum(poses.values())
+    gone = {f["id"]: 0 for f in marks}
+    for line in kept({a: loops[a] for a in poses}, judge):
+        gone[line.detail["feature"]] += len(line.runs)
+    return {k: 1 - v / total for k, v in gone.items()} if total else {}
+
+
+def features(ref, spec, loops=None):
     """The keep list's candidates, read from the approved drawing (a frame): {"size": [w, h], "anchor": [row,
-    column], "features": [...], "transient": []}. Each feature {"id", "name": "", "keep", "kind", "box": [top, left,
-    bottom, right], "px", "colour", "blink"}: kind "mark" is a mark a patch closes in (a mouth, an eye, a stud, as
-    lostmark reads them), kept; kind "piece" is a small piece apart from the figure (a mote, a spark), not kept, as
-    most are effects. blink: the mark is the eye colour, and may close once or twice a loop. The user names them,
-    flips keep, and lists in "transient" the boxes where things come and go on purpose; then --keep judges it."""
+    column], "features": [...], "transient": [], "ticked": how keep was set}. Each feature {"id", "name": "", "keep",
+    "kind", "box": [top, left, bottom, right], "px", "colour", "blink"}: kind "mark" is a mark a patch closes in (a
+    mouth, an eye, a stud: _pose_marks), marks nearer each other than the keep check's reach joined into one
+    (_merged); kind "piece" is a small piece apart from the figure (a mote, a spark), not kept, as most are effects.
+    blink: the mark is the eye colour, and may close once or twice a loop. What is kept: what must not be lost is
+    the face, not a speck on a robe. With the eye (spec.eye found on the drawing, _eye_piece) the face is the patches
+    the eye touches or sits in, and their marks are kept and the rest listed unkept, whatever the frames show (on a
+    Codex fighter sheet the model drops an eye in 4 frames of 8, and a majority would have unkept that eye; a share
+    of the figure's height from the eye took a tall wizard's hat and collar marks in, as its face is a third of a
+    chibi's). Without it, given the loops, a mark the frames hold in LOST_HAVE of their poses, all judged at once
+    (_held), is kept; with neither, every mark.
+    The user names them, flips keep, and lists in "transient" the boxes where things come and go on purpose; then
+    --keep judges it."""
     keys = {}
     (a,), ink = _arrays([ref], spec, keys)
     colour_of = {code: colour for colour, code in keys.items()}
     rgbs = {code: spec.rgb(colour) for colour, code in keys.items()}
     eye_codes = {keys[spec.eye]} if spec.eye in keys else set()
-    found = [{"kind": "mark", "box": list(m["box"]), "px": m["px"], "colour": colour_of.get(m["code"]),
-              "blink": m["eye"]} for m in _pose_marks(a, ink, rgbs, eye_codes)]
+    rows = np.nonzero(a.any(1))[0]
+    height = int(rows.max() - rows.min() + 1) if len(rows) else 1
+    patches = []
+    marks = _merged(_pose_marks(a, ink, rgbs, eye_codes, patches=patches), max(2.0, KEEP_REACH * height))
+    found = [{"kind": "mark", "box": [int(v) for v in m["box"]], "px": m["px"], "colour": colour_of.get(m["code"]),
+              "blink": m["eye"], "patches": m["patches"]} for m in marks]
     pieces = sorted(_blobs(a > 0), key=lambda b: len(b[0]))
     for ys, xs in pieces[:-1]:                            # the biggest piece is the figure
         codes = a[ys, xs].tolist()
         found.append({"kind": "piece", "box": [int(ys.min()), int(xs.min()), int(ys.max()), int(xs.max())],
                       "px": len(ys), "colour": colour_of[max(set(codes), key=codes.count)], "blink": False})
     found.sort(key=lambda f: (f["box"][0], f["box"][1]))
-    feats = [{"id": i + 1, "name": "", "keep": f["kind"] == "mark", **f} for i, f in enumerate(found)]
-    return {"size": [int(a.shape[1]), int(a.shape[0])], "anchor": [round(v, 2) for v in _anchor(a)],
-            "features": feats, "transient": []}
+    eye = _eye_piece(ref, spec) if eye_codes else None
+    if eye is not None:
+        pieces_of_eye = _blobs(a == keys[spec.eye])
+        ey, ex = min(pieces_of_eye, key=lambda q: math.dist((q[0].mean(), q[1].mean()), eye))
+        reach = max(2.0, KEEP_REACH * height)
+        near_eye = np.zeros(a.shape, bool)
+        near_eye[ey, ex] = True
+        near_eye = _dilate(near_eye, math.ceil(reach))
+        face = {i for i, (ys, xs) in enumerate(patches) if near_eye[ys, xs].any()}
+        face |= {q for m in marks if m["eye"] for q in m["patches"]}       # the eye a patch closes in
+        ticked = (f"the face: the marks of the patches within {reach:.0f} px of the eye at row {eye[0]:.0f}, column "
+                  f"{eye[1]:.0f}")
+        if len(pieces_of_eye) > 1 and not spec.eye_at:
+            ticked += (f" (the eye colour shows in {len(pieces_of_eye)} pieces and the biggest was taken: if that is "
+                       f"not the eye, give --eye-at X,Y)")
+        keep = [f["kind"] == "mark" and bool(f["patches"] & face) for f in found]
+    else:
+        ticked = "every mark"
+        keep = [f["kind"] == "mark" for f in found]
+    feats = [{"id": i + 1, "name": "", "keep": k, **{n: v for n, v in f.items() if n != "patches"}}
+             for i, (f, k) in enumerate(zip(found, keep))]
+    out = {"size": [int(a.shape[1]), int(a.shape[0])], "anchor": [round(v, 2) for v in _anchor(a)],
+           "features": feats, "transient": [], "ticked": ticked}
+    if eye is None and loops:
+        held = _held(loops, spec, out)
+        for f in feats:
+            f["keep"] = f["kind"] == "mark" and held.get(f["id"], 0) >= LOST_HAVE
+        out["ticked"] = f"the marks the frames hold in {LOST_HAVE:.0%} of their poses (give --eye to keep the face)"
+    return out
 
 
 def read_keep(raw):
@@ -4045,13 +4172,13 @@ def main(argv):
                 if any(os.path.exists(t) and os.path.exists(src) and os.path.samefile(t, src) for src in sources):
                     raise ValueError(f"--features would write over an input: {t}")
             drawing = ref if ref is not None else next(iter(loops.values()))[0]
-            found = features(drawing, spec)
+            found = features(drawing, spec, loops)
             with open(targets[0], "w", encoding="utf-8", newline="\n") as fh:
                 json.dump(found, fh, indent=1)
                 fh.write("\n")
             features_png(drawing, found, targets[1])
             where = "the approved drawing" if ref is not None else "the first frame"
-            print(f"{name}: {len(found['features'])} feature(s) on {where}")
+            print(f"{name}: {len(found['features'])} feature(s) on {where}; kept: {found['ticked']}")
             for f in found["features"]:
                 blink = " (the eye: may blink)" if f["blink"] else ""
                 print(f"  {f['id']}: {'kept' if f['keep'] else 'not kept'} {f['kind']} at row {f['box'][0]}, column "

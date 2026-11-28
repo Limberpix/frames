@@ -14,15 +14,17 @@ The check is itself tested (step 4). A check that is run only for show, or that 
 **A sheet an image model drew** (a grid of poses on a flat background) goes through `fix_sheet.py` in two runs:
 
 ```sh
-python -I ${CLAUDE_SKILL_DIR}/fix_sheet.py sheet.png --ref drawing.png --features --out out --name idle
+python -I ${CLAUDE_SKILL_DIR}/fix_sheet.py sheet.png --ref drawing.png --features --eye "#495d89" --out out --name idle
 python -I ${CLAUDE_SKILL_DIR}/fix_sheet.py sheet.png --ref drawing.png --keep out/idle_features.json --fps 8 --out out --name idle
 ```
 
-The first lists what must stay (section 1, the keep list): show `out/idle_features.png` to the user, name the kept
-marks, set `"keep": false` on shading and texture, and add `"transient"` boxes where effects come and go. The second
-prepares the sheet (1a), draws back the kept marks the frames dropped (1b) and checks the result. Show the user
-`out/idle_repair.png` and the GIF; report what was repaired, what was skipped and why, and what the check still
-names. Do not call the sheet fixed from the exit code alone.
+The first lists what must stay (section 1, the keep list): show `out/idle_features.png` to the user. What matters
+is the face (the mouth, the eyes), not a speck on a robe: with `--eye` (the eye's colour on the drawing; with
+`--eye-at X,Y` when that colour shows elsewhere too, as the list's line then says) the face's marks come kept and
+the rest unkept. Confirm the kept ones with the user, name them, and add `"transient"` boxes where effects come and
+go. The second prepares the sheet (1a), draws back the kept marks the frames dropped (1b) and checks the result.
+Show the user `out/idle_repair.png` and the GIF; report what was repaired, what was skipped and why, and what the
+check still names. Do not call the sheet fixed from the exit code alone.
 
 **0 faults means no listed defect was found, not that the motion is good.** Never report a fault count, or a count
 going down, as the animation's quality. In one test (one viewer, one character: a cloaked wizard whose partly lined
@@ -162,8 +164,13 @@ python -I ${CLAUDE_SKILL_DIR}/pixel_anim_check.py --loop idle=idle.png --loop mo
 - **A keep list says what must stay, and what may come and go.** A spark leaving a staff, a twinkle, a mote is
   meant to vanish; the mouth and the eyes are not. Pixels alone cannot tell them apart, so ask the user:
   1. `--features` (with `--ref`, else the first frame) lists the candidates and checks nothing: each mark a patch
-     closes in (an eye, a mouth, a stud; kept) and each small piece apart from the figure (a spark, a mote; not
-     kept), numbered on `<name>_features.png` and written to `<name>_features.json` in `--out`.
+     closes in (an eye, a mouth, a stud; a patch is a colour and its near tones, so a face painted in three skins
+     still closes in its mouth; marks nearer each other than the keep check's reach are one) and each small piece
+     apart from the figure (a spark, a mote; not kept), numbered on `<name>_features.png` and written to
+     `<name>_features.json` in `--out`. Kept: with `--eye`, the marks of the patches near the eye (the face), the
+     rest unkept, whatever the frames show (a model that drops an eye in half the frames must not untick it);
+     without it, the marks the frames hold in most poses. `fix_sheet.py` reads a painted drawing (over 64 colours)
+     brought onto the strip's palette (`<name>_drawing.png`), and the eye colour likewise.
   2. Show the picture to the user. Name what they keep, set `"keep": false` on what is shading or texture, and add
      `"transient": [{"name": "staff spark", "box": [top, left, bottom, right]}]` for the places where things come
      and go on purpose (boxes on the drawing's pixels).
@@ -171,13 +178,16 @@ python -I ${CLAUDE_SKILL_DIR}/pixel_anim_check.py --loop idle=idle.png --loop mo
      not (it takes `lostmark`'s place), an eye-coloured one may blink once or twice, and a piece wholly inside a
      transient box is no `apart` fault. On the generated wizard idle, the mouth's frames are exactly the four its
      reviewer named, and the staff's sparkles, 16 `apart` faults without a list, give none.
-  - Measured on six idle sheets an image model drew (two characters, `tests/known_losses.py`: a mark erased in
-    chosen frames of the real frames): `keep` named 52 of 53 erased frames and no other; `lostmark` alone, 34 of 53
-    and one other; the repair put the mark back, as the keep check reads it, in 51 of 53.
+  - Measured on six idle sheets an image model drew (two characters, `tests/known_losses.py`: each mark of the
+    first frame erased in chosen frames of the real frames): `keep` named 172 of 178 erased frames and no other;
+    the repair put the mark back, as the keep check reads it, in 151 of 178. On the painted wizard, the drawing's
+    face (its nose and mouth, one feature) is proposed and kept on all three sheets, and nothing else is.
   - Its limits: a feature is looked for near its place moved with the whole figure (4 % of the figure's height),
-    so a part swinging on its own (a cape) is not followed; a painted drawing with no one-colour patches gives no
-    marks (use a frame of the sheet); the list proposes shading and texture marks too, which is why the user
-    confirms it.
+    so a part swinging on its own (a cape) is not followed, and marks closer than that are one feature: on a
+    160 px wizard whose face has three 2-px marks within 4 px, the face is followed, not its mouth alone. A mark is
+    read only where its patch closes it in: an eye against the hair line (a Codex fighter's) is not proposed. On a
+    small painted face the model often redraws the mouth in another colour and 2-3 px off: `lostmark` alone then
+    misses it (2 of 12 on the wizard sheets) and the keep list finds it.
 - `--json PATH` also writes the findings as data: each fault and warning with its rule, its loop, the 0-based
   frames it names and its text; a `lostmark` finding adds the mark's place (top-left row and column) and size, a
   `spots` finding its group and marks. A repair step reads this instead of the printed lines.

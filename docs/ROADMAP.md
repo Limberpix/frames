@@ -18,7 +18,7 @@ A rule is kept because it helps find or repair such a loss, not because it is al
 |---|---|---|
 | **Finding** | `pixel-anim-check --style redrawn`: `lostmark` (a mark inside a patch, such as a mouth, gone in some poses), `spots` (marks placed on the approved drawing), `gaps`, `apart`, `eye`, `palette`, `mark`, `vanish`. On a generated wizard idle it names the mouthless poses (9, 10, 13, 15) and the hat's lost specks exactly as the viewer did. Motion checks only warn in this style | Finding a loss without a reference or hand-placed marks; scale, colour and anchor drift as faults; a part changing sides; machine-readable output; a quieter report (one `outline` warning a frame today) |
 | **Repairing** | `repair_sheet.py`: a lost mark drawn back from the nearest frame that has it, every other frame left as it is, a log and a before-and-after picture. `prepare_sheet.py`: a generated sheet keyed out, split, scaled, anchored and brought onto the drawing's grid | Lost pieces, outline gaps and colour drift repaired |
-| **Measuring** | One labelled sample (the generated wizard idle, 32 per-frame judgements). `tests/known_losses.py`: marks erased in chosen frames of real generated frames; on six Codex sheets of two characters `keep` found 52 of 53 with no extra frame, `lostmark` 34 of 53, the repair 51 of 53 | Losses labelled by a person on real sheets; the sheets in CI |
+| **Measuring** | One labelled sample (the generated wizard idle, 32 per-frame judgements). `tests/known_losses.py`: marks erased in chosen frames of real generated frames; on six Codex sheets of two characters `keep` found 172 of 178 with no extra frame, the repair 151 of 178 | Losses labelled by a person on real sheets; the sheets in CI |
 
 ## 1. Purpose and rules
 
@@ -50,8 +50,16 @@ A rule is kept because it helps find or repair such a loss, not because it is al
   Done: `--features`, `--keep`, `transient` boxes.
 - [ ] Follow a kept feature on its own part. It is looked for near its place moved with the whole figure, so a
   mark on a cape swinging on its own is lost from view.
-- [ ] Read marks on a painted drawing (thousands of colours, no one-colour patch), and propose fewer shading and
-  texture marks.
+- [x] Read marks on a painted drawing (thousands of colours, no one-colour patch), and propose fewer shading and
+  texture marks. `fix_sheet.py` brings a painted drawing onto the strip's palette; a patch is a colour and its near
+  tones, so a face painted in several skins closes in its mouth; with `--eye` the face's marks are kept and the
+  rest (robe stars, shading) listed unkept, without it the marks most frames hold. On the three wizard sheets the
+  face (nose and mouth, one feature) is proposed and kept, and nothing else.
+- [ ] A mark against its patch's edge: an eye under the hair line (a Codex fighter's: its white and pupil touch the
+  hair) is not closed in, so it is never proposed. What must not be lost includes it.
+- [ ] Follow the face on its own: kept features are looked for 4 % of the figure's height from their place, moved
+  with the whole figure, so on a 160 px wizard three 2-px face marks within 4 px are one feature and the mouth alone
+  is not told from the nose.
 - [x] `--json` and `findings()`: each finding with its rule, loop, frames and text; a lost mark's place and size.
 - [ ] A region (a mask or a box) for every rule, not only `lostmark` and `spots`.
 
@@ -91,9 +99,19 @@ pixel-identical.
   must be found in exactly those frames and repaired.
 - [x] Known losses on real generated frames (`tests/known_losses.py`): a mark erased in chosen frames of a sheet an
   image model drew, so the model's noise is real and the answer known. Six Codex sheets (a painted 160 px wizard,
-  a 48x64 fighter): `keep` 52 of 53 with no extra frame; `lostmark` 34 of 53 (0 of 12 on the wizard, whose face
-  patch splits from frame to frame); the repair 51 of 53, the drawing overlapping the erased mark by 23-85 %.
+  a 48x64 fighter): `keep` 172 of 178 with no extra frame; the repair 151 of 178 (each mark of frame 0; before
+  patches took in near tones, 53 cases: `keep` 52, `lostmark` 36 and one extra, the repair 51). What the fighter's
+  frame 0 gives are hair specks and an ear, not its eye (see section 2).
 - [ ] Real sheets from image models, each frame labelled by a person ("frame 9: no mouth"). Measured: losses missed,
   false alarms, and repairs the person accepts when the loop plays.
-- [ ] `lostmark` on a painted face: follow a face patch that splits between frames, and read candidates on a
-  shaded face (on one of the wizard sheets frame 0 gave none).
+- [x] A pose where a patch is not found (the face split or recoloured there) no longer drops the patch: it does not
+  vote. On the wizard sheets this took the vote from 0 to 2 of 12, and on the generated idle it added one more lost
+  mark (gold stars on the collar, not yet judged by a person).
+- [ ] `lostmark` on a painted face. Measured: the wizard's face patch is followed in every pose; what the vote misses
+  is the mouth itself, which the model redraws in another colour (brown, a pale green, a skin shade) and 2-3 px
+  away from frame to frame, while the vote follows a mark within 1.5 px. Tried and dropped: joining a patch's near
+  tones (under 40 a channel) into one patch (false losses on a flat sample whose robe has five near purples), a
+  reach of 3 % of the figure's height (the wizard vote from 2 to 5 of 10 and no extra frame on the six sheets, but
+  the generated idle's chest sheen specks, which move every frame, read as a lost mark), and matching each pose's
+  marks closest pair first (worse on the fighter). On such a face the keep list is the way (`keep` 12 of 12), and
+  its candidates now give the mouth on every wizard sheet (read off the drawing, near tones joined).

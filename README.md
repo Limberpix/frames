@@ -39,8 +39,8 @@ from frame to frame: the mouth is gone in two of ten poses, a hat's speck in ano
 and draws them back from the frames that kept them, locally, with no credits spent, and says what it changed.
 
 ```sh
-# 1. what must stay: the drawing's marks (eyes, mouth, studs), numbered on a picture to confirm
-python skills/pixel-anim-check/fix_sheet.py sheet.png --ref drawing.png --features --out out --name idle
+# 1. what must stay: the drawing's marks, the face's kept (give the eye's colour), numbered on a picture to confirm
+python skills/pixel-anim-check/fix_sheet.py sheet.png --ref drawing.png --features --eye "#495d89" --out out --name idle
 
 # 2. name them, mark what comes and goes on purpose (a staff's sparks) as "transient", then fix and check
 python skills/pixel-anim-check/fix_sheet.py sheet.png --ref drawing.png --keep out/idle_features.json --fps 8 --out out --name idle

@@ -198,6 +198,31 @@ All notable changes to this project are listed here. The format follows
 
 ### Added (pixel-anim-check)
 
+- **The keep list proposes the face, and keeps it first.** What must not be lost is the mouth and the eyes, not a
+  speck on a robe. `fix_sheet.py --features` reads a painted drawing (over 64 colours, which gave no marks at all)
+  brought onto the strip's palette (`<name>_drawing.png`), not the first frame, which may itself be one that lost the
+  mouth (one wizard sheet's frame 0 has none). For the keep list and the repair (not `lostmark`'s vote) a patch is a
+  colour and its near tones, so a face painted in three skins closes in its mouth, and a mark is an 8-connected
+  piece, so an eye drawn as two pixels at a corner is one; marks nearer each other than the keep check's reach are
+  one feature (a nose and mouth 2.5 px apart fought over the frames' one mark). With `--eye` (and `--eye-at`, now
+  passed by `fix_sheet.py`, whose eye colour is brought onto the strip's palette too) the face's marks come kept and
+  the rest unkept; without it, the marks the frames hold in most poses. On the three Codex wizard sheets the face is
+  proposed and kept and nothing else; `tests/known_losses.py` on six sheets: `keep` 172 of 178 erased frames and no
+  other, the repair 151 of 178. Not done: an eye against the hair line is not closed in and is not proposed (the
+  Codex fighter's), and a 160 px face's marks within 4 px are followed as one. With selftest cases (a mouth against
+  the jaw's shade, the face kept and a robe stud not, a stud in 3 of 10 frames, two near marks as one, a painted
+  drawing through `fix_sheet.py`).
+
+- **`lostmark` no longer drops a patch a pose lacks.** A face or coat patch not found in one pose (split there, or
+  painted another colour) used to be let go for the whole loop, so a mouth lost in other frames went unseen; that
+  pose now does not vote, and a patch found in 60 % of the poses is still judged. On the six Codex sheets `lostmark`
+  names 36 of 53 erased frames (34 before; 2 of 12 on the painted wizard, 0 before) with one extra; on the generated
+  wizard idle the mouth's frames stay exactly the four its reviewer named, and gold stars lost from the collar in
+  six poses are named too (not judged by a person). With a selftest case: a face painted another colour in one pose.
+  What the vote still misses on the painted wizard is the mouth itself: the model redraws it in another colour and
+  2-3 px off. Joining near tones into one patch, a wider reach and closest-pair matching were tried and dropped (see
+  docs/ROADMAP.md); the keep list finds those.
+
 - **Measured on sheets an image model drew.** `tests/known_losses.py` erases a mark in chosen frames of a sheet's
   real frames and measures the check and the repair against the known answer. On six Codex sheets of two
   characters: `keep` 52 of 53 erased frames and no other, `lostmark` 34 of 53, the repair 51 of 53. What it showed

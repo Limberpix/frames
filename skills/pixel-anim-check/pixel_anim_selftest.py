@@ -1060,6 +1060,7 @@ def _redrawn_idle(n=16):
 
 
 SKIN, ROBE, ROBE_GRAIN, MOUTH, LID = "#e8b890", "#5a4a9a", "#5e4e9e", "#7a2a2a", "#d8a880"
+OTHER_SKIN = "#b07858"
 
 
 def face_frame(k, n, mouth=True, eyes=True, seed=0):
@@ -1108,6 +1109,13 @@ def face_marks():
     lines, where = lost([face_frame(k, n, eyes=k not in (1, 4, 7)) for k in range(n)], glows_eye={"idle"})
     good = where == {1, 4, 7} and all("the eye " in x for x in lines)
     print(f"lostmark eyes shut in 3 separate frames {'named' if good else 'WRONG'}  {sorted(where)}")
+    ok &= good
+
+    frames = [face_frame(k, n, mouth=k not in (2, 9)) for k in range(n)]
+    frames[5] = [[OTHER_SKIN if v == SKIN else v for v in r] for r in frames[5]]   # this pose's face another skin
+    lines, where = lost(frames)
+    good = where == {2, 9}
+    print(f"lostmark votes without a pose whose face is another colour {'ok' if good else 'WRONG'}  {sorted(where)}")
     ok &= good
 
     frames = [face_frame(k, n, mouth=k not in (2, 9)) for k in range(n)]
@@ -1219,6 +1227,55 @@ def keep_list():
         case("--features writes the list and picture, --keep reads it", listed == 0 and checked == 1 and os.path.isfile(
             os.path.join(d, "face_features.png")) and got == [("keep", [2, 9])], (listed, checked, got))
         case("--keep refuses a malformed list", refused == 2, refused)
+    return ok & keep_candidates()
+
+
+SHADE, STUD = "#d8a880", "#e0c040"                       # a skin shade under 40 off SKIN; a gold stud on the robe
+
+
+def keep_candidates():
+    """What the keep list proposes. A face painted in two skins, its mouth against the shade, gives the mouth (a
+    patch is a colour and its near tones). With the eye, the face's marks are kept and a stud on the robe is listed
+    unkept; without it, given the frames, a mark they hold in most poses is kept and one in 3 of 10 is not. Two
+    marks nearer than the keep check's reach are one feature."""
+    ok = True
+
+    def case(name, cond, got):
+        nonlocal ok
+        print(f"keep     {name:52s} {'ok' if cond else 'WRONG'}" + ("" if cond else f"  ({got})"))
+        ok &= bool(cond)
+
+    def shaded(k, n, mouth=True, stud=True):
+        g = face_frame(k, n, mouth=mouth)
+        top = [y for y, r in enumerate(g) if SKIN in r][0]
+        for y in range(top + 7, len(g)):                  # the jaw's right side in the shade, against the mouth
+            for x in range(17, len(g[0])):
+                if g[y][x] == SKIN:
+                    g[y][x] = SHADE
+        if stud:
+            g[33][11] = g[33][12] = STUD
+        return g
+
+    n = 10
+    marks = [f for f in pac.features(shaded(0, n), pac.Spec(fps=10, style="redrawn"))["features"]
+             if f["kind"] == "mark" and f["colour"] == MOUTH]
+    case("a mouth against the jaw's shade is read", len(marks) == 1 and marks[0]["px"] == 3, marks)
+
+    found = pac.features(shaded(0, n), pac.Spec(eye=EYE, fps=10, style="redrawn"))
+    kept = sorted((f["colour"], f["keep"]) for f in found["features"] if f["kind"] == "mark")
+    want = sorted([(EYE, True), (EYE, True), (MOUTH, True), (STUD, False)])
+    case("with the eye the face is kept, the robe's stud not", kept == want, kept)
+
+    some = [shaded(k, n, stud=k in (1, 4, 7)) for k in range(n)]
+    found = pac.features(shaded(0, n), pac.Spec(fps=10, style="redrawn"), {"idle": some})
+    kept = sorted((f["colour"], f["keep"]) for f in found["features"] if f["kind"] == "mark")
+    case("without it a stud in 3 of 10 frames is not kept", kept == want, kept)
+
+    g = face_frame(0, n, mouth=False)
+    y = [y for y, r in enumerate(g) if EYE in r][0] + 4
+    g[y][14] = g[y][16] = MOUTH                           # two dots 2 px apart: one feature
+    marks = [f for f in pac.features(g, pac.Spec(fps=10, style="redrawn"))["features"] if f["colour"] == MOUTH]
+    case("two marks nearer than the keep check's reach are one", len(marks) == 1 and marks[0]["px"] == 2, marks)
     return ok
 
 
