@@ -114,6 +114,8 @@ Faults (each a line "kind: ..."):
            whole-body height in its idle or move (a lift peaking just over half a pixel)
   hop      a grounded body (any idle but a flier's; every loop of a --legless body) lifts off its contact row, air
            opening above the contact (legs stretching to keep a risen trunk on its feet is a breath)
+  planted  in a loop that stays in place (not the move, an action or a flier's), a foot on the ground row moving
+           2 px or more from where the first frame puts it: feet sliding left and right under an idle
   vanish   a big piece switches off while the rest of the figure is nearly still, and stays gone (a far wing hidden
            at the turn of its stroke)
   shallow  a flier's idle moves only the upper half of the figure, where its move beats the whole wing
@@ -206,6 +208,8 @@ SQUASH_H, SQUASH_AREA, SQUASH_POSES = 0.10, 0.15, 2      # a squash of 10 %+ kee
 BOIL_EDGE, BOIL_SMALL, BOIL_BACK = 0.8, 0.25, 0.5        # boil: edge share, against the median step, reverted share
 SKATE_SWING = 2                                          # skate: a planted foot's step may vary 1 px, plus 1 jitter
 SKATE_NEAR = 2                                           # skate: another contact this close makes a match unsure
+PLANT_SLIDE = 1.5                                        # planted: a foot's centre may sit this far off (a sole a px
+                                                         # wider on one side moves it half a px)
 GAIT_CLEAR = 0.7                                         # gait: every other wave count under this share of the main
 ORPHAN_PX, ORPHAN_X, SPECK_DL = 3, 2.0, 60              # orphans over 2x the loop's usual + 3; a speck's contrast
 DOUBLES, DOUBLES_X = 2, 2.0                              # doubles over 2x the loop's usual + 2
@@ -599,6 +603,7 @@ def _check(loops, spec, warns=None):
     # the motion a model gave is judged by playing it, and no repair here can change it.
     motion = (frozen(loops, spec) + stiff(loops, spec) + (stepped(loops, spec) if redrawn else cadence(loops, spec))
               + snap(loops, spec) + tick(loops, spec, warns) + hop(loops, spec) + shallow(loops, spec))
+    faults += planted(loops, spec)                        # a fault in either style: the feet are the character's
     if redrawn:
         still = [x for x in faults if x.startswith("still:")]
         faults = [x for x in faults if not x.startswith("still:")]
@@ -1091,6 +1096,57 @@ def tick(loops, spec, warns):
                     out.append(f"tick: {a} the body leaves its rest height for only {min(ex)} frame(s) a beat "
                                f"(duty {duty:.2f}, runs {[tuple(r) for r in R]}): a lift peaking just over half a "
                                f"pixel; use no lift (under 0.5 px) or a whole one (1+ px) held a third of the beat")
+    return out
+
+
+def _feet(f):
+    """The centres of the runs a figure (an int array) stands on: its lowest row, specks apart from the biggest piece
+    left out (a ground shadow's crumbs), as (ground row, [column centres], [those of the lowest two rows' runs]). One
+    row gives the feet: two rows joined a blob's two feet through the body's lower outline into one run; a foot is
+    looked for in either row, as a crouching boy's boot ends a row above the other."""
+    pieces = _blobs(f > 0)
+    if not pieces:
+        return None, [], []
+    ys, xs = max(pieces, key=lambda q: len(q[0]))
+    fig = np.zeros(f.shape, bool)
+    fig[ys, xs] = True
+    y1 = int(ys.max())
+    low = _contacts(fig[y1])
+    return y1, [(x0 + x1) / 2 for x0, x1 in low], [(x0 + x1) / 2 for x0, x1 in low + _contacts(fig[max(0, y1 - 1)])]
+
+
+def planted(loops, spec):
+    """A loop that stays in place keeps its feet on their pixels: every foot on the first frame's ground runs (the
+    lowest row of the figure's biggest piece: _feet) is matched to the nearest run of each other pose, and a
+    pose whose match is over PLANT_SLIDE px off, or which has no run within 3 times that, is named. Not the move, an
+    action or a flier's loops. A Gemini blob's idle drew its two feet 2-3 px apart from one frame to the next while
+    its body held: it slid from foot to foot when played. A pose standing on more runs (a tail tip on the ground) is
+    matched by the first frame's feet only."""
+    out = []
+    if spec.flier:
+        return out
+    for a, frames in loops.items():
+        if a == spec.move or a in spec.actions or len(frames) < 2:
+            continue
+        figs, _ = _arrays(frames, spec)
+        runs = _same_runs(figs)
+        _, home, _ = _feet(figs[runs[0][0]])
+        if not home:
+            continue
+        bad = []
+        for i, (k, _) in enumerate(runs[1:], 1):
+            _, _, there = _feet(figs[k])
+            off = max((min((abs(x - h) for x in there), default=math.inf) for h in home), default=0)
+            if off > PLANT_SLIDE:
+                bad.append((i, off))
+        if bad:
+            n = len(frames)
+            worst = ", ".join(f"{_pose_ref(a, runs, i, n)} ({'no foot near' if off == math.inf else f'{off:.1f} px'})"
+                              for i, off in bad)
+            out.append(_PoseFault(f"planted: {a} the feet slide on the ground: a foot is off its place in {worst} "
+                                  f"(the first frame's feet at columns {', '.join(f'{h:g}' for h in home)}). An idle "
+                                  f"keeps its feet on their pixels: draw them where the first frame has them",
+                                  a, (runs[i] for i, _ in bad)))
     return out
 
 
@@ -1627,6 +1683,47 @@ KEEP_REACH = 0.04                                         # a kept feature is lo
                                                           # height from its place (2 px at least);
 KEEP_COLOUR = 100                                         # a kept mark's colour may drift this far in a channel (a
                                                           # model redraws a mouth in another brown)
+KEEP_CONTEXT, KEEP_SEARCH = 0.12, 0.03                    # a kept mark's surroundings on the drawing, this share of
+                                                          # the figure's height round it (3 px at least), found on a
+                                                          # pose within this share (2 px at least) of its place moved
+                                                          # with the whole figure
+
+
+def _context(a, colour_of, box, height):
+    """A mark's surroundings on the drawing (an int array): {"box": [top, left, bottom, right], "pixels": rows of
+    '#rrggbb' or None (air)}, KEEP_CONTEXT of the figure's height round its box."""
+    g = max(3, round(KEEP_CONTEXT * height))
+    H, W = a.shape
+    t, l, b, r = max(0, box[0] - g), max(0, box[1] - g), min(H - 1, box[2] + g), min(W - 1, box[3] + g)
+    return {"box": [int(t), int(l), int(b), int(r)],
+            "pixels": [[colour_of[int(v)] if v else None for v in row] for row in a[t:b + 1, l:r + 1]]}
+
+
+def _followed(F, M, ctx, dy, dx, search):
+    """(dy, dx): where a kept mark's surroundings (ctx, read_keep's: "box", "rgb", "shown") sit on a pose (F its
+    colours, M its figure), searched within search px of the whole figure's move (dy, dx). The cost of a place is
+    the mean over the window of each pixel's summed channel distance (200 at most, and 200 where one side is air and
+    the other not), plus 1 for each px off the whole figure's move, so a tie keeps it. A face moves on its own: a
+    Gemini blob squashes a quarter of its height, its eyes come 2 px lower than the whole figure's median says, and
+    were named missing in frames that show them."""
+    t, l, _, _ = ctx["box"]
+    R, S = ctx["rgb"], ctx["shown"]
+    h, w = S.shape
+    pad = search + max(h, w) + int(abs(dy) + abs(dx)) + 2
+    Fp = np.pad(F, ((pad, pad), (pad, pad), (0, 0)))
+    Mp = np.pad(M, pad)
+    by, bx = round(dy), round(dx)
+    best = None
+    for oy in range(by - search, by + search + 1):
+        for ox in range(bx - search, bx + search + 1):
+            y0, x0 = t + oy + pad, l + ox + pad
+            fm = Mp[y0:y0 + h, x0:x0 + w]
+            both = S & fm
+            far = np.minimum(np.abs(Fp[y0:y0 + h, x0:x0 + w] - R).sum(-1), 200)
+            cost = (far[both].sum() + 200 * (S ^ fm).sum()) / S.size + math.hypot(oy - dy, ox - dx)
+            if best is None or cost < best[0]:
+                best = (cost, oy, ox)
+    return float(best[1]), float(best[2])
 
 
 def _anchor(a):
@@ -1656,6 +1753,51 @@ def _flood(m, y, x):
     return np.array(ys), np.array(xs)
 
 
+def _eye_tones(spec, keys):
+    """The codes of the eye colour and its near tones (under MARK_CONTRAST in every channel): a model redraws the
+    eye in another dark (a Codex fighter's pupil, #3a1a14 on the drawing, is in no frame of its sheets), so a frame's
+    eye on the hair line is read by its tone, not its exact colour."""
+    if spec.eye is None:
+        return set()
+    want = spec.rgb(spec.eye)
+    return {code for colour, code in keys.items() if _contrast(spec.rgb(colour)[:3], want[:3]) < MARK_CONTRAST}
+
+
+def _edge_eyes(p, patch, rgb, ink, rgbs, eye_codes, line, read, got, least, index):
+    """The eye on a patch's edge, which the patch does not close in: an eye under the hair line (a Codex fighter's:
+    its white and pupil touch the hair above, so the face never closes it in and the keep list never proposed it).
+    The pixels the patch's closing (a 3x3 dilation, then erosion) takes in that it lacks, off the outline and not
+    read already, 8-connected; a piece is a mark when it holds the eye colour, has no near tone of the patch's (its
+    own shading), and has least to MARK_SIZE of the patch's px and MARK_ON_PATCH of its rim on the patch. Only the
+    eye is read so: on a painted wizard every patch's edge read so gave 10 to 20 shading notches more."""
+    ys, xs = patch
+    H, W = p.shape
+    y0, x0 = max(0, ys.min() - 2), max(0, xs.min() - 2)
+    y1, x1 = min(H, ys.max() + 3), min(W, xs.max() + 3)
+    m = np.zeros((y1 - y0, x1 - x0), bool)
+    m[ys - y0, xs - x0] = True
+    taken = read[y0:y1, x0:x1].copy()
+    for g in got:
+        for gy, gx in g["pixels"]:
+            if y0 <= gy < y1 and x0 <= gx < x1:
+                taken[gy - y0, gx - x0] = True
+    sub = p[y0:y1, x0:x1]
+    notch = ~_dilate(~_dilate(m, 1), 1) & ~m & (sub > 0) & ~line[y0:y1, x0:x1] & ~taken
+    out = []
+    for hy, hx in _blobs(notch):
+        hy, hx = hy + y0, hx + x0
+        codes = p[hy, hx].tolist()
+        if not eye_codes & set(codes) or any(q not in ink and _contrast(rgbs[q], rgb) < MARK_CONTRAST for q in codes):
+            continue
+        if len(hy) < least or len(hy) > MARK_SIZE * len(ys) or _on_patch(hy, hx, ys, xs) < MARK_ON_PATCH:
+            continue
+        out.append({"box": (int(hy.min()), int(hx.min()), int(hy.max()), int(hx.max())),
+                    "centre": (float(hy.mean()), float(hx.mean())), "px": len(hy),
+                    "code": int(max(set(codes), key=codes.count)), "eye": True,
+                    "pixels": list(zip(hy.tolist(), hx.tolist())), "patch": index})
+    return out
+
+
 def _pose_marks(p, ink, rgbs, eye_codes, most=MARK_MOST, patches=None):
     """Every mark a patch closes in, in one pose (an int array): [{"box": (top, left, bottom, right), "centre", "px",
     "code" (its commonest colour; 0: a hole), "eye", "pixels": [(row, column)], "patch": the index of the patch
@@ -1667,7 +1809,8 @@ def _pose_marks(p, ink, rgbs, eye_codes, most=MARK_MOST, patches=None):
     an eye drawn as two pixels touching at a corner is one mark and not two (the one left after the other was erased
     stood in for it). Patches are read biggest first, and a piece one patch has read is not read again. A patch
     closing in over most marks (a texture) gives none; most=None reads them all (kept() looks for one feature at its
-    place, so a shaded face's specks do not hide its mouth). lostmark reads patches of one colour (_lost_marks)."""
+    place, so a shaded face's specks do not hide its mouth). With the eye colour, an eye on a patch's edge is a mark
+    too (_edge_eyes). lostmark reads patches of one colour (_lost_marks)."""
     rows = np.nonzero(p.any(1))[0]
     if not len(rows):
         return []
@@ -1709,6 +1852,8 @@ def _pose_marks(p, ink, rgbs, eye_codes, most=MARK_MOST, patches=None):
                         "centre": (float(hy.mean()), float(hx.mean())), "px": len(hy), "code": int(commonest),
                         "eye": bool(eye_codes & set(codes_in)), "pixels": list(zip(hy.tolist(), hx.tolist())),
                         "patch": len(patches) - 1})
+        if eye_codes:
+            got += _edge_eyes(p, (ys, xs), rgbs[c], ink, rgbs, eye_codes, line, read, got, least, len(patches) - 1)
         if most is None or len(got) <= most:              # more is a texture
             for g in got:
                 read[tuple(np.array(g["pixels"]).T)] = True
@@ -1720,7 +1865,11 @@ def _merged(marks, reach):
     """Marks whose centres are within reach of each other (chained) joined into one: the keep check looks reach
     from a feature's place, so two features nearer than that fight over the one mark a frame draws there (a Codex
     wizard's nose and mouth, 2.5 px apart on the drawing, and one mark between them on each frame: the nose took it
-    and the mouth was named missing in 6 frames of 8)."""
+    and the mouth was named missing in 6 frames of 8). Its px are all its parts', and "part" its biggest part's: a
+    frame may draw one mark there, matched down to a third of that part (an eye, nose and mouth joined into 8 px
+    matched no frame's 2-px mark by their sum; a Codex wizard's cluster of robe stars, by its part alone, took a
+    neighbour star for an erased one). It is the eye (may blink) only when all its parts are: an eye joined to a
+    mouth must not let the mouth go once or twice a loop."""
     groups = [[m] for m in marks]
     joined = True
     while joined:
@@ -1738,8 +1887,10 @@ def _merged(marks, reach):
         big = max(g, key=lambda m: m["px"])
         pixels = [q for m in g for q in m["pixels"]]
         ys, xs = [q[0] for q in pixels], [q[1] for q in pixels]
-        out.append(dict(big, box=(min(ys), min(xs), max(ys), max(xs)), px=len(pixels), pixels=pixels,
-                        eye=any(m["eye"] for m in g), patches={m["patch"] for m in g}))
+        out.append(dict(big, box=(min(ys), min(xs), max(ys), max(xs)), px=len(pixels), part=big["px"],
+                        pixels=pixels,
+                        eye=all(m["eye"] for m in g), has_eye=any(m["eye"] for m in g),
+                        patches={m["patch"] for m in g}))
     return out
 
 
@@ -1766,8 +1917,9 @@ def features(ref, spec, loops=None):
     mouth, an eye, a stud: _pose_marks), marks nearer each other than the keep check's reach joined into one
     (_merged); kind "piece" is a small piece apart from the figure (a mote, a spark), not kept, as most are effects.
     blink: the mark is the eye colour, and may close once or twice a loop. What is kept: what must not be lost is
-    the face, not a speck on a robe. With the eye (spec.eye found on the drawing, _eye_piece) the face is the patches
-    the eye touches or sits in, and their marks are kept and the rest listed unkept, whatever the frames show (on a
+    the face, not a speck on a robe. With the eye (spec.eye found on the drawing, _eye_piece) the face is the patch the
+    eye is read on as a mark (closed in, or on its edge: _edge_eyes), else the patches within the keep check's reach
+    of it, and their marks are kept and the rest listed unkept, whatever the frames show (on a
     Codex fighter sheet the model drops an eye in 4 frames of 8, and a majority would have unkept that eye; a share
     of the figure's height from the eye took a tall wizard's hat and collar marks in, as its face is a third of a
     chibi's). Without it, given the loops, a mark the frames hold in LOST_HAVE of their poses, all judged at once
@@ -1784,7 +1936,9 @@ def features(ref, spec, loops=None):
     patches = []
     marks = _merged(_pose_marks(a, ink, rgbs, eye_codes, patches=patches), max(2.0, KEEP_REACH * height))
     found = [{"kind": "mark", "box": [int(v) for v in m["box"]], "px": m["px"], "colour": colour_of.get(m["code"]),
-              "blink": m["eye"], "patches": m["patches"]} for m in marks]
+              "blink": m["eye"], "patches": m["patches"], "context": _context(a, colour_of, m["box"], height),
+              **({"part": m["part"]} if m["part"] != m["px"] else {})}
+             for m in marks]
     pieces = sorted(_blobs(a > 0), key=lambda b: len(b[0]))
     for ys, xs in pieces[:-1]:                            # the biggest piece is the figure
         codes = a[ys, xs].tolist()
@@ -1795,14 +1949,18 @@ def features(ref, spec, loops=None):
     if eye is not None:
         pieces_of_eye = _blobs(a == keys[spec.eye])
         ey, ex = min(pieces_of_eye, key=lambda q: math.dist((q[0].mean(), q[1].mean()), eye))
-        reach = max(2.0, KEEP_REACH * height)
-        near_eye = np.zeros(a.shape, bool)
-        near_eye[ey, ex] = True
-        near_eye = _dilate(near_eye, math.ceil(reach))
-        face = {i for i, (ys, xs) in enumerate(patches) if near_eye[ys, xs].any()}
-        face |= {q for m in marks if m["eye"] for q in m["patches"]}       # the eye a patch closes in
-        ticked = (f"the face: the marks of the patches within {reach:.0f} px of the eye at row {eye[0]:.0f}, column "
-                  f"{eye[1]:.0f}")
+        piece = set(zip(ey.tolist(), ex.tolist()))
+        face = {q for m in marks if m["has_eye"] and piece & set(map(tuple, m["pixels"])) for q in m["patches"]}
+        where = f"the eye at row {eye[0]:.0f}, column {eye[1]:.0f}"
+        if face:                                          # the eye is read as a mark: the face is its patch
+            ticked = f"the face: the marks of the patch {where} is read on"
+        else:                                             # else the patches near it (the hair's too)
+            reach = max(2.0, KEEP_REACH * height)
+            near_eye = np.zeros(a.shape, bool)
+            near_eye[ey, ex] = True
+            near_eye = _dilate(near_eye, math.ceil(reach))
+            face = {i for i, (ys, xs) in enumerate(patches) if near_eye[ys, xs].any()}
+            ticked = f"the face: the marks of the patches within {reach:.0f} px of {where}"
         if len(pieces_of_eye) > 1 and not spec.eye_at:
             ticked += (f" (the eye colour shows in {len(pieces_of_eye)} pieces and the biggest was taken: if that is "
                        f"not the eye, give --eye-at X,Y)")
@@ -1834,6 +1992,19 @@ def read_keep(raw):
             feats.append({"id": f.get("id"), "name": str(f.get("name") or ""), "keep": bool(f.get("keep")),
                           "kind": f["kind"], "box": box, "px": max(1, int(f["px"])), "colour": f.get("colour"),
                           "blink": bool(f.get("blink"))})
+            if f.get("part"):                             # a joined mark's biggest part (_merged)
+                feats[-1]["part"] = max(1, int(f["part"]))
+            if f.get("context") and "rgb" in f["context"]:   # read already
+                feats[-1]["context"] = f["context"]
+            elif f.get("context"):                        # the surroundings it is followed by (features() writes it)
+                cbox = [int(v) for v in f["context"]["box"]]
+                rows = f["context"]["pixels"]
+                if len(cbox) != 4 or len(rows) != cbox[2] - cbox[0] + 1 or any(
+                        len(r) != cbox[3] - cbox[1] + 1 for r in rows):
+                    raise ValueError
+                shown = np.array([[v is not None for v in r] for r in rows], bool)
+                rgb = np.array([[hexrgb(hexcol(v)) if v else (0, 0, 0) for v in r] for r in rows], int)
+                feats[-1]["context"] = {"box": cbox, "rgb": rgb, "shown": shown}
             if feats[-1]["kind"] == "piece" and feats[-1]["colour"] is None:
                 raise ValueError
         transient = []
@@ -1870,13 +2041,17 @@ def _transient_mask(a, keep, reach):
 
 
 def kept(loops, spec):
-    """(with --keep) Every feature the keep list keeps shows on every frame of every loop but an action, near its
-    place on the approved drawing, moved by the pose's median row and column against the drawing's (within
-    KEEP_REACH of the figure's height): a "mark" as a mark a patch closes in (_pose_marks) near the feature's colour
-    (under KEEP_COLOUR off it) and a third to three times its px, each mark standing for the nearest feature (the
-    eye and the mouth beside it are told apart by place); a "piece" as
-    a third of its px in its colour. Fault for each feature missing, naming the frames. A feature marked blink may
-    be gone in one or two runs of poses (a blink). Unlike lostmark, no majority is asked: the user said it stays."""
+    """(with --keep) Every feature the keep list keeps shows on every frame of every loop but an action, near its place
+    on the approved drawing, moved by the pose's median row and column against the drawing's, or for a mark whose
+    surroundings the list holds (features() writes them) by where those surroundings sit on the pose (_followed),
+    within KEEP_REACH of the figure's height: a "mark" as a mark a patch closes in (_pose_marks) near the feature's
+    colour (under KEEP_COLOUR off it) and a third to three times its px, each mark standing for the nearest feature
+    (the eye and the mouth beside it are told apart by place); a mark marked blink (the eye) as any mark up to three
+    times its px holding the eye colour or a near tone (_eye_tones), as a model draws the eye now as lid, white and
+    pupil, now as the lid alone (a Codex fighter sheet: by colour and size it was named missing in 3 frames of 8
+    that all show it); a "piece" as a third of its px in its colour. Fault for each feature missing, naming the
+    frames. A feature marked blink may be gone in one or two runs of poses (a blink). Unlike lostmark, no majority
+    is asked: the user said it stays."""
     keep = spec.keep
     feats = [f for f in (keep or {}).get("features", []) if f["keep"]]
     out = []
@@ -1889,7 +2064,7 @@ def kept(loops, spec):
         keys = {}
         figs, ink = _arrays(frames, spec, keys)
         rgbs = {code: spec.rgb(colour) for colour, code in keys.items()}
-        eye_codes = {keys[spec.eye]} if spec.eye in keys else set()
+        eye_codes = _eye_tones(spec, keys)   # a frame redraws the eye in a near tone
         lut = np.full((len(keys) + 1, 3), -999, int)
         for code, rgb in rgbs.items():
             lut[code] = rgb[:3]
@@ -1900,21 +2075,30 @@ def kept(loops, spec):
             rows = np.nonzero(p.any(1))[0]
             if not len(rows):
                 continue
-            reach = max(2.0, KEEP_REACH * int(rows.max() - rows.min() + 1))
+            height = int(rows.max() - rows.min() + 1)
+            reach = max(2.0, KEEP_REACH * height)
             pr, pc = _anchor(p)
             dy, dx = pr - ar, pc - ac
             marks = _pose_marks(p, ink, rgbs, eye_codes, None)
+            colours, shown = lut[p], p > 0
             pairs = []
             for fi, f in enumerate(feats):
                 top, left, bottom, right = f["box"]
-                cy, cx = (top + bottom) / 2 + dy, (left + right) / 2 + dx
+                fy, fx = dy, dx
+                if f["kind"] == "mark" and f.get("context"):   # followed by its surroundings, not the whole figure
+                    fy, fx = _followed(colours, shown, f["context"], dy, dx, max(2, round(KEEP_SEARCH * height)))
+                cy, cx = (top + bottom) / 2 + fy, (left + right) / 2 + fx
                 want = spec.rgb(f["colour"]) if f["colour"] is not None else None
                 if f["kind"] == "mark":
                     for mi, m in enumerate(marks):
                         d = math.dist(m["centre"], (cy, cx))
-                        if d > reach or not f["px"] / 3 <= m["px"] <= 3 * f["px"]:
+                        if d > reach or m["px"] > 3 * f["px"]:
                             continue
-                        if (want is None) != (m["code"] == 0):
+                        if f["blink"]:                    # the eye: any mark holding its tone, however drawn
+                            if m["eye"]:
+                                pairs.append((d, fi, mi))
+                            continue
+                        if m["px"] < f.get("part", f["px"]) / 3 or (want is None) != (m["code"] == 0):
                             continue
                         if want is not None and _contrast(rgbs[m["code"]], want) >= KEEP_COLOUR:
                             continue

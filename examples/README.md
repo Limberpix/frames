@@ -1,13 +1,57 @@
 # Examples
 
-Everything here is drawn by code in this repo, so each picture can be rebuilt and each number checked. The loops
-play at 30 fps. Run the commands from the repo root.
+Everything here but the Gemini sheets is drawn by code in this repo, so each picture can be rebuilt and each
+number checked. The loops play at 30 fps. Run the commands from the repo root.
+
+- [A sheet an image model drew](#a-sheet-an-image-model-drew): two 12-frame idles from Gemini, prepared and checked
 
 - [Walker and flier](#walker-and-flier): the two small creatures the selftest draws, and a walk broken on purpose
 - [Figure](#figure): a drawing and its bones, for `body_parts.py`
 - [Cut idle](#cut-idle) starts with a flat PNG and bones and poses the exported layers
 - [Fighter](#fighter): a two-legged figure drawn and posed at game size
 - [Showcase](#showcase): the wolf, the bird and the lizard, three loops each
+
+## A sheet an image model drew
+
+Two idle sheets Gemini drew on a dark ground, 12 poses each (6 by 2), in [`gemini/`](gemini): a boy with a
+headband and a sword, and a green blob that squashes and stretches. The drawings, `boy_drawing.png` (46x66) and
+`blob_drawing.png` (17x16), are each sheet's first pose brought down to game size with
+`skills/pixel-animate/shrink.py` (`--scale 6.0 --colours 24` and `--scale 21.3 --colours 16`).
+
+```sh
+# 1. what must stay: with the eye's colour, the face's marks come kept
+python skills/pixel-anim-check/fix_sheet.py examples/gemini/boy_sheet.png --ref examples/gemini/boy_drawing.png --features --eye "#2b1e34" --eye-at 23,20 --out out --name boy
+# 2. prepare, repair and check
+python skills/pixel-anim-check/fix_sheet.py examples/gemini/boy_sheet.png --ref examples/gemini/boy_drawing.png --keep out/boy_features.json --eye "#2b1e34" --eye-at 23,20 --fps 8 --out out --name boy
+# the sheet beside the result, as below
+python examples/gemini/before_after.py examples/gemini/boy_sheet.png out boy
+
+# the blob: the same three steps
+python skills/pixel-anim-check/fix_sheet.py examples/gemini/blob_sheet.png --ref examples/gemini/blob_drawing.png --features --eye "#222640" --eye-at 4,7 --out out --name blob
+python skills/pixel-anim-check/fix_sheet.py examples/gemini/blob_sheet.png --ref examples/gemini/blob_drawing.png --keep out/blob_features.json --eye "#222640" --eye-at 4,7 --fps 8 --out out --name blob
+python examples/gemini/before_after.py examples/gemini/blob_sheet.png out blob
+```
+
+| boy | blob |
+|:---:|:---:|
+| <img src="../docs/img/gallery/gemini_boy_before_after.gif" alt="The boy's idle: the sheet cut into frames, and after fix_sheet.py"> | <img src="../docs/img/gallery/gemini_blob_before_after.gif" alt="The blob's idle: the sheet cut into frames, and after fix_sheet.py"> |
+
+What `prepare_sheet.py` does to these sheets, each step a fault it showed:
+
+- The outline (`#1c1f2b`) is near the ground (`#2f3649`): the key reaches six times the corners' own spread, not a
+  fixed 90, so the outline stays.
+- Gemini drew a soft shadow under the boy's boots; kept as figure it moved his feet 2-3 px a frame. It is dropped.
+- The boy's eye, drawn near the ground's colour in one pose, was keyed out; a pocket the figure closes in is kept.
+- The blob squashes 25 % and stretches 13 %; neither is taken for a pose drawn at another size, and the stretched
+  antennae get room above the drawing's box instead of being cut.
+- The blob is drawn 21.3 sheet px a pixel; the game grid is laid on those pixels, else its outline came out doubled
+  and its feet broken.
+- Each pose is set onto the first: the blob slid 1-2 px from side to side.
+
+The boy then checks with no fault. The blob keeps three: `planted` names its feet spreading 2-2.5 px while it
+squashes (frames 2-4; the sheet draws them so), and its head's highlight and a mark are missing in its deepest
+squash (frame 3), drawn there as a wide bar. The boy's trousers are the ground's own colour and come out as holes:
+no colour tells them from a gap.
 
 ## Walker and flier
 

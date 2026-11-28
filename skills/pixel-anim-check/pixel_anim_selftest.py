@@ -504,7 +504,6 @@ def later_quiet(walker, flier):
     quiet = [
         ("walker on twos", dict(walker, move=_on(walker["move"], 2)), ws),
         ("walker on threes", dict(walker, move=_on(walker["move"], 3)), ws),
-        ("walker idle swaying 2 px over 12 poses on twos", dict(walker, idle=_on(sway, 2)), ws),
         ("walker biting (a strike on threes, one 9-frame key)", dict(walker, bite=bite(GOOD_BITE)),
          dict(ws, actions={"bite": "strike:right"})),
         ("walker leaping (a jump, one 6-frame key)", dict(walker, leap=leap(GOOD_LEAP)),
@@ -526,6 +525,13 @@ def later_quiet(walker, flier):
         ("walker breathing the Pixelblog way (head riding the body, eased holds)", dict(walker, idle=breathing()),
          dict(ws, parts={"idle": breathing(labels=True)}, squash={LEG_L})),   # the legs stretch on purpose
     ]
+    lines = pac.check(dict(walker, idle=_on(sway, 2)), pac.Spec(**ws))
+    slid = pac.fault_frames([x for x in lines if x.startswith("planted:")], {"idle": _on(sway, 2)}).get("idle", set())
+    good = slid == {k for k in range(24) if abs(round(2 * math.sin(2 * math.pi * (k // 2) / 12))) == 2} and all(
+        x.startswith("planted:") for x in lines)
+    print(f"planted: an idle sliding whole 2 px, feet and all, is named where it is 2 px off "
+          f"{'ok' if good else 'WRONG'}  {sorted(slid)} {[x[:60] for x in lines if not x.startswith('planted:')]}")
+    ok &= good
     for label, loops, kw in quiet:
         warns = []
         f = pac.check(loops, pac.Spec(**kw), warns)
@@ -1230,14 +1236,15 @@ def keep_list():
     return ok & keep_candidates()
 
 
-SHADE, STUD = "#d8a880", "#e0c040"                       # a skin shade under 40 off SKIN; a gold stud on the robe
+SHADE, STUD, HAIR = "#d8a880", "#e0c040", "#4a3020"     # a skin shade under 40 off SKIN; a gold stud; a fringe
 
 
 def keep_candidates():
     """What the keep list proposes. A face painted in two skins, its mouth against the shade, gives the mouth (a
     patch is a colour and its near tones). With the eye, the face's marks are kept and a stud on the robe is listed
     unkept; without it, given the frames, a mark they hold in most poses is kept and one in 3 of 10 is not. Two
-    marks nearer than the keep check's reach are one feature."""
+    marks nearer than the keep check's reach are one feature. Eyes under a fringe of hair, which no patch closes in,
+    are read on the face's edge, kept, and named in the frames where they are shut."""
     ok = True
 
     def case(name, cond, got):
@@ -1275,7 +1282,23 @@ def keep_candidates():
     y = [y for y, r in enumerate(g) if EYE in r][0] + 4
     g[y][14] = g[y][16] = MOUTH                           # two dots 2 px apart: one feature
     marks = [f for f in pac.features(g, pac.Spec(fps=10, style="redrawn"))["features"] if f["colour"] == MOUTH]
-    case("two marks nearer than the keep check's reach are one", len(marks) == 1 and marks[0]["px"] == 2, marks)
+    case("two marks nearer than the keep check's reach are one", len(marks) == 1 and marks[0]["box"][3] - marks[0][
+        "box"][1] == 2, marks)
+
+    def fringe(k, eyes=True):                             # hair down to the eyes: they touch it, not closed in
+        g = face_frame(k, n, eyes=eyes)
+        row = [y for y, r in enumerate(g) if EYE in r or LID in r][0]
+        for y in range(row):
+            g[y] = [HAIR if v == SKIN else v for v in g[y]]
+        return g
+    found = pac.features(fringe(0), pac.Spec(eye=EYE, fps=10, style="redrawn"))
+    eyes = [f for f in found["features"] if f["keep"] and f["blink"]]
+    case("eyes under the hair line are read and kept", len(eyes) == 2, found["features"])
+    frames = [fringe(k, eyes=k not in (1, 4, 7)) for k in range(n)]
+    lines = pac.check({"idle": frames}, pac.Spec(eye=EYE, fps=10, style="redrawn", keep=found))
+    where = pac.fault_frames(lines, {"idle": frames}).get("idle", set())
+    case("and named where they are shut (1, 4, 7)", where == {1, 4, 7} and sum(
+        x.startswith("keep:") for x in lines) == 2, lines)
     return ok
 
 

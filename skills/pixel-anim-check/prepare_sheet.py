@@ -8,24 +8,37 @@ frames on the approved drawing's own pixel grid, ready for pixel_anim_check.py a
 
 SHEET is the generated image. DRAWING is the approved character at game size (transparent background): every
 frame comes out at its size, with the figure on its box.
-1. Background: transparency when the sheet has it; else the colour of its four corners, every pixel within 90
-   (summed over the channels) of it, and on a green key its greenish fringe too.
+1. Background: transparency when the sheet has it; else the colour of its four corners, every pixel within six
+   times the corners' own spread of it (summed over the channels; 24 at least, 90 at most), and on a green key its
+   greenish fringe too, and a ground shadow under the feet (the ground's colour darkened, in the figure's lowest
+   quarter); in each cell, only what reaches the cell's edge, or a pocket the figure closes in all round of the
+   ground's own colour (a gap); a pocket of another colour (an eye drawn near the ground's) is the figure's.
 2. Cells: --grid CxR splits the sheet evenly (C columns, R rows, read row by row). Without it the grid is found:
    bands of rows with figure pixels split by empty rows, each band's columns by empty columns (gaps of 0.5 % of the
    sheet's side), a run under a quarter of the median (a spark alone in a gap) joined to its nearest. Give --grid
    when poses touch.
 3. One scale: each cell's figure height against the drawing's; the median for every cell, a cell more than 8 % off
-   taking its own (named in the log: the model drew it bigger or smaller). That own scale is read from the pose's
-   height, so a pose that also crouches or rises is a little off: look at those frames.
+   in height and 4 % in width the same way taking its own (named in the log: the model drew it bigger or smaller).
+   A pose only taller or shorter is a squash, a crouch or a stretch, and keeps the sheet's scale: a Gemini blob's
+   idle squashes 25 % and widens 6 %, and was drawn back up to full height. The own scale is read from the pose's
+   height, so a pose drawn bigger that also crouches is a little off: look at those frames.
 4. One anchor: the lowest row of the figure on the drawing's lowest row, the middle of its lowest quarter (the feet,
-   the hem) on the drawing's.
+   the hem) on the drawing's. A ground shadow kept as figure moved that middle and the feet with it (step 1 drops
+   it); fitting each pose's silhouette to the drawing's instead swayed a Codex wizard 3 px. A sheet drawn on its own
+   clean pixel grid has the game grid laid on that grid (under half a game pixel off the anchor), so no game pixel
+   straddles two of its pixels (a Gemini blob's outline came out doubled and its feet broken). Then each pose is set
+   up to 4 px sideways onto the first pose where that makes them a tenth more alike ("steady" in the log): a Gemini
+   blob's poses sat 1-2 px either side and it slid from side to side, and a Codex wizard's feet slid 2.5-4.5 px over
+   four frames.
 5. Down to the drawing's grid by vote, never an average: every sheet pixel is snapped to one palette first; a game
    pixel is drawn when --cover of its cell is figure, in the colour with the most area there. The palette is the
    drawing's own colours when it has 64 or fewer, else --colours tones (default 32) cut from the sheet's figure
    and 16 more from its saturated or bright pixels alone (a crystal, a glow, gold trim: small areas a cut over the
    whole figure merges away).
 Out, in --out: <name>_strip.png (the frames side by side, the drawing's size each) and <name>_prepare.json (the
-background, each cell's box and scale, the palette). The next command is printed.
+background, each cell's box and scale, the palette). A pose reaching past the drawing's box (a blob stretching 13 %
+taller, its antennae 2 px over the top) is given room, not cut: the frames grow by the rows and columns it needs
+("pad" in the log), and <name>_ref.png is the drawing with the same room. The next command is printed.
 Exit code: 0 done, 2 a usage error (no grid found, a missing file, a drawing without transparency).
 """
 import json
@@ -33,18 +46,31 @@ import os
 import sys
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
-KEY_TOL = 90                                              # summed channel distance from the key colour that is air
+KEY_TOL = 90                                              # summed channel distance from the key colour that is air,
+KEY_SPREAD, KEY_LEAST = 6, 24                             # at most: the corners' own spread times this, at least this
 GAP = 0.005                                               # an empty gap between poses, of the sheet's side
 SLIVER = 0.25                                             # a run this share of the median run is a spark: joined
 OWN_SCALE = 0.08                                          # a cell this far off the median scale keeps its own
+SHADOW_DARK, SHADOW_OFF = (0.4, 0.9), 10                  # a ground shadow: the ground's colour times this, this near
+GRID_STEP, GRID_SURE = 40, 0.5                            # a colour change (summed channels); how well the changes
+                                                          # must agree on a grid for the game grid to be laid on it
+STEADY, STEADY_GAIN = 4, 0.1                              # a pose is set this far sideways onto the first, when that
+                                                          # makes them this much more alike
+POCKET_GROUND = 0.3                                       # a closed-in pocket this much the ground's colour is a gap
+SHADOW_LEAST = 0.01                                       # and this share of the figure at least (the boy's: 6.7 %; a
+                                                          # Codex wizard's dark green fringe: 0.3 %)
 REF_COLOURS = 64                                          # a drawing with this many colours or fewer is the palette
 ACCENTS = 16                                              # tones cut from the sheet's vivid pixels alone
 
 
 def _air(sheet):
-    """(air mask, how it was read): transparency, or the corners' colour and its fringe."""
+    """(air mask, how it was read): transparency, or the corners' colour and its fringe: pixels within KEY_SPREAD
+    times the corners' own spread of it (their 99th percentile, summed channels), between KEY_LEAST and KEY_TOL. A
+    flat dark background asks a tight reach: Gemini drew an idle with a #1c1f2b outline on a #2f3649 ground, 72
+    apart, and a fixed 90 keyed the outline out with the ground; a noisy green screen (a Codex sheet's corners spread
+    about 21) keeps 90."""
     alpha = sheet[..., 3]
     if (alpha < 128).mean() > 0.05:
         return alpha < 128, "transparency"
@@ -52,11 +78,89 @@ def _air(sheet):
     corners = np.concatenate([rgb[:8, :8].reshape(-1, 3), rgb[:8, -8:].reshape(-1, 3), rgb[-8:, :8].reshape(-1, 3),
                               rgb[-8:, -8:].reshape(-1, 3)])
     key = np.median(corners, 0)
-    air = np.abs(rgb - key).sum(-1) < KEY_TOL
-    if key[1] > key[0] + 60 and key[1] > key[2] + 60:     # a green key leaves a greenish fringe round the figure
+    spread = float(np.percentile(np.abs(corners - key).sum(-1), 99))
+    air = np.abs(rgb - key).sum(-1) < min(KEY_TOL, max(KEY_LEAST, KEY_SPREAD * spread))
+    if _green(key):                                       # a green key leaves a greenish fringe round the figure
         r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
         air |= (g > r + 40) & (g > b + 30)
     return air, "the colour #%02x%02x%02x and its fringe" % tuple(int(v) for v in key)
+
+
+def _green(key):
+    """A green key: green well over red and blue."""
+    return key is not None and key[1] > key[0] + 60 and key[1] > key[2] + 60
+
+
+def _key(sheet):
+    """The ground's colour (the corners' median), or None on a transparent sheet."""
+    if (sheet[..., 3] < 128).mean() > 0.05:
+        return None
+    rgb = sheet[..., :3].astype(int)
+    return np.median(np.concatenate([rgb[:8, :8].reshape(-1, 3), rgb[:8, -8:].reshape(-1, 3),
+                                     rgb[-8:, :8].reshape(-1, 3), rgb[-8:, -8:].reshape(-1, 3)]), 0)
+
+
+def _open_air(a, rgb=None, key=None):
+    """A cell's air (a bool array) less the pockets the figure closes in all round with under POCKET_GROUND of
+    their pixels within KEY_LEAST of the ground's colour (summed channels): a Gemini boy's eye, drawn 36 off the
+    ground's dark blue, was
+    keyed out and left a hole, and a Codex fighter's teal shirt, taken for a green key's fringe, left holes 150-230
+    off it. A pocket of the ground's own colour stays air: a Codex wizard's gap between staff and arm (its green
+    core, ringed by a greenish fringe far off the key, which by its median turned the gap into figure and changed
+    12-17 % of the strip), and the same boy's trousers (12-18 off), which no colour tells from a gap. Air is what
+    reaches the cell's edge in 4-connected steps."""
+    pad = np.pad(a, 1, constant_values=True)
+    im = Image.fromarray(pad.astype(np.uint8) * 255).copy()   # a copy: one sharing the array is not filled
+    ImageDraw.floodfill(im, (0, 0), 128)
+    out = (np.array(im) == 128)[1:-1, 1:-1]
+    if rgb is None or key is None:
+        return out
+    px = rgb.astype(int)
+    ground = np.abs(px - np.asarray(key)).sum(-1) <= KEY_LEAST
+    if _green(key):                                       # and a green key's fringe round a gap
+        ground |= (px[..., 1] > px[..., 0] + 40) & (px[..., 1] > px[..., 2] + 30)
+    for ys, xs in _pieces(a & ~out):
+        if ground[ys, xs].mean() >= POCKET_GROUND:        # the ground itself, closed in: a gap
+            out[ys, xs] = True
+    return out
+
+
+def _pieces(m):
+    """4-connected pieces of a boolean array, as (ys, xs)."""
+    im = Image.fromarray(m.astype(np.uint8)).copy()
+    out, todo = [], m.copy()
+    for y, x in zip(*np.nonzero(m)):
+        if not todo[y, x]:
+            continue
+        ImageDraw.floodfill(im, (int(x), int(y)), 2)
+        got = np.array(im) == 2
+        ys, xs = np.nonzero(got)
+        out.append((ys, xs))
+        todo[got] = False
+        im.paste(0, mask=Image.fromarray(got.astype(np.uint8) * 255))
+    return out
+
+
+def _ground_shadow(rgb, a, key):
+    """The ground's shadow in a cell: pixels in the lowest quarter of the figure (a its air) whose colour is the
+    ground's darkened, SHADOW_DARK of it, within SHADOW_OFF (summed channels) of that tone. Gemini drew a soft
+    ellipse under a boy's boots, #242436 on a #2f3649 ground; kept as figure it gave him a different lowest row and
+    stray specks every frame, and his feet seemed to slide. Its outline (#24182a, a purple) is 15 off any darkened
+    ground and stays. _open_air then lets only shadow joined to the outside go."""
+    if key is None:
+        return np.zeros(a.shape, bool)
+    ys = np.nonzero((~a).any(1))[0]
+    if not len(ys):
+        return np.zeros(a.shape, bool)
+    key = np.asarray(key, float)
+    px = rgb.astype(float)
+    k = (px @ key) / float(key @ key)
+    off = np.abs(px - k[..., None] * key).sum(-1)
+    like = (off <= SHADOW_OFF) & (k >= SHADOW_DARK[0]) & (k <= SHADOW_DARK[1])
+    like[:ys.max() - (ys.max() - ys.min() + 1) // 4] = False
+    if like.sum() < SHADOW_LEAST * (~a).sum():           # a green key's dark fringe, not a shadow
+        like[:] = False
+    return like
 
 
 def _runs(filled, gap):
@@ -178,24 +282,98 @@ def prepare(sheet, ref, grid=None, colours=32, cover=0.42):
     ry0, ry1, _, _ = _box(rm)
     rh, rmid = ry1 - ry0 + 1, _lower_middle(rm)
     parts = []
+    key = _key(sheet)
     for top, left, bottom, right in boxes:
-        a = air[top:bottom + 1, left:right + 1]
-        y0, y1, _, _ = _box(~a)
-        parts.append((sheet[top:bottom + 1, left:right + 1, :3], a, (y1 - y0 + 1) / rh))
+        cell = air[top:bottom + 1, left:right + 1]
+        rgb_cell = sheet[top:bottom + 1, left:right + 1, :3]
+        a = _open_air(cell | _ground_shadow(rgb_cell, cell, key), rgb_cell, key)
+        y0, y1, x0, x1 = _box(~a)
+        parts.append((sheet[top:bottom + 1, left:right + 1, :3], a, (y1 - y0 + 1) / rh, x1 - x0 + 1))
     scales = [p[2] for p in parts]
     s_all = float(np.median(scales))
-    pal, which = _palette(ref, np.concatenate([rgb[~a] for rgb, a, _ in parts]), colours)
+    w_all = float(np.median([p[3] for p in parts]))
+    pal, which = _palette(ref, np.concatenate([rgb[~a] for rgb, a, _, _ in parts]), colours)
     frames, notes = [], []
-    for (top, left, bottom, right), (rgb, a, s) in zip(boxes, parts):
-        own = abs(s / s_all - 1) > OWN_SCALE
+    h, w_ref = ref.shape[:2]
+    m = max(h, w_ref)                                     # room round the drawing's box, cut back below
+    for (top, left, bottom, right), (rgb, a, s, w) in zip(boxes, parts):
+        tall, wide = s / s_all - 1, w / w_all - 1         # drawn at another size: wider as it is taller
+        own = abs(tall) > OWN_SCALE and abs(wide) > OWN_SCALE / 2 and tall * wide > 0
         use = s if own else s_all
         _, y1, _, _ = _box(~a)
-        oy = (y1 + 1) - (ry1 + 1) * use
-        ox = (_lower_middle(~a) + 0.5) - (rmid + 0.5) * use   # pixel centres on both sides
-        frames.append(down(rgb, a, use, oy, ox, pal, ref.shape[:2], cover))
+        oy = (y1 + 1) - (ry1 + 1 + m) * use
+        ox = (_lower_middle(~a) + 0.5) - (rmid + 0.5 + m) * use   # pixel centres on both sides
+        oy, ox = _on_grid(oy, rgb, a, use, 0), _on_grid(ox, rgb, a, use, 1)
+        frames.append(down(rgb, a, use, oy, ox, pal, (h + m, w_ref + 2 * m), cover))
         notes.append({"box": [top, left, bottom, right], "scale": round(use, 3), "own_scale": own})
-    return np.stack(frames), {"background": background, "cells": notes, "scale": round(s_all, 3),
-                              "palette": f"{len(pal)} colours, {which}"}
+    big = np.stack(frames)
+    steady = [0] + [_steady(f, big[0]) for f in big[1:]]   # each pose sideways onto the first
+    for k, d in enumerate(steady):
+        if d:
+            big[k] = np.roll(big[k], d, axis=1)           # the room round the box is wide: nothing wraps
+    shown = (big[..., 3] > 0).any(0)
+    ys, xs = np.nonzero(shown)
+    pad = {"top": int(max(0, m - ys.min())) if len(ys) else 0, "left": int(max(0, m - xs.min())) if len(xs) else 0,
+           "right": int(max(0, xs.max() - (m + w_ref - 1))) if len(xs) else 0}
+    out = big[:, m - pad["top"]:, m - pad["left"]:m + w_ref + pad["right"]]
+    log = {"background": background, "cells": notes, "scale": round(s_all, 3),
+           "palette": f"{len(pal)} colours, {which}"}
+    if any(pad.values()):                                 # a pose reaching past the drawing's box: room, not a cut
+        log["pad"] = pad
+    for c, d in zip(notes, steady):
+        c["steady"] = d
+    return out, log
+
+
+def _on_grid(o, rgb, a, s, axis):
+    """The offset o (of the game grid, along axis) moved under half a game pixel so the game pixels' edges fall on the
+    sheet's own pixel edges, when it has them: the colour changes inside the figure (a, its air), at their phase
+    round the scale s, agreeing at GRID_SURE or more. A Gemini blob drawn 21.3 sheet px a pixel (its edges agreeing at
+    0.93-0.99) was read with the game grid laid across its pixels: each game pixel straddled two, its outline came
+    out doubled and in bars apart from the body, its feet broken, and the shapes shook from frame to frame. A painted
+    or blurred sheet (a Gemini boy's agree at 0.05-0.23) has no edges to meet and is left as it is."""
+    px = rgb.astype(int)
+    inside = ~a
+    if axis == 1:
+        cut = (np.abs(np.diff(px, axis=1)).sum(-1) > GRID_STEP) & (inside[:, 1:] | inside[:, :-1])
+        pos = np.nonzero(cut)[1] + 1.0
+    else:
+        cut = (np.abs(np.diff(px, axis=0)).sum(-1) > GRID_STEP) & (inside[1:] | inside[:-1])
+        pos = np.nonzero(cut)[0] + 1.0
+    if len(pos) < 8:
+        return o
+    mean = np.exp(2j * np.pi * pos / s).mean()
+    if abs(mean) < GRID_SURE:
+        return o
+    edge = (np.angle(mean) / (2 * np.pi) * s) % s
+    return o + ((edge - o + s / 2) % s) - s / 2
+
+
+def _misfit(f, g):
+    """How unlike two frames (RGBA arrays) are: per pixel either draws, the summed channel distance (300 at most) where
+    both do and 300 where one does, averaged."""
+    fa, ga = f[..., 3] > 0, g[..., 3] > 0
+    both = fa & ga
+    far = np.minimum(np.abs(f[..., :3].astype(int) - g[..., :3].astype(int)).sum(-1), 300)
+    return (far[both].sum() + 300 * (fa ^ ga).sum()) / max(1, (fa | ga).sum())
+
+
+def _steady(f, first):
+    """The sideways shift (px, STEADY at most) that sets a pose (an RGBA array) onto the first pose best, when it
+    makes them STEADY_GAIN alike more, else 0. A model places each pose its own way: a Gemini blob's poses sat 1-2 px
+    either side of the first (a tenth of its width) and it slid from side to side when played; its feet alone,
+    which the anchor reads, change as it squashes; a Codex wizard's anchor put four poses 1-4 px off, its feet
+    sliding with them. The first pose, not the drawing: fitting the poses to the drawing
+    swayed a Codex wizard 3 px, the drawing and the frames being drawn apart."""
+    here = _misfit(f, first)
+    tried = sorted(((_misfit(np.roll(f, d, axis=1), first), abs(d), d) for d in range(-STEADY, STEADY + 1) if d))
+    cost, _, d = tried[0]
+    return d if cost < here * (1 - STEADY_GAIN) else 0
+
+
+def padded(ref, pad):
+    """The drawing (an RGBA array) with the room prepare() gave the frames ({"top", "left", "right"} px of air)."""
+    return np.pad(ref, ((pad.get("top", 0), 0), (pad.get("left", 0), pad.get("right", 0)), (0, 0)))
 
 
 def main(argv):
@@ -233,7 +411,7 @@ def main(argv):
         name = got.get("--name", os.path.splitext(os.path.basename(src))[0])
         folder = got.get("--out", ".")
         os.makedirs(folder, exist_ok=True)
-        targets = [os.path.join(folder, f"{name}_{tail}") for tail in ("strip.png", "prepare.json")]
+        targets = [os.path.join(folder, f"{name}_{tail}") for tail in ("strip.png", "prepare.json", "ref.png")]
         for t in targets:
             if any(os.path.exists(t) and os.path.samefile(t, s) for s in (src, got["--ref"])):
                 raise ValueError(f"would write over an input: {t}")
@@ -256,6 +434,11 @@ def main(argv):
         if c["own_scale"]:
             off = c["scale"] / log["scale"] - 1
             print(f"  frame {k}: drawn {off:+.0%} off the others' size, kept at its own scale")
+    if "pad" in log:
+        Image.fromarray(padded(ref, log["pad"]), "RGBA").save(targets[2])
+        room = ", ".join(f"{v} px {k}" for k, v in log["pad"].items() if v)
+        print(f"  a pose reaches past the drawing's box: the frames have {room} of room, and the drawing with the "
+              f"same room is {targets[2]} (check with it as --ref)")
     print("strip:", targets[0], " log:", targets[1])
     print(f"next: python -I {os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pixel_anim_check.py')} "
           f"--loop idle={targets[0]} --frame {w} --style redrawn --fps N --out {folder} --name {name}")

@@ -85,6 +85,41 @@ def run():
     air, _ = ps._air(_sheet(frames, spark=True))
     case("a spark alone in a gap makes no cell of its own", len(ps.cells(air)) == 10, len(ps.cells(air)))
 
+    rnd = np.random.default_rng(3)                        # a sheet drawn 6 px a pixel, its pixels starting at 2
+    blocks = rnd.integers(0, 4, (12, 12)) * 60
+    crisp = np.zeros((80, 80, 3), np.uint8)
+    crisp[2:74, 2:74] = np.repeat(np.repeat(blocks, 6, 0), 6, 1)[..., None]
+    figure = np.zeros((80, 80), bool)
+    laid = ps._on_grid(0.7, crisp, figure, 6.0, 1)
+    noisy = ps._on_grid(0.7, rnd.integers(0, 255, (80, 80, 3)), figure, 6.0, 1)
+    case("the game grid is laid on a crisp sheet's own pixel edges", abs(laid - 2.0) < 0.05 and noisy == 0.7,
+         (laid, noisy))
+
+    sheathed = [[list(r) for r in f] for f in frames]     # a scabbard in the lowest quarter of two poses moves the
+    for k in (3, 6):                                      # anchor (the middle of that quarter) under the body
+        bottom = max(y for y, r in enumerate(sheathed[k]) if any(v is not None for v in r))
+        for low in range(bottom - 5, bottom - 1):
+            x0 = min(x for x, v in enumerate(sheathed[k][low]) if v is not None)
+            for x in range(0, x0):
+                sheathed[k][low][x] = st.STUD
+    out, log = ps.prepare(_sheet(sheathed), ref)
+    body = slice(0, 30)                                   # the rows above the scabbard
+    case("a pose its anchor put off is set back onto the first", _same(out[:, body], truth[:, body]) == 1.0
+         and [c["steady"] for c in log["cells"]][3] != 0, ([c["steady"] for c in log["cells"]],
+                                                            _same(out[:, body], truth[:, body])))
+
+    top = min(y for y, r in enumerate(frames[0]) if any(v is not None for v in r))
+    tall = [[list(r) for r in f] for f in frames]
+    head = min(y for y, r in enumerate(tall[4]) if any(v is not None for v in r))
+    x = next(x for x, v in enumerate(tall[4][head]) if v is not None)
+    for y in (head - 3, head - 2, head - 1):              # an antenna over the head, past the tight drawing's box
+        tall[4][y][x] = st.STUD
+    out, log = ps.prepare(_sheet(tall), _rgba([r for r in frames[0][top:]]))
+    room = log.get("pad", {}).get("top", 0)
+    drawn = [int(n) for n in (out[4][:room, :, 3] > 0).sum(1)]   # the antenna's rows over the drawing's box
+    case("a pose reaching over the drawing's box gets room, not a cut", room >= 1 and drawn == [1] * room,
+         (log.get("pad"), drawn))
+
     with tempfile.TemporaryDirectory() as d:
         sheet, drawing = os.path.join(d, "sheet.png"), os.path.join(d, "face.png")
         Image.fromarray(_sheet(frames)[..., :3], "RGB").save(sheet)

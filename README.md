@@ -52,6 +52,15 @@ with a contact sheet and a GIF. Look at `out/idle_repair.png` and play the GIF b
 names what is missing, and whoever plays the loop judges the motion. What is done and what is next:
 [docs/ROADMAP.md](docs/ROADMAP.md).
 
+Two 12-frame idles Gemini drew, on the left as the sheet came (cut into its cells), on the right after
+`fix_sheet.py`: the ground shadow dropped, each pose set on the first and on the sheet's own pixel grid, nothing cut
+off. Commands and what the check says: [examples/gemini](examples/README.md#a-sheet-an-image-model-drew).
+
+<p align="center">
+  <img src="docs/img/gallery/gemini_boy_before_after.gif" width="440" alt="A boy's 12-frame idle drawn by Gemini: cut from the sheet he shifts and his feet slide; after fix_sheet.py he stands on the same pixels">
+  <img src="docs/img/gallery/gemini_blob_before_after.gif" width="440" alt="A green blob's 12-frame idle drawn by Gemini: cut from the sheet it slides from side to side; after fix_sheet.py it squashes and stretches in place">
+</p>
+
 ## What it does, in pictures
 
 ### 1. pixel-animate: pose parts of a drawing

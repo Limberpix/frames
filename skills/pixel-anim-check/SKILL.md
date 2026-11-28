@@ -176,16 +176,24 @@ python -I ${CLAUDE_SKILL_DIR}/pixel_anim_check.py --loop idle=idle.png --loop mo
      and go on purpose (boxes on the drawing's pixels).
   3. `--keep PATH` then judges it: `keep` names each kept feature in every frame it is missing from, a majority or
      not (it takes `lostmark`'s place), an eye-coloured one may blink once or twice, and a piece wholly inside a
-     transient box is no `apart` fault. On the generated wizard idle, the mouth's frames are exactly the four its
-     reviewer named, and the staff's sparkles, 16 `apart` faults without a list, give none.
+     transient box is no `apart` fault. A kept mark is followed by its surroundings on the drawing (the list holds
+     them): on each frame they are found near the place the whole figure's move gives, and the mark is looked for
+     there, so a face that sinks while the body squashes is not lost. An eye is any mark there holding the eye's
+     colour or a near tone, however the model drew it (lid, white and pupil, or the lid alone), and an eye against
+     the hair line, which no patch closes in, is read on the face's edge. On the generated wizard idle, the mouth's
+     frames are exactly the four its reviewer named, and the staff's sparkles, 16 `apart` faults without a list, give
+     none.
   - Measured on six idle sheets an image model drew (two characters, `tests/known_losses.py`: each mark of the
-    first frame erased in chosen frames of the real frames): `keep` named 172 of 178 erased frames and no other;
-    the repair put the mark back, as the keep check reads it, in 151 of 178. On the painted wizard, the drawing's
-    face (its nose and mouth, one feature) is proposed and kept on all three sheets, and nothing else is.
-  - Its limits: a feature is looked for near its place moved with the whole figure (4 % of the figure's height),
-    so a part swinging on its own (a cape) is not followed, and marks closer than that are one feature: on a
-    160 px wizard whose face has three 2-px marks within 4 px, the face is followed, not its mouth alone. A mark is
-    read only where its patch closes it in: an eye against the hair line (a Codex fighter's) is not proposed. On a
+    first frame erased in chosen frames of the real frames): `keep` named 164 of 176 erased frames and no other;
+    the repair put the mark back, as the keep check reads it, in 151 of 176. The 12 missed are robe and cape stars
+    on the wizard, where a neighbouring star stands in (the face's marks are matched down to a third of their
+    biggest part, so a frame's single face mark is not taken for a loss). Along the route `fix_sheet.py` runs
+    (`--ref`, `--eye`): the fighter's eye, erased in 3 separate frames, is named every time, and once or twice a
+    loop passes as a blink; the wizard's face, 4 of 4 on one sheet.
+  - Its limits: marks closer than the keep check's reach (4 % of the figure's height) are one feature: on a 160 px
+    wizard whose face has three 2-px marks within 4 px, the face is followed, not its mouth alone. Only the eye is
+    read on a patch's edge; a mouth there is not. On a 17 px Gemini blob the eye merges with the body's dark shading
+    in a few frames and is named missing where it shows: on a figure that small, look at the frames named. On a
     small painted face the model often redraws the mouth in another colour and 2-3 px off: `lostmark` alone then
     misses it (2 of 12 on the wizard sheets) and the keep list finds it.
 - `--json PATH` also writes the findings as data: each fault and warning with its rule, its loop, the 0-based
@@ -225,11 +233,21 @@ pixel grid before checking it:
 python -I ${CLAUDE_SKILL_DIR}/prepare_sheet.py sheet.png --ref drawing.png --out out --name idle
 ```
 
-It keys out the background (transparency, or the corners' colour and a green key's fringe), finds the grid (or
-takes `--grid CxR`), gives every pose one scale (a pose drawn over 8 % bigger or smaller keeps its own and is
-named), puts the feet on the drawing's feet, and brings each pose down by vote on one palette (the drawing's own
-colours when it has 64 or fewer). It writes `<name>_strip.png`, frames of the drawing's size side by side, and
-prints the check command for it. Run that with `--style redrawn` and the rate the game plays at.
+It keys out the background (transparency, or the corners' colour, within six times the corners' own spread so a dark
+outline on a dark ground stays, and a green key's fringe), drops a ground shadow drawn under the feet (the ground's
+colour darkened, in the figure's lowest quarter), keeps a pocket the figure closes in all round unless it is the
+ground's own colour (an eye drawn near the ground's colour stays; a gap between arm and staff goes), finds the grid
+(or takes `--grid CxR`), gives every pose one scale (a pose drawn over 8 % taller or shorter and 4 % wider or
+narrower the same way keeps its own and is named; a squash or a crouch keeps the sheet's), puts the feet on the
+drawing's feet, lays the game grid on the sheet's own pixel edges when it is crisp pixel art (else a game pixel
+straddles two of its pixels: outlines doubled, feet broken), sets each pose up to 4 px sideways onto the first pose
+where that makes them a tenth more alike (a model places each pose its own way, and the loop slid from side to
+side), and brings each pose down by vote on one palette (the drawing's own colours when it has 64 or fewer). A pose
+reaching past the drawing's box (a stretch, an antenna, a scarf's tail) gets room instead of a cut: the frames grow
+by what it needs, and `<name>_ref.png` is the drawing with the same room (`fix_sheet.py` uses it; give it as
+`--ref`, and move `--eye-at` by the room on the left and the top, when checking by hand). It writes
+`<name>_strip.png`, frames of the drawing's size side by side, and prints the check command for it. Run that with
+`--style redrawn` and the rate the game plays at.
 - Look at the strip first: a pose cut by its cell, two poses in one cell (give `--grid`), a background colour left
   on the figure.
 - On a 2048 px GPT Image sheet of a 160 px wizard (4x4, a green key, sparks beside the staff) it found the 16 poses
@@ -282,6 +300,7 @@ missing; 2: a usage error.
 | `frozen` | the head (round the eye) hardly changes in the idle or the move, read as drawn: a head carried whole on the body's rise and fall moves, and passes | a head pasted in place while the body moves under it: carry it on the body's breath and bob (at 1-px steps carry it whole, never a pixel off its neck), let it look about in the idle |
 | `snap` | the idle stands dead still a third of a second or more, then changes a quarter of the figure in one step | an idle built from one long-held drawing and a burst of walk drawings: never stop dead (a breath, a blink, a glint at least every 12 frames: the moving hold); ease a big change in and out (holds 3, 2, 2, 3, each step under 25 %), or drop it. An action's held anticipation is not judged |
 | `tick` | a whole-pixel level left and regained within a few frames: the eye's row in the idle (an extreme held under 3 frames, under 4 in a two-level square wave; these counts are for 30 fps, 0.1 s and 0.13 s, and scale with `--fps`; a cluster of 3+ short runs, a sniff, is exempt), or a flier's whole-body height in its idle or move (the shortest excursion under 0.18 of its share of the loop). That 0.18 fails only a lift peaking up to about 0.59 px (a rounded 1-px sine is up (π − 2·asin(0.5/A)) / 2π of the beat: 0.178 at A = 0.59, 0.313 at A = 0.9), so a peak of 0.6-0.9 px passes here though it still ticks: catch it with the rig's lift lint (section 3) | a lift peaking 0.5-0.9 px: only the curve's top rounds up, for 2 frames. Use no lift (peak under 0.5 px) or a whole one (1-1.2 px: up a third of the beat), written as `px * round(max(0, sin))` and checked after the rig's rounding; keep a neck or head turn's travel at the eye under 0.5 px or over 1. Read the eye track |
+| `planted` | in a loop that stays in place (not the move, an action or a flier's), a foot on the ground row 2 px or more from where the first frame puts it (the figure's lowest row, specks apart left out; a foot is looked for in its lowest two rows) | feet drawn in another place each frame: an image model's idle sliding from foot to foot; a whole-frame sway that carries the feet along (sway the body over planted feet) |
 | `hop` | a grounded body leaves its contact: the columns resting on the lowest row shrink under half the usual, or 60 %+ of a big step is the whole body shifted while air opens right above the contact on half its columns or more (the idle of any non-flier; every loop of a `--legless` body). A trunk rising whole over planted feet whose legs stretch to stay joined is a breath, and passes | a lift or a seat step that moves a whole layer or frame (the belly row stays while all above it rises): pin the body where it lies on the ground, move only the parts above it (neck, head, arches), never translate a frame |
 | `vanish` | a piece of 8+ px switches off (or on), its place stays empty 3+ frames, while the rest is nearly still (the piece over 1.1 times the mean change while it is gone) | a far wing hidden at the turn of a shallow stroke (an edge-hidden rule firing where the stroke is slowest): hide a part only while it crosses edge-on, for at most 5 frames; otherwise keep 25-30 % of it showing. A part hidden behind others is not seen here: lint the rig's hide rule (see below) |
 | `shallow` | a flier's idle puts under 0.3 times as much of its change in the lower half of the figure as its move does (with no move: under 80 % of its rows or 60 % of its pixels ever change) | a wing squeezed about its own lower edge only shortens from the top: beat the same wing more slowly, not less far (depth 0.7+, crossing the shoulder line: edge-on, then under the belly) in the idle too; turn spread wings about the shoulder point. Walkers are not judged: a standing idle rightly keeps its legs still |

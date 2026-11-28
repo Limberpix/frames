@@ -9,6 +9,7 @@ frames dropped, and check the result, with a contact sheet and a GIF to look at.
 
 1. prepare_sheet.py: the poses keyed out, split, scaled, anchored and voted onto the drawing's grid.
    -> <name>_strip.png
+   --eye-at is the eye's place on the drawing as given; when prepare gives a tall pose room, it is moved with it.
 2. With --features: the keep list's candidates (pixel_anim_check.py --features), read off the drawing; a painted
    drawing (over 64 colours) is first brought onto the strip's palette -> <name>_drawing.png, so its face reads as
    patches as the frames' does (a frame may itself be one that lost the mouth). With --eye the face's marks are
@@ -20,6 +21,7 @@ frames dropped, and check the result, with a contact sheet and a GIF to look at.
 4. pixel_anim_check.py on the fixed strip, --style redrawn: its faults and warnings, a contact sheet and a GIF.
 Exit code: the check's (0 no fault, 1 faults), 2 a usage error.
 """
+import json
 import os
 import sys
 
@@ -31,6 +33,17 @@ sys.path.insert(0, HERE)
 import pixel_anim_check as pac  # noqa: E402
 import prepare_sheet as ps  # noqa: E402
 import repair_sheet as rs  # noqa: E402
+
+
+def on_palette(ref, strip):
+    """(the drawing, an RGBA array, with each shown pixel in its nearest colour of the strip's, the number of those
+    colours): a painted drawing's face then reads as patches as the frames' does."""
+    pal = np.unique(strip[strip[..., 3] >= 128][:, :3], axis=0)
+    out = np.zeros_like(ref)
+    shown = ref[..., 3] >= 128
+    out[shown, :3] = pal[ps._snap(ref[..., :3], pal)][shown]
+    out[shown, 3] = 255
+    return out, len(pal)
 
 
 def main(argv):
@@ -74,10 +87,15 @@ def main(argv):
     if code:
         return code
     strip = os.path.join(folder, f"{name}_strip.png")
-    with Image.open(got["--ref"]) as im:
+    roomy = os.path.join(folder, f"{name}_ref.png")       # the drawing with the room prepare gave a tall pose
+    with open(os.path.join(folder, f"{name}_prepare.json"), encoding="utf-8") as fh:
+        pad = json.load(fh).get("pad", {})
+    ref_path = roomy if pad else got["--ref"]
+    with Image.open(ref_path) as im:
         ref = np.array(im.convert("RGBA"))
     width = ref.shape[1]
-    if "--eye" in got:                                    # the strip has its own palette: the eye colour as it came
+    painted = len(np.unique(ref[ref[..., 3] >= 128][:, :3], axis=0)) > ps.REF_COLOURS
+    if "--eye" in got and painted:                        # the strip has its own palette: the eye colour as it came
         with Image.open(strip) as im:
             px = np.array(im.convert("RGBA"))
         pal = np.unique(px[px[..., 3] >= 128][:, :3], axis=0)
@@ -94,21 +112,24 @@ def main(argv):
     for opt in ("--eye", "--ink", "--effects", "--shadow", "--fps"):
         if opt in got:
             common += [opt, got[opt]]
-    eye_at = ["--eye-at", got["--eye-at"]] if "--eye-at" in got else []      # the check's, not the repair's
+    eye_at = []                                           # the check's, not the repair's: on the drawing as given,
+    if "--eye-at" in got:                                 # moved by the room prepare gave the frames
+        try:
+            x, y = (int(v) for v in got["--eye-at"].split(","))
+        except ValueError:
+            print("error: --eye-at is X,Y (the eye's column and row on the drawing)  (--help lists the options)",
+                  file=sys.stderr)
+            return 2
+        eye_at = ["--eye-at", f"{x + pad.get('left', 0)},{y + pad.get('top', 0)}"]
     if "--features" in flags:
         print("2. the keep list's candidates")
-        drawing = got["--ref"]
-        if len(np.unique(ref[ref[..., 3] >= 128][:, :3], axis=0)) > ps.REF_COLOURS:
+        drawing = ref_path
+        if painted:
             with Image.open(strip) as im:
-                frames = np.array(im.convert("RGBA"))
-            pal = np.unique(frames[frames[..., 3] >= 128][:, :3], axis=0)
-            snapped = np.zeros_like(ref)
-            shown = ref[..., 3] >= 128
-            snapped[shown, :3] = pal[ps._snap(ref[..., :3], pal)][shown]
-            snapped[shown, 3] = 255
+                snapped, n = on_palette(ref, np.array(im.convert("RGBA")))
             drawing = os.path.join(folder, f"{name}_drawing.png")
             Image.fromarray(snapped).save(drawing)
-            print(f"   the painted drawing on the strip's {len(pal)} colours -> {drawing}")
+            print(f"   the painted drawing on the strip's {n} colours -> {drawing}")
         return pac.main(["--loop", f"idle={strip}", "--frame", str(width), "--style", "redrawn", "--features",
                          "--out", folder, "--name", name, "--ref", drawing] + common + eye_at)
     print("2. repair")

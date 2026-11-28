@@ -174,7 +174,7 @@ def repair(frames, spec, name="idle", gaps=False):
     keys = {}
     arrs, ink = pac._arrays(frames, spec, keys)
     rgbs = {code: spec.rgb(colour) for colour, code in keys.items()}
-    eye_codes = {keys[spec.eye]} if spec.eye in keys else set()
+    eye_codes = pac._eye_tones(spec, keys)               # the eye as a frame redraws it
     n = len(frames)
     out = copy.deepcopy(frames)
     repairs, skipped = [], []

@@ -198,6 +198,54 @@ All notable changes to this project are listed here. The format follows
 
 ### Added (pixel-anim-check)
 
+- **An example from an image model.** `examples/gemini/`: two 12-frame idle sheets Gemini drew (a boy, a blob),
+  their game-size drawings, and `before_after.py`, which plays a sheet cut into its cells beside what
+  `fix_sheet.py` made of it. The README shows both. `fix_sheet.py --eye-at` now takes the eye's place on the
+  drawing as given, and moves it by the room prepare gives a tall pose.
+
+- **The eye under the hair line, a face followed on its own, and feet that must stay put.** Tested on two Codex
+  sheets and two 12-frame Gemini idles (a boy, a blob).
+  - With the eye colour, an eye on a patch's edge is a mark (a Codex fighter's eye touches its hair, so no patch
+    closed it in and it was never proposed). Inside the frames the eye is read by its colour's near tones and
+    matched as any mark there holding one, however drawn (lid, white and pupil, or the lid alone): by colour and
+    size it was named missing in 3 frames of 8 that all show it. A merged eye and mouth no longer passes as a blink.
+  - The keep list holds each kept mark's surroundings on the drawing, and the check finds them on each frame before
+    looking for the mark: the Gemini boy's eyes, named missing in frames 6 and 9 that show them, are found.
+  - `tests/known_losses.py --ref DRAWING --eye C [--eye-at X,Y]` measures the route `fix_sheet.py` runs: the kept
+    features off the drawing, judged at once; an eye lost in one or two runs counts as a blink.
+  - New rule `planted` (a fault in either style): in a loop that stays in place, a foot on the ground row 2 px or
+    more from where the first frame has it. The Gemini blob's feet spread 2-2.5 px while it squashes (frames 2-4).
+  - `prepare_sheet.py` on a dark ground: the key's reach is six times the corners' own spread (a #1c1f2b outline
+    on a #2f3649 ground was keyed out with it); a ground shadow under the feet is dropped (left in, it moved the
+    feet's anchor and the boy's feet slid 2-3 px); a pocket the figure closes in is the figure's unless it is the
+    ground's own colour (the boy's eye was keyed out in one frame); a pose only taller or shorter (a squash, a
+    crouch) keeps the sheet's scale (the blob's 25 % squash was drawn back up to full height). The six Codex strips
+    come out pixel for pixel as before. Fitting each pose's silhouette to the drawing was tried and dropped: it
+    swayed a Codex wizard 3 px.
+  - Measured: `tests/known_losses.py` on six Codex sheets, `keep` 164 of 176 erased frames and no other (172 of
+    178 before: robe and cape stars, where a neighbouring star now stands in since a joined mark is matched down to
+    its biggest part, which keeps a face's single mark from being named lost), the repair 151 of 176; the
+    fighter's eye along the `--ref --eye` route, every case due named; the labelled eval unchanged.
+  - `prepare_sheet.py` gives a pose reaching past the drawing's box room instead of a cut: the blob's stretch
+    frames lost their antennae's top 2 rows to the frame's edge, and the boy's scarf and scabbard 2-3 px at the
+    sides; one Codex wizard sheet lost 2 rows on a pose too. The log names the room ("pad") and
+    `<name>_ref.png` is the drawing with it, which `fix_sheet.py` uses. With a selftest case. After all of this
+    the boy's idle checks with no fault.
+  - `prepare_sheet.py` sets each pose up to 4 px sideways onto the first pose where that makes them a tenth more
+    alike ("steady" in the log). The blob's poses sat 1-2 px either side of the first and it slid from side to
+    side; a Codex wizard's anchor put four poses 1-4 px off, and `planted` named its feet sliding 2.5-4.5 px, which
+    no longer happens. The first pose, not the drawing, is the reference. With a selftest case (a scabbard in the
+    lowest quarter moving the anchor).
+  - `prepare_sheet.py` lays the game grid on a crisp sheet's own pixel edges (their phase round the scale, when
+    the colour changes agree on it at 0.5 or more), under half a game pixel off the anchor. The blob, drawn 21.3
+    sheet px a pixel, was read with the grid across its pixels: outlines doubled and in bars apart from the body,
+    feet broken, shapes shaking frame to frame, and its eyes named missing in frames 1, 8 and 11 that show them;
+    all of that is gone. A painted sheet (the boy's edges agree at 0.05-0.23) is left as it is. With a selftest
+    case.
+  - Not done: the Gemini boy's trousers are the ground's colour and stay holes; the 17 px blob's eye merges with its
+    shading and is named missing in frames 1, 8 and 11 that show it; the boy's colour-based eye track (`eye`) jumps
+    to a hair piece of the eye's colour once a loop.
+
 - **The keep list proposes the face, and keeps it first.** What must not be lost is the mouth and the eyes, not a
   speck on a robe. `fix_sheet.py --features` reads a painted drawing (over 64 colours, which gave no marks at all)
   brought onto the strip's palette (`<name>_drawing.png`), not the first frame, which may itself be one that lost the
