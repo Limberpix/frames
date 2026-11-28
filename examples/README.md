@@ -48,9 +48,9 @@ What `prepare_sheet.py` does to these sheets, each step a fault it showed:
   and its feet broken.
 - Each pose is set onto the first: the blob slid 1-2 px from side to side.
 
-The boy then checks with no fault. The blob keeps three: `planted` names its feet spreading 2-2.5 px while it
-squashes (frames 2-4; the sheet draws them so), and its head's highlight and a mark are missing in its deepest
-squash (frame 3), drawn there as a wide bar. The boy's trousers are the ground's own colour and come out as holes:
+The boy then checks with no fault. The repair draws the blob's head highlight back in its two deepest squash
+frames, and the blob keeps two: `planted` names its feet spreading 2-2.5 px while it squashes (frames 2-4; the
+sheet draws them so), and a mark on its head is missing in its deepest squash (frame 3). The boy's trousers are the ground's own colour and come out as holes:
 no colour tells them from a gap.
 
 ## Walker and flier

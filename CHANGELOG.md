@@ -198,6 +198,16 @@ All notable changes to this project are listed here. The format follows
 
 ### Added (pixel-anim-check)
 
+- **A face's close marks kept apart.** A kept mark followed by its surroundings is looked for within 1.6 % of the
+  figure's height of where they put it (`KEEP_FINE`; 2.6 px on a 160 px wizard), not the whole figure's 4 %
+  (6.4 px), and the keep list joins only marks closer than that. On the Codex wizard the eye, 5 px from the mouth,
+  is its own feature again, and the mouth's erasures are named 3 of 3 (1 of 4 joined to the eye); its nose and
+  mouth, 2.5 px apart and drawn as one mark on most frames, stay one. `repair_sheet.py` looks for a lost mark, and
+  reads it back, where the check does. Six Codex sheets: `keep` 170 of 171 erased frames and no other (164 of 176
+  before), the repair 141 of 171 (151 of 176); the fighter's eye along the `--ref --eye` route, every case due;
+  the labelled eval unchanged. With a selftest case: on a 160 px figure the eyes and mouth stay apart and the
+  mouth gone in frames 2 and 9 is named there.
+
 - **An example from an image model.** `examples/gemini/`: two 12-frame idle sheets Gemini drew (a boy, a blob),
   their game-size drawings, and `before_after.py`, which plays a sheet cut into its cells beside what
   `fix_sheet.py` made of it. The README shows both. `fix_sheet.py --eye-at` now takes the eye's place on the

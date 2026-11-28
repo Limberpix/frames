@@ -1243,8 +1243,10 @@ def keep_candidates():
     """What the keep list proposes. A face painted in two skins, its mouth against the shade, gives the mouth (a
     patch is a colour and its near tones). With the eye, the face's marks are kept and a stud on the robe is listed
     unkept; without it, given the frames, a mark they hold in most poses is kept and one in 3 of 10 is not. Two
-    marks nearer than the keep check's reach are one feature. Eyes under a fringe of hair, which no patch closes in,
-    are read on the face's edge, kept, and named in the frames where they are shut."""
+    marks nearer than the keep check's reach are one feature; on a 160 px figure that reach is the followed one
+    (KEEP_FINE), so the eyes 5 px from the mouth stay their own and the mouth gone in frames 2 and 9 is named. Eyes
+    under a fringe of hair, which no patch closes in, are read on the face's edge, kept, and named in the frames
+    where they are shut."""
     ok = True
 
     def case(name, cond, got):
@@ -1284,6 +1286,25 @@ def keep_candidates():
     marks = [f for f in pac.features(g, pac.Spec(fps=10, style="redrawn"))["features"] if f["colour"] == MOUTH]
     case("two marks nearer than the keep check's reach are one", len(marks) == 1 and marks[0]["box"][3] - marks[0][
         "box"][1] == 2, marks)
+
+    def tall(k, mouth=True):                              # the face on a 160 px figure: the eyes 5 px from the mouth,
+        g = [list(r) for r in face_frame(k, n, mouth=mouth)]   # within a whole-figure reach (6.4 px), outside the
+        last = max(y for y, r in enumerate(g) if any(v is not None for v in r))   # followed one (2.6 px)
+        g = g[:last]
+        eyes = [(y, x) for y, r in enumerate(g[:-1]) for x, v in enumerate(r) if v == EYE and g[y + 1][x] == SKIN]
+        for y, x in eyes:                                 # each eye 2 px tall, as a mark is 2 px at least here
+            g[y + 1][x] = EYE
+        while len(g) < 159:
+            g.append([None] * 12 + [INK] + [ROBE] * 7 + [INK] + [None] * 11)
+        g.append([None] * 12 + [INK] * 9 + [None] * 11)
+        return g
+    found = pac.features(tall(0), pac.Spec(eye=EYE, fps=10, style="redrawn"))
+    kept = sorted((f["blink"], f["px"]) for f in found["features"] if f["keep"])
+    case("on a tall figure the eyes and the mouth stay apart", kept == [(False, 3), (True, 2), (True, 2)], kept)
+    frames = [tall(k, mouth=k not in (2, 9)) for k in range(n)]
+    lines = pac.check({"idle": frames}, pac.Spec(eye=EYE, fps=10, style="redrawn", keep=found))
+    where = pac.fault_frames([x for x in lines if x.startswith("keep:")], {"idle": frames}).get("idle", set())
+    case("and the mouth gone in frames 2 and 9 is named there", where == {2, 9}, lines)
 
     def fringe(k, eyes=True):                             # hair down to the eyes: they touch it, not closed in
         g = face_frame(k, n, eyes=eyes)

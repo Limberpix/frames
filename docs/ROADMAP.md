@@ -18,7 +18,7 @@ A rule is kept because it helps find or repair such a loss, not because it is al
 |---|---|---|
 | **Finding** | `pixel-anim-check --style redrawn`: `lostmark` (a mark inside a patch, such as a mouth, gone in some poses), `spots` (marks placed on the approved drawing), `gaps`, `apart`, `eye`, `palette`, `mark`, `vanish`. On a generated wizard idle it names the mouthless poses (9, 10, 13, 15) and the hat's lost specks exactly as the viewer did. Motion checks only warn in this style | Finding a loss without a reference or hand-placed marks; scale, colour and anchor drift as faults; a part changing sides; machine-readable output; a quieter report (one `outline` warning a frame today) |
 | **Repairing** | `repair_sheet.py`: a lost mark drawn back from the nearest frame that has it, every other frame left as it is, a log and a before-and-after picture. `prepare_sheet.py`: a generated sheet keyed out, split, scaled, anchored and brought onto the drawing's grid | Lost pieces, outline gaps and colour drift repaired |
-| **Measuring** | One labelled sample (the generated wizard idle, 32 per-frame judgements). `tests/known_losses.py`: marks erased in chosen frames of real generated frames; on six Codex sheets of two characters `keep` found 164 of 176 with no extra frame, the repair 151 of 176 | Losses labelled by a person on real sheets; the sheets in CI |
+| **Measuring** | One labelled sample (the generated wizard idle, 32 per-frame judgements). `tests/known_losses.py`: marks erased in chosen frames of real generated frames; on six Codex sheets of two characters `keep` found 170 of 171 with no extra frame, the repair 141 of 171 | Losses labelled by a person on real sheets; the sheets in CI |
 
 ## 1. Purpose and rules
 
@@ -59,8 +59,10 @@ A rule is kept because it helps find or repair such a loss, not because it is al
   with the eye colour, and matched in the frames by its colour's near tones however drawn.
 - [x] Follow the face on its own: a kept mark's surroundings on the drawing are found on each frame before the mark
   is looked for (a Gemini boy's eyes, named missing in two frames that show them, are found).
-- [ ] Tell a face's close marks apart: on a 160 px wizard three 2-px face marks within 4 px are still one feature,
-  so the mouth alone is not told from the nose; and a 17 px blob's eye merges with its shading in some frames.
+- [x] Tell a face's close marks apart: a followed mark is looked for within 1.6 % of the figure's height (2.6 px on
+  a 160 px wizard, not 6.4), so the wizard's eye, 5 px from its mouth, is its own feature and a lost mouth is not
+  hidden by the eye's blink allowance (the mouth's erasures named 3 of 3 on one sheet, 1 of 4 before). Its nose and
+  mouth, 2.5 px apart, stay one: the frames draw one mark there on most poses.
 - [x] Feet that must stay put: `planted` names a foot 2 px or more off its place in a loop that stays in place.
 - [ ] A gap and a part drawn in the ground's own colour (a Gemini boy's trousers) are told apart.
 - [x] `--json` and `findings()`: each finding with its rule, loop, frames and text; a lost mark's place and size.
@@ -109,10 +111,11 @@ pixel-identical.
   must be found in exactly those frames and repaired.
 - [x] Known losses on real generated frames (`tests/known_losses.py`): a mark erased in chosen frames of a sheet an
   image model drew, so the model's noise is real and the answer known. Six Codex sheets (a painted 160 px wizard,
-  a 48x64 fighter): `keep` 164 of 176 with no extra frame; the repair 151 of 176 (each mark of frame 0; before
-  patches took in near tones, 53 cases: `keep` 52, `lostmark` 36 and one extra, the repair 51). The misses are the
-  wizard's robe and cape stars, where a neighbouring star stands in since joined marks are matched down to their
-  biggest part (172 of 178 before; a face's single mark is no longer named a loss). What the fighter's frame 0
+  a 48x64 fighter): `keep` 170 of 171 with no extra frame; the repair 141 of 171 (each mark of frame 0; before
+  patches took in near tones, 53 cases: `keep` 52, `lostmark` 36 and one extra, the repair 51). With a mark looked
+  for 2.6 px from where its surroundings put it, not 6.4 px from where the whole figure's move does, a neighbouring
+  robe star no longer stands in for an erased one (164 of 176 before); a drawn-back mark must land as near, so the
+  repair holds a little less (151 of 176 before). What the fighter's frame 0
   gives are hair specks and an ear; `--ref --eye` measures its eye: named in every case due.
 - [ ] Real sheets from image models, each frame labelled by a person ("frame 9: no mouth"). Measured: losses missed,
   false alarms, and repairs the person accepts when the loop plays.

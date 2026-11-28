@@ -47,6 +47,7 @@ import math
 import os
 import sys
 
+import numpy as np
 from PIL import Image, ImageDraw
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -128,6 +129,17 @@ def _reads(frame, spec, keys, ink, rgbs, eye_codes, mark, want, reach):
                for m in pac._pose_marks(a, ink, rgbs, eye_codes, None))
 
 
+def _looked_for(feature, a, lut, centre, at, anchor, height, reach):
+    """(place, reach): where the check looks for a lost mark on a pose (a, an int array; at, its anchor): a kept
+    feature as kept() does (pac._kept_place: by its surroundings, within the followed reach), else its centre moved
+    with the whole figure, within reach. A mark drawn back where the whole figure's move put it was read lost again
+    by a check that follows the face, and undone."""
+    if feature is not None:
+        cy, cx, near = pac._kept_place(lut[a], a > 0, feature, at[0] - anchor[0], at[1] - anchor[1], height)
+        return (cy, cx), near
+    return (centre[0] + at[0] - anchor[0], centre[1] + at[1] - anchor[1]), reach
+
+
 def _key(fault):
     return (fault["rule"], fault.get("feature"), fault.get("row"), fault.get("column"))
 
@@ -175,6 +187,9 @@ def repair(frames, spec, name="idle", gaps=False):
     arrs, ink = pac._arrays(frames, spec, keys)
     rgbs = {code: spec.rgb(colour) for colour, code in keys.items()}
     eye_codes = pac._eye_tones(spec, keys)               # the eye as a frame redraws it
+    lut = np.full((len(keys) + 1, 3), -999, int)
+    for code, rgb in rgbs.items():
+        lut[code] = rgb[:3]
     n = len(frames)
     out = copy.deepcopy(frames)
     repairs, skipped = [], []
@@ -186,6 +201,8 @@ def repair(frames, spec, name="idle", gaps=False):
             skipped.append({"mark": label, "frames": fault["frames"], "why": "a piece apart from the figure"})
             continue
         centre, px, anchor = _place(fault, spec, arrs)
+        feature = (next(f for f in spec.keep["features"] if f["id"] == fault["feature"])
+                   if fault["rule"] == "keep" else None)
         missing = set(fault["frames"])
         for t in sorted(missing):
             donors = sorted((d for d in range(n) if d not in missing),
@@ -196,9 +213,9 @@ def repair(frames, spec, name="idle", gaps=False):
                 height = rows[-1] - rows[0] + 1 if rows else len(arrs[d])
                 reach = max(2.0, pac.KEEP_REACH * height)
                 da = pac._anchor(arrs[d])
-                want = (centre[0] + da[0] - anchor[0], centre[1] + da[1] - anchor[1])
+                want, near = _looked_for(feature, arrs[d], lut, centre, da, anchor, height, reach)
                 marks = [m for m in pac._pose_marks(arrs[d], ink, rgbs, eye_codes, None)
-                         if math.dist(m["centre"], want) <= reach and px / 3 <= m["px"] <= 3 * px]
+                         if math.dist(m["centre"], want) <= near and px / 3 <= m["px"] <= 3 * px]
                 if marks:
                     got = (d, min(marks, key=lambda m: math.dist(m["centre"], want)), reach, height)
                     break
@@ -228,13 +245,14 @@ def repair(frames, spec, name="idle", gaps=False):
                 skipped.append({"mark": label, "frames": [t], "why": f"drawn {math.dist(q['centre'], there):.0f} px "
                                 f"off its place at row {q['box'][0]}, column {q['box'][1]}, not lost"})
                 continue
-            want_t = (centre[0] + ta[0] - anchor[0], centre[1] + ta[1] - anchor[1])
+            here = pac._arrays([out[t]], spec, keys)[0][0]
+            want_t, near_t = _looked_for(feature, here, lut, centre, pac._anchor(here), anchor, height, reach)
             best = None
             for ny, nx in sorted(((dy + a, dx + b) for a in range(-NUDGE, NUDGE + 1) for b in range(-NUDGE, NUDGE + 1)),
                                  key=lambda s: (abs(s[0] - dy) + abs(s[1] - dx), s)):
                 trial = [r[:] for r in out[t]]
                 drawn = _draw(trial, frames[d], mark["pixels"], ny, nx, spec)
-                if _reads(trial, spec, keys, ink, rgbs, eye_codes, mark, want_t, reach):
+                if _reads(trial, spec, keys, ink, rgbs, eye_codes, mark, want_t, near_t):
                     best = (ny, nx, trial, drawn)
                     break
             if best is None:                              # no nudge reads as the mark: draw it where it was placed,

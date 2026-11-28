@@ -1683,6 +1683,8 @@ KEEP_REACH = 0.04                                         # a kept feature is lo
                                                           # height from its place (2 px at least);
 KEEP_COLOUR = 100                                         # a kept mark's colour may drift this far in a channel (a
                                                           # model redraws a mouth in another brown)
+KEEP_FINE = 0.016                                         # a mark followed by its surroundings is looked for this
+                                                          # share of the figure's height from its place (2 px at least)
 KEEP_CONTEXT, KEEP_SEARCH = 0.12, 0.03                    # a kept mark's surroundings on the drawing, this share of
                                                           # the figure's height round it (3 px at least), found on a
                                                           # pose within this share (2 px at least) of its place moved
@@ -1697,6 +1699,19 @@ def _context(a, colour_of, box, height):
     t, l, b, r = max(0, box[0] - g), max(0, box[1] - g), min(H - 1, box[2] + g), min(W - 1, box[3] + g)
     return {"box": [int(t), int(l), int(b), int(r)],
             "pixels": [[colour_of[int(v)] if v else None for v in row] for row in a[t:b + 1, l:r + 1]]}
+
+
+def _kept_place(colours, shown, f, dy, dx, height):
+    """(row, column, reach): where kept() looks for a kept feature f on a pose (colours: its RGB, shown: its figure),
+    the whole figure having moved (dy, dx) from the drawing. A mark whose surroundings the list holds is placed by
+    them (_followed) and looked for within KEEP_FINE of the figure's height; else within KEEP_REACH of its place
+    moved with the whole figure. Followed, a Codex wizard's face marks fell within 1.5 px of the drawing's, where the
+    whole figure's move left them 4-7 px off, and the 6 px reach that called for joined its eye to its mouth."""
+    top, left, bottom, right = f["box"]
+    if f["kind"] == "mark" and f.get("context"):
+        fy, fx = _followed(colours, shown, f["context"], dy, dx, max(2, round(KEEP_SEARCH * height)))
+        return (top + bottom) / 2 + fy, (left + right) / 2 + fx, max(2.0, KEEP_FINE * height)
+    return (top + bottom) / 2 + dy, (left + right) / 2 + dx, max(2.0, KEEP_REACH * height)
 
 
 def _followed(F, M, ctx, dy, dx, search):
@@ -1934,7 +1949,7 @@ def features(ref, spec, loops=None):
     rows = np.nonzero(a.any(1))[0]
     height = int(rows.max() - rows.min() + 1) if len(rows) else 1
     patches = []
-    marks = _merged(_pose_marks(a, ink, rgbs, eye_codes, patches=patches), max(2.0, KEEP_REACH * height))
+    marks = _merged(_pose_marks(a, ink, rgbs, eye_codes, patches=patches), max(2.0, KEEP_FINE * height))
     found = [{"kind": "mark", "box": [int(v) for v in m["box"]], "px": m["px"], "colour": colour_of.get(m["code"]),
               "blink": m["eye"], "patches": m["patches"], "context": _context(a, colour_of, m["box"], height),
               **({"part": m["part"]} if m["part"] != m["px"] else {})}
@@ -2084,10 +2099,7 @@ def kept(loops, spec):
             pairs = []
             for fi, f in enumerate(feats):
                 top, left, bottom, right = f["box"]
-                fy, fx = dy, dx
-                if f["kind"] == "mark" and f.get("context"):   # followed by its surroundings, not the whole figure
-                    fy, fx = _followed(colours, shown, f["context"], dy, dx, max(2, round(KEEP_SEARCH * height)))
-                cy, cx = (top + bottom) / 2 + fy, (left + right) / 2 + fx
+                cy, cx, reach = _kept_place(colours, shown, f, dy, dx, height)
                 want = spec.rgb(f["colour"]) if f["colour"] is not None else None
                 if f["kind"] == "mark":
                     for mi, m in enumerate(marks):

@@ -38,17 +38,19 @@ def frame_marks(frame, spec):
     ink |= {c for col, c in keys.items() if spec.is_ink(col)}
     rgbs = {c: spec.rgb(col) for col, c in keys.items()}
     eye = pac._eye_tones(spec, keys)
-    return pac._pose_marks(a, ink, rgbs, eye, None), a
+    lut = np.full((len(keys) + 1, 3), -999, int)
+    for c, rgb in rgbs.items():
+        lut[c] = rgb[:3]
+    return pac._pose_marks(a, ink, rgbs, eye, None), a, lut
 
 
 def locate(frame, feature, anchor, spec):
-    """The frame's mark standing for feature (as kept() finds it), or None."""
-    marks, a = frame_marks(frame, spec)
+    """The frame's mark standing for feature (as kept() finds it: its place by _kept_place), or None."""
+    marks, a, lut = frame_marks(frame, spec)
     rows = [y for y, r in enumerate(a) if r.any()]
-    reach = max(2.0, pac.KEEP_REACH * (rows[-1] - rows[0] + 1))
     pr, pc = pac._anchor(a)
-    t, l, b, r = feature["box"]
-    want = ((t + b) / 2 + pr - anchor[0], (l + r) / 2 + pc - anchor[1])
+    cy, cx, reach = pac._kept_place(lut[a], a > 0, feature, pr - anchor[0], pc - anchor[1], rows[-1] - rows[0] + 1)
+    want = (cy, cx)
     near = [m for m in marks if math.dist(m["centre"], want) <= reach
             and feature.get("part", feature["px"]) / 3 <= m["px"] <= 3 * feature["px"]]
     return min(near, key=lambda m: math.dist(m["centre"], want)) if near else None
@@ -113,7 +115,8 @@ def main():
     for f in listed:
         keep = dict(cand, features=listed if ref else [f], transient=[])
         kspec = pac.Spec(fps=fps, style="redrawn", keep=keep, eye=eye, eye_at=eye_at)
-        where = [locate(fr, f, anchor, spec) for fr in frames]
+        read = pac.read_keep(dict(cand, features=[f]))["features"][0]   # its surroundings as kept() reads them
+        where = [locate(fr, read, anchor, spec) for fr in frames]
         base_keep = named(pac.findings({"idle": frames}, kspec)["faults"], "keep", feature=f["id"])
         base_vote = named(pac.findings({"idle": frames}, spec)["faults"], "lostmark", tuple(f["box"][:2]))
         base = base_keep | {k for k, m in enumerate(where) if m is None}
