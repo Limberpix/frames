@@ -307,6 +307,10 @@ def repair(frames, spec, name="idle", gaps=False):
                    if fault["rule"] == "keep" else None)
         missing = set(fault["frames"])
         for t in sorted(missing):
+            if t in fault.get("moved", ()):               # the check found it drawn off its place: not lost
+                skipped.append({"mark": label, "frames": [t], "why": "drawn off its place, not lost: the check "
+                                "names it moved"})
+                continue
             donors = sorted((d for d in range(n) if d not in missing),
                             key=lambda d: (min((d - t) % n, (t - d) % n), d))
             got = None
@@ -330,7 +334,11 @@ def repair(frames, spec, name="idle", gaps=False):
             ta, da = pac._anchor(arrs[t]), pac._anchor(arrs[d])
             guess = (round(ta[0] - da[0]), round(ta[1] - da[1]))
             marks_d = pac._pose_marks(arrs[d], ink, rgbs, eye_codes, None)
-            marks_t = pac._pose_marks(pac._arrays([out[t]], spec, keys)[0][0], ink, rgbs, eye_codes, None)
+            tones = ({q for q, v in rgbs.items() if q not in ink and pac._contrast(v[:3], rgbs[mark["code"]][:3])
+                      < pac.MARK_CONTRAST} if mark["code"] and feature is None else set())
+            # by the vote, the mark moved onto its patch's edge; a keep list's is the check's to call ("moved")
+            marks_t = pac._pose_marks(pac._arrays([out[t]], spec, keys)[0][0], ink, rgbs, eye_codes, None,
+                                      edge_codes=tones)
             by, used = _landmarks(mark, marks_d, marks_t, guess, reach, rgbs, round(AROUND * height) + 4)
             placed = "by the marks beside it"
             if by is not None:
@@ -340,10 +348,14 @@ def repair(frames, spec, name="idle", gaps=False):
                 placed = "by the pixels around it"
                 dy, dx, share = _align(frames[d], out[t], mark["pixels"], guess, math.ceil(reach), spec.rgb, height)
             there = (mark["centre"][0] + dy, mark["centre"][1] + dx)
-            moved = [q for q in marks_t if not any(q is u for u in used)
-                     and math.dist(q["centre"], there) <= MOVED * reach and mark["px"] / 2 <= q["px"] <= 2 * mark["px"]
+            moved = [q for q in marks_t if not any(q is u for u in used)   # a piece on the patch's edge only as near
+                     and math.dist(q["centre"], there) <= MOVED * (max(2.0, pac.KEEP_FINE * height) if q.get("edge")
+                                                                    else reach)   # as kept() calls it moved
+                     and mark["px"] / 2 <= q["px"] <= 2 * mark["px"]
                      and (q["code"] == 0) == (mark["code"] == 0)
-                     and (not q["code"] or pac._contrast(rgbs[q["code"]], rgbs[mark["code"]]) < pac.KEEP_COLOUR)]
+                     and (not q["code"] or pac._contrast(rgbs[q["code"]], rgbs[mark["code"]]) < pac.KEEP_COLOUR)
+                     and not (q.get("edge") and pac._drawn_there(   # an edge piece the donor draws there too: not it
+                         lut[arrs[d]], arrs[d] > 0, q["pixels"], rgbs[q["code"]], dy, dx, set(mark["pixels"])) >= 0.5)]
             if moved:                                     # drawn a few px off, not lost: drawing it again doubles it
                 q = min(moved, key=lambda q: math.dist(q["centre"], there))
                 skipped.append({"mark": label, "frames": [t], "why": f"drawn {math.dist(q['centre'], there):.0f} px "
@@ -390,16 +402,19 @@ def repair(frames, spec, name="idle", gaps=False):
         del r["_was"], r["_key"]
 
     def brief(faults):
-        return [{"rule": f["rule"], "frames": f["frames"], "text": f["text"]} for f in faults]
+        return [{"rule": f["rule"], "frames": f["frames"], "text": f["text"], **(
+            {k: f[k] for k in ("kind", "name", "box", "moved") if k in f})} for f in faults]
     return out, {"repairs": repairs, "skipped": skipped, "gaps": closed, "before": brief(found["faults"]),
                  "after": brief(after["faults"]), "redraw": _redraw(after["faults"], n, name)}
 
 
-def _what(fault):
-    """How a lost feature is named to a person or an image model."""
+def _what(fault, frame=None):
+    """How a lost feature is named to a person or an image model; one a frame drew off its place, as moved."""
     if fault["rule"] == "keep":
         what = fault.get("name") or {"part": "the part", "piece": "the piece"}.get(fault.get("kind"), "the mark")
         top, left = fault["box"][:2]
+        if frame in fault.get("moved", ()):
+            return f"{what}, drawn off its place: put it back at row {top}, column {left} of the approved drawing"
         return f"{what} (row {top}, column {left} of the approved drawing)"
     return f"the mark at row {fault['row']}, column {fault['column']}"
 
@@ -411,14 +426,14 @@ def _redraw(faults, n, name):
     for f in faults:
         if f["rule"] in REPAIRED:
             for k in f["frames"]:
-                lost.setdefault(k, []).append(_what(f))
+                lost.setdefault(k, []).append(_what(f, k))
     out = []
     for k in sorted(lost):
         items = "; ".join(lost[k])
         out.append({"frame": k, "missing": lost[k], "prompt": (
             f"Redraw only pose {k + 1} of the {n} in this {name} sprite sheet (counted from 1, left to right, row by "
             f"row). Keep the pose, the size, the position, the pixel grid, the palette and the outline as they are, "
-            f"and draw what it lost exactly as in the approved drawing: {items}. Leave every other pose untouched.")})
+            f"and draw what it lost or moved exactly as in the approved drawing: {items}. Leave every other pose untouched.")})
     return out
 
 

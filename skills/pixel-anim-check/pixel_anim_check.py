@@ -1687,6 +1687,7 @@ KEEP_COLOUR = 100                                         # a kept mark's colour
 PART_OPEN, PART_LEAST, PART_HAVE = 0.06, 20, 0.5          # a part: what an opening of this share of the figure's
                                                           # height takes off it, this many px at least; shown on a
                                                           # pose when this share of its pixels is
+KEEP_MOVED = 2.5                                          # a like mark this many reaches off: the feature moved, not lost
 KEEP_FINE = 0.016                                         # a mark followed by its surroundings is looked for this
                                                           # share of the figure's height from its place (2 px at least)
 KEEP_CONTEXT, KEEP_SEARCH = 0.12, 0.03                    # a kept mark's surroundings on the drawing, this share of
@@ -1751,6 +1752,21 @@ def _kept_place(colours, shown, f, dy, dx, height):
         fy, fx = _followed(colours, shown, f["context"], dy, dx, max(2, round(KEEP_SEARCH * height)))
         return (top + bottom) / 2 + fy, (left + right) / 2 + fx, max(2.0, KEEP_FINE * height)
     return (top + bottom) / 2 + dy, (left + right) / 2 + dx, max(2.0, KEEP_REACH * height)
+
+
+def _drawn_there(R, S, pixels, rgb, oy, ox, skip):
+    """The share of a pose's piece (pixels, as (row, column)) that a source (R its colours, S its figure; a drawing's
+    surroundings or a donor frame) draws within 1 px of, moved back by (oy, ox), in a colour under MARK_CONTRAST off
+    rgb, the source's cells in skip (a mark's own) aside: a piece the source draws there too is part of the drawing
+    (hair, shading on the face's edge), not a mark moved there."""
+    h, w = S.shape
+    hit = 0
+    for y, x in pixels:
+        sy, sx = round(y - oy), round(x - ox)
+        hit += any(0 <= sy + a < h and 0 <= sx + b < w and S[sy + a, sx + b] and (sy + a, sx + b) not in skip
+                   and np.abs(R[sy + a, sx + b] - np.array(rgb[:3])).max() < MARK_CONTRAST
+                   for a in (-1, 0, 1) for b in (-1, 0, 1))
+    return hit / max(1, len(pixels))
 
 
 def _followed(F, M, ctx, dy, dx, search):
@@ -1857,7 +1873,42 @@ def _edge_eyes(p, patch, rgb, ink, rgbs, eye_codes, line, read, got, least, inde
     return out
 
 
-def _pose_marks(p, ink, rgbs, eye_codes, most=MARK_MOST, patches=None):
+def _edge_marks(p, patch, rgb, rgbs, codes, read, got, least, index):
+    """Marks on a patch's edge in a kept mark's colour or a near tone (codes, the eye's and the outline's aside): a
+    mouth a frame draws a few px low, onto the chin's outline, is that mouth moved, not lost. The patch does not close
+    it in, nor does its closing (the chin's skin under it is cut off by the mouth), so it was named lost and the
+    repair drew a second mouth. A piece is an 8-connected run of those codes off the patch and not read already, of
+    least to MARK_SIZE of the patch's px, with MARK_ON_PATCH of its rim on the patch and no near tone of the patch's."""
+    if not codes:
+        return []
+    ys, xs = patch
+    H, W = p.shape
+    y0, x0 = max(0, ys.min() - 2), max(0, xs.min() - 2)
+    y1, x1 = min(H, ys.max() + 3), min(W, xs.max() + 3)
+    m = np.zeros((y1 - y0, x1 - x0), bool)
+    m[ys - y0, xs - x0] = True
+    taken = read[y0:y1, x0:x1].copy()
+    for g in got:
+        for gy, gx in g["pixels"]:
+            if y0 <= gy < y1 and x0 <= gx < x1:
+                taken[gy - y0, gx - x0] = True
+    sub = p[y0:y1, x0:x1]
+    out = []
+    for hy, hx in _blobs(np.isin(sub, list(codes)) & ~m & ~taken):
+        hy, hx = hy + y0, hx + x0
+        if len(hy) < least or len(hy) > MARK_SIZE * len(ys) or _on_patch(hy, hx, ys, xs) < MARK_ON_PATCH:
+            continue
+        found = p[hy, hx].tolist()
+        if any(_contrast(rgbs[q], rgb) < MARK_CONTRAST for q in found):
+            continue
+        out.append({"box": (int(hy.min()), int(hx.min()), int(hy.max()), int(hx.max())),
+                    "centre": (float(hy.mean()), float(hx.mean())), "px": len(hy),
+                    "code": int(max(set(found), key=found.count)), "eye": False, "edge": True,
+                    "pixels": list(zip(hy.tolist(), hx.tolist())), "patch": index})
+    return out
+
+
+def _pose_marks(p, ink, rgbs, eye_codes, most=MARK_MOST, patches=None, edge_codes=None):
     """Every mark a patch closes in, in one pose (an int array): [{"box": (top, left, bottom, right), "centre", "px",
     "code" (its commonest colour; 0: a hole), "eye", "pixels": [(row, column)], "patch": the index of the patch
     closing it in, in patches (a list, filled with each patch read as (ys, xs))}] (MARK_CONTRAST, MARK_SCALE,
@@ -1869,7 +1920,8 @@ def _pose_marks(p, ink, rgbs, eye_codes, most=MARK_MOST, patches=None):
     stood in for it). Patches are read biggest first, and a piece one patch has read is not read again. A patch
     closing in over most marks (a texture) gives none; most=None reads them all (kept() looks for one feature at its
     place, so a shaded face's specks do not hide its mouth). With the eye colour, an eye on a patch's edge is a mark
-    too (_edge_eyes). lostmark reads patches of one colour (_lost_marks)."""
+    too (_edge_eyes), and so is a piece in edge_codes touching the patch (_edge_marks: a kept mark's tones).
+    lostmark reads patches of one colour (_lost_marks)."""
     rows = np.nonzero(p.any(1))[0]
     if not len(rows):
         return []
@@ -1914,6 +1966,13 @@ def _pose_marks(p, ink, rgbs, eye_codes, most=MARK_MOST, patches=None):
         if eye_codes:
             got += _edge_eyes(p, (ys, xs), rgbs[c], ink, rgbs, eye_codes, line, read, got, least, len(patches) - 1)
         if most is None or len(got) <= most:              # more is a texture
+            for g in got:
+                read[tuple(np.array(g["pixels"]).T)] = True
+            out += got
+    if edge_codes and patches:                            # after every patch has read what it closes in: a mark read
+        for i, (ys, xs) in enumerate(patches):            # first on another patch's edge was lost to its own
+            c = int(p[ys[0], xs[0]])
+            got = _edge_marks(p, (ys, xs), rgbs[c], rgbs, edge_codes - eye_codes, read, [], least, i)
             for g in got:
                 read[tuple(np.array(g["pixels"]).T)] = True
             out += got
@@ -2137,6 +2196,14 @@ def _transient_mask(a, keep, reach):
     return m
 
 
+def _mark_tones(feats, rgbs, spec, ink):
+    """The codes near (under KEEP_COLOUR off) the colour of a kept mark that is not the eye, the outline's aside:
+    read on a patch's edge too (_edge_eyes), where a frame may move it."""
+    wants = [spec.rgb(f["colour"])[:3] for f in feats if f["kind"] == "mark" and not f["blink"] and f["colour"]]
+    return {code for code, rgb in rgbs.items() if code not in ink and any(
+        _contrast(rgb[:3], w) < KEEP_COLOUR for w in wants)}
+
+
 def kept(loops, spec):
     """(with --keep) Every feature the keep list keeps shows on every frame of every loop but an action, near its place
     on the approved drawing, moved by the pose's median row and column against the drawing's, or for a mark whose
@@ -2166,8 +2233,10 @@ def kept(loops, spec):
         lut = np.full((len(keys) + 1, 3), -999, int)
         for code, rgb in rgbs.items():
             lut[code] = rgb[:3]
+        tones = _mark_tones(feats, rgbs, spec, ink)
         runs = _same_runs(figs)
         missing = {i: [] for i in range(len(feats))}
+        moved = {i: {} for i in range(len(feats))}        # pose: px off, a like mark a little farther than reach
         for pi, (k, _) in enumerate(runs):
             p = figs[k]
             rows = np.nonzero(p.any(1))[0]
@@ -2177,9 +2246,9 @@ def kept(loops, spec):
             reach = max(2.0, KEEP_REACH * height)
             pr, pc = _anchor(p)
             dy, dx = pr - ar, pc - ac
-            marks = _pose_marks(p, ink, rgbs, eye_codes, None)
+            marks = _pose_marks(p, ink, rgbs, eye_codes, None, edge_codes=tones)
             colours, shown = lut[p], p > 0
-            pairs = []
+            pairs, wide = [], []
             for fi, f in enumerate(feats):
                 top, left, bottom, right = f["box"]
                 cy, cx, reach = _kept_place(colours, shown, f, dy, dx, height)
@@ -2187,17 +2256,18 @@ def kept(loops, spec):
                 if f["kind"] == "mark":
                     for mi, m in enumerate(marks):
                         d = math.dist(m["centre"], (cy, cx))
-                        if d > reach or m["px"] > 3 * f["px"]:
+                        if d > KEEP_MOVED * reach or m["px"] > 3 * f["px"]:
                             continue
+                        into = pairs if d <= reach else wide
                         if f["blink"]:                    # the eye: any mark holding its tone, however drawn
                             if m["eye"]:
-                                pairs.append((d, fi, mi))
+                                into.append((d, fi, mi))
                             continue
                         if m["px"] < f.get("part", f["px"]) / 3 or (want is None) != (m["code"] == 0):
                             continue
                         if want is not None and _contrast(rgbs[m["code"]], want) >= KEEP_COLOUR:
                             continue
-                        pairs.append((d, fi, mi))
+                        into.append((d, fi, mi))
                     continue
                 if f["kind"] == "part":                   # a limb: most of its pixels where its surroundings put it
                     if _part_shows(colours, shown, f, cy - (top + bottom) / 2, cx - (left + right) / 2) < PART_HAVE:
@@ -2214,6 +2284,21 @@ def kept(loops, spec):
                 if fi not in used_f and mi not in used_m:
                     used_f.add(fi)
                     used_m.add(mi)
+            for d, fi, mi in sorted(wide):                # not here, but a like mark no other feature took is near,
+                f = feats[fi]                             # one the drawing does not draw there itself
+                if fi in used_f or mi in used_m or f["blink"] or not f.get("context") or not marks[mi]["code"]:
+                    continue
+                ct, cl = f["context"]["box"][:2]
+                top, left, bottom, right = f["box"]
+                cy, cx, _ = _kept_place(colours, shown, f, dy, dx, height)
+                oy, ox = cy - (top + bottom) / 2 + ct, cx - (left + right) / 2 + cl
+                own = {(y - ct, x - cl) for y in range(top, bottom + 1) for x in range(left, right + 1)}
+                if _drawn_there(f["context"]["rgb"], f["context"]["shown"], marks[mi]["pixels"],
+                                rgbs[marks[mi]["code"]], oy, ox, own) < 0.5:
+                    used_f.add(fi)
+                    used_m.add(mi)
+                    moved[fi][pi] = d
+                    missing[fi].append(pi)
             for fi, f in enumerate(feats):
                 if f["kind"] == "mark" and fi not in used_f:
                     missing[fi].append(pi)
@@ -2224,11 +2309,20 @@ def kept(loops, spec):
             if not gone or (f["blink"] and times < LOST_RUNS and len(gone) < len(runs)):
                 continue
             name = f["name"] or f"feature {f['id']}"
+            off = [i for i in gone if i in moved[fi]]
+            lost = [i for i in gone if i not in moved[fi]]
+            said = []
+            if lost:
+                said.append(f"is missing in {', '.join(_pose_ref(a, runs, i, n) for i in lost)}")
+            if off:
+                said.append("is drawn off its place in " + ", ".join(
+                    f"{_pose_ref(a, runs, i, n)} ({moved[fi][i]:.0f} px)" for i in off))
             line = (f"keep: {a} {name!r} (a kept {f['kind']} at row {f['box'][0]}, column {f['box'][1]} of the "
-                    f"approved drawing) is missing in {', '.join(_pose_ref(a, runs, i, n) for i in gone)}: a frame "
-                    f"dropping what must stay. Draw it on every pose")
+                    f"approved drawing) {' and '.join(said)}: a frame "
+                    f"{'dropping' if lost else 'moving'} what must stay. Draw it on every pose, in its place")
+            frames_off = sorted({(runs[i][0] + j) % n for i in off for j in range(runs[i][1])})
             out.append(_PoseFault(line, a, (runs[i] for i in gone), feature=f["id"], name=f["name"],
-                                  kind=f["kind"], box=f["box"]))
+                                  kind=f["kind"], box=f["box"], moved=frames_off))
     return out
 
 

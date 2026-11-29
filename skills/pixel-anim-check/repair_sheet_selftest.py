@@ -70,6 +70,24 @@ def run():
     case("a mouth drawn 2 px low, still in the face, is not drawn twice", out == moved and any(
         "not lost" in s["why"] for s in log["skipped"]), log)
 
+    edged = [st.face_frame(k, N) for k in range(N)]
+    for k in (2, 9):                                      # the mouth drawn 3 rows low, onto the chin's outline
+        rows = [y for y, r in enumerate(edged[k]) if st.MOUTH in r]
+        for y in sorted(rows, reverse=True):
+            for x, v in enumerate(edged[k][y]):
+                if v == st.MOUTH:
+                    edged[k][y][x], edged[k][y + 3][x] = st.SKIN, st.MOUTH
+    kspec = pac.Spec(eye=st.EYE, fps=10, style="redrawn", keep=keep)
+    named = [x for x in pac.check({"idle": edged}, kspec) if x.startswith("keep:")]
+    out, log = rs.repair(edged, kspec)
+    out_v, _ = rs.repair(edged, spec)
+    case("a mouth moved onto the chin's edge is named moved, not missing", len(named) == 1
+         and "drawn off its place in idle[2] (3 px), idle[9] (3 px)" in named[0] and "missing" not in named[0], named)
+    case("and is not drawn twice, by keep or the vote", out == edged and out_v == edged and not log["repairs"],
+         log["repairs"])
+    case("its redraw prompt asks to put it back", [r["frame"] for r in log["redraw"]] == [2, 9]
+         and "drawn off its place: put it back" in log["redraw"][0]["prompt"], log["redraw"][:1])
+
     def broken_outline(f):                                # every 5th inked edge pixel turned to its inside colour
         h, w = len(f), len(f[0])
         edge = [(x, y) for y in range(h) for x in range(w) if f[y][x] == st.INK and any(

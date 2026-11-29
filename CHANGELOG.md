@@ -198,6 +198,19 @@ All notable changes to this project are listed here. The format follows
 
 ### Added (pixel-anim-check)
 
+- **A mark moved onto its patch's edge.** A frame may draw a kept mark a few px off, onto its patch's edge (a mouth
+  pushed onto the chin's outline): no patch closes it in there, so `keep` named it missing and the repair drew a
+  second mouth. A kept mark's own colour and near tones are now read on a patch's edge too, after every patch has
+  read what it closes in (`_edge_marks`). A kept mark not at its place, with a like mark up to 2.5 times as far
+  off that the drawing does not draw there itself (`_drawn_there`: not a hair or shading piece always there), is
+  named `drawn off its place (N px)`, not missing; the repair leaves it, and its redraw prompt asks to put it back.
+  By the vote (no keep list) the repair reads the edge too, with the donor frame as the check. Measured on the six
+  Codex sheets: `keep` 170 of 171 with no extra frame, as before; the repair 140 of 171 (141), the one less a 2 px
+  robe speck the model draws 5-11 px off on every frame; the `--ref` route as before. On the Gemini blob, the
+  deepest squash's highlight, drawn bigger on the head's edge, is read there: two false `keep` faults gone. With
+  selftest cases: a mouth moved onto the chin's outline is named moved, is not drawn twice by keep or the vote,
+  and its prompt asks to put it back.
+
 - **Sheets an image model drew, in CI.** `tests/ci_cases.py` runs the two Gemini sheets in `examples/gemini` along
   the route `fix_sheet.py` runs and erases each kept feature in chosen frames (an eye in three separate frames, the
   rest in frames 2 and 9). It pins the faults a clean run names, that no frame outside the erased ones is named,

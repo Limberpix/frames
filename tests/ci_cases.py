@@ -5,7 +5,8 @@ image model drew, pinned so that a change that finds less, names a frame it shou
 
 For each sheet, along the route fix_sheet.py runs (prepare, the keep list off the drawing with the eye's colour):
   clean   the check on the prepared strip names exactly the faults pinned below (the blob's: its feet spreading as
-          it squashes, its head's highlight and a mark its deepest squash drops; the boy's: none)
+          it squashes; its deepest squash draws the head's highlight bigger and on the head's edge, which is read
+          there; the boy's: none)
   erased  each kept feature erased in chosen frames (3 separate frames for an eye, which may blink twice; 2 and 9
           for the rest): the check names no frame that was not erased (nor read before), and at least the pinned
           share of those that were
@@ -33,8 +34,7 @@ from PIL import Image  # noqa: E402
 
 SHEETS = [  # name, eye colour, the eye's place on the drawing, the faults a clean run names, pins
     ("boy", "#2b1e34", "23,20", set(), {"found": 0.85, "repaired": 0.85}),
-    ("blob", "#222640", "4,7", {("planted", (2, 3, 4)), ("keep", (3,)), ("keep", (3, 4))},
-     {"found": 0.85, "repaired": 0.85}),
+    ("blob", "#222640", "4,7", {("planted", (2, 3, 4))}, {"found": 0.85, "repaired": 0.85}),
 ]
 
 

@@ -181,20 +181,22 @@ python -I ${CLAUDE_SKILL_DIR}/pixel_anim_check.py --loop idle=idle.png --loop mo
      them): on each frame they are found near the place the whole figure's move gives, and the mark is looked for
      there, so a face that sinks while the body squashes is not lost. An eye is any mark there holding the eye's
      colour or a near tone, however the model drew it (lid, white and pupil, or the lid alone), and an eye against
-     the hair line, which no patch closes in, is read on the face's edge. A kept part (a limb) is missing where under
+     the hair line, which no patch closes in, is read on the face's edge; so is any kept mark in its own colour or a
+     near tone, as a frame may draw a mouth a few px low, onto the chin's outline. A kept mark not at its place but
+     with a like mark up to 2.5 times as far off is named drawn off its place, not missing (a mouth that jumps reads
+     as broken when the loop plays; it was not lost). A kept part (a limb) is missing where under
      half its pixels show in their colours where its surroundings put it; the repair copies it from the nearest frame
      that shows it. On the generated wizard idle, the mouth's frames are exactly the four its reviewer named, and the
      staff's sparkles, 16 `apart` faults without a list, give none.
   - Measured on six idle sheets an image model drew (two characters, `tests/known_losses.py`: each mark of the
     first frame erased in chosen frames of the real frames): `keep` named 170 of 171 erased frames and no other;
-    the repair put the mark back, as the keep check reads it, in 141 of 171. Along the route `fix_sheet.py` runs
+    the repair put the mark back, as the keep check reads it, in 140 of 171. Along the route `fix_sheet.py` runs
     (`--ref`, `--eye`): the fighter's eye, erased in 3 separate frames, is named every time, and once or twice a
     loop passes as a blink; the wizard's face, 4 of 4 and 3 of 3 on two sheets.
   - Its limits: a mark followed by its surroundings is looked for within 1.6 % of the figure's height of where they
     put it (2.6 px on a 160 px wizard; 2 px at least), and marks closer than that are one feature. The wizard's eye,
     5 px from its mouth, is its own; its nose and mouth, 2.5 px apart and drawn as one mark on most frames, are one
-    (a nose kept apart would be named missing wherever the model drew the one mark). Only the eye is
-    read on a patch's edge; a mouth there is not. On a 17 px Gemini blob the eye merges with the body's dark shading
+    (a nose kept apart would be named missing wherever the model drew the one mark). On a 17 px Gemini blob the eye merges with the body's dark shading
     in a few frames and is named missing where it shows: on a figure that small, look at the frames named. On a
     small painted face the model often redraws the mouth in another colour and 2-3 px off: `lostmark` alone then
     misses it (2 of 12 on the wizard sheets) and the keep list finds it.
@@ -269,15 +271,15 @@ frame without the mark takes it from the nearest frame that has it. It places it
 beside a mouth), or else by matching the pixels around it, and draws it only over the patch's own pixels, never
 over air or an outline. A kept feature no frame shows is drawn from the approved drawing (the keep list holds its
 pixels), with the skin a pixel round a mark, where the check looks for it. Frames that lose nothing stay pixel for
-pixel. A mark drawn a few pixels off in its patch
-is left alone (it moved, it was not lost), and a drawing the check still reads as lost is undone. It writes
+pixel. A mark drawn a few pixels off in its patch, or on its edge,
+is left alone (it moved, it was not lost), and a drawing the check still reads as lost is undone. The prompt for a
+frame that drew a kept mark off its place asks to put it back. It writes
 `<name>_repaired.png`, `<name>_repair.json` (each repair and each skip, the faults before and after) and
 `<name>_repair.png` (before and after, repaired frames framed green). Each frame still missing something after the
 repair gets a prompt to redraw that frame alone with an image model (printed as `redraw frame k: ...`, and
 `"redraw"` in the log): give it to the user with the frame's number. Exit 0: nothing left; 1: a mark still missing;
 2: a usage error.
-- Show the user `<name>_repair.png` and a GIF of the repaired strip before using it. A mark that moved onto its
-  patch's edge is not read as a mark there and may be drawn twice.
+- Show the user `<name>_repair.png` and a GIF of the repaired strip before using it.
 - On the generated wizard idle it put the mouth back in the four frames its reviewer named, and undid its drawings
   of a robe star the check had read as lost where it had only moved.
 - `--gaps` also closes the outline's gaps on every frame (a run of 1-4 coloured edge pixels with edge ink at both
