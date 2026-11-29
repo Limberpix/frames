@@ -198,6 +198,14 @@ All notable changes to this project are listed here. The format follows
 
 ### Added (pixel-anim-check)
 
+- **Repair from the drawing, and a prompt for what cannot be repaired.** A kept feature no frame shows is drawn
+  from the approved drawing (the keep list holds its pixels): a mark with the skin a pixel round it, a part as its
+  cells, where the check looks for it; the check after undoes it if it still reads it lost. Each frame still
+  missing something gets a prompt to redraw that frame alone with an image model (`redraw frame k: ...` and
+  `"redraw"` in the repair log), naming what it lost. On a Codex wizard sheet whose every frame draws the mouth
+  faint, the drawing lent it to 4 of 8 frames and the other 4 got a prompt. With selftest cases: a mouth no frame
+  has drawn on all from the drawing, and without the drawing's pixels a prompt for each frame.
+
 - **Limbs kept: a hand, a leg, a tail, a staff.** The keep list proposes, beside the marks, each part thinner than
   the body (`kind: "part"`): what an opening of 6 % of the figure's height takes off it, in pieces of 20 px or more
   (on a Gemini boy both hands and both legs; on a Codex wizard the hat's tip, the staff, the feet, the cape's edge).

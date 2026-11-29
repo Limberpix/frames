@@ -257,8 +257,8 @@ by what it needs, and `<name>_ref.png` is the drawing with the same room (`fix_s
 
 ## 1b. Repair what a generated sheet dropped
 
-When `lostmark` or `keep` names a mark (a mouth, an eye, a stud) missing in some frames of a generated sheet,
-`repair_sheet.py` draws it back:
+When `lostmark` or `keep` names a mark (a mouth, an eye, a stud) or a kept part (a limb) missing in some frames of a
+generated sheet, `repair_sheet.py` draws it back:
 
 ```sh
 python -I ${CLAUDE_SKILL_DIR}/repair_sheet.py idle.png --frame 64 --keep face_features.json --eye "#2b3a63" --out out --name idle
@@ -267,11 +267,15 @@ python -I ${CLAUDE_SKILL_DIR}/repair_sheet.py idle.png --frame 64 --keep face_fe
 It checks the frames in `--style redrawn` (with `--keep`, the kept features; else `lostmark`'s vote), and for each
 frame without the mark takes it from the nearest frame that has it. It places it by the marks beside it (the eyes
 beside a mouth), or else by matching the pixels around it, and draws it only over the patch's own pixels, never
-over air or an outline. Frames that lose nothing stay pixel for pixel. A mark drawn a few pixels off in its patch
+over air or an outline. A kept feature no frame shows is drawn from the approved drawing (the keep list holds its
+pixels), with the skin a pixel round a mark, where the check looks for it. Frames that lose nothing stay pixel for
+pixel. A mark drawn a few pixels off in its patch
 is left alone (it moved, it was not lost), and a drawing the check still reads as lost is undone. It writes
 `<name>_repaired.png`, `<name>_repair.json` (each repair and each skip, the faults before and after) and
-`<name>_repair.png` (before and after, repaired frames framed green). Exit 0: nothing left; 1: a mark still
-missing; 2: a usage error.
+`<name>_repair.png` (before and after, repaired frames framed green). Each frame still missing something after the
+repair gets a prompt to redraw that frame alone with an image model (printed as `redraw frame k: ...`, and
+`"redraw"` in the log): give it to the user with the frame's number. Exit 0: nothing left; 1: a mark still missing;
+2: a usage error.
 - Show the user `<name>_repair.png` and a GIF of the repaired strip before using it. A mark that moved onto its
   patch's edge is not read as a mark there and may be drawn twice.
 - On the generated wizard idle it put the mouth back in the four frames its reviewer named, and undid its drawings
@@ -281,6 +285,8 @@ missing; 2: a usage error.
   frame, and a trim colour reaching the silhouette's edge between ink pixels turns to ink too: ask the user first,
   and show the before-and-after picture. On the generated wizard idle it closed 1431 px over its 16 poses and the
   check's `gaps` fault went away.
+- On a Codex wizard sheet whose every frame draws the mouth faint, the drawing lent it to 4 of 8 frames; the
+  other 4 shade the face so that a mouth drawn there does not read as one, and got a prompt each.
 - Not repaired yet: a lost piece apart from the figure, colour, scale and anchor drift.
 
 ## 2. What each fault means and the usual fix

@@ -94,8 +94,8 @@ reference.
 - [ ] Repair a lost piece apart from the figure, and a mark that moved onto its patch's edge (it is not read as a
   mark there, so today it can be drawn twice).
 - [ ] Close only the gaps most frames do not have, so a trim colour the drawing puts on its edge stays.
-- [ ] Take a lost feature from the approved drawing when no frame has it.
-- [ ] A frame that cannot be repaired here is named, with a prompt to regenerate that frame alone.
+- [x] Take a lost feature from the approved drawing when no frame has it (a mark with the skin round it, a part).
+- [x] A frame that cannot be repaired here is named, with a prompt to regenerate that frame alone.
 
 **Done when** the sheet from step 2 comes back with the feature on every frame and the other frames
 pixel-identical.

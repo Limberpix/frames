@@ -150,6 +150,60 @@ def _part_offset(feature, a, lut, anchor):
     return round(cy - (top + bottom) / 2), round(cx - (left + right) / 2)
 
 
+def _drawing_pixels(feature):
+    """[(row, column, '#rrggbb')]: a kept feature's own pixels on the approved drawing, from the surroundings the keep
+    list holds: a part's cells; a mark's pixels in its box under MARK_CONTRAST off its colour (a mouth's browns), and
+    the drawing's pixels a pixel round them (the skin that closes it in: drawn on a frame whose face is shaded
+    otherwise, a mouth alone touched the shade and read as no mark). [] when the list holds no surroundings."""
+    ctx = feature.get("context")
+    if ctx is None:
+        return []
+    t, l = ctx["box"][:2]
+    hexes = lambda rgb: "#%02x%02x%02x" % tuple(int(v) for v in rgb[:3])   # noqa: E731
+    if feature["kind"] == "part":
+        return [(int(y), int(x), hexes(c)) for (y, x), c in zip(feature["cells"].tolist(), feature["cell_rgb"])]
+    if feature.get("colour") is None:
+        return []
+    want = np.array(pac.hexrgb(pac.hexcol(feature["colour"])))
+    top, left, bottom, right = feature["box"]
+    H, W = ctx["shown"].shape
+    own = {(y, x) for y in range(top, bottom + 1) for x in range(left, right + 1)
+           if ctx["shown"][y - t, x - l] and np.abs(ctx["rgb"][y - t, x - l] - want).max() < pac.MARK_CONTRAST}
+    ring = {(y + dy, x + dx) for y, x in own for dy in (-1, 0, 1) for dx in (-1, 0, 1)
+            if 0 <= y + dy - t < H and 0 <= x + dx - l < W and ctx["shown"][y + dy - t, x + dx - l]} - own
+    return [(y, x, hexes(ctx["rgb"][y - t, x - l])) for y, x in sorted(own | ring)]
+
+
+def _from_drawing(feature, label, rule, t, out, spec, keys, lut, anchor, repairs):
+    """Draw a kept feature no frame shows from the approved drawing: its own pixels (_drawing_pixels) where the check
+    looks for it on frame t (pac._kept_place). True when drawn; the check after the repair undoes it if it still
+    reads it lost. A Codex wizard sheet drew its mouth faint on every frame: no frame could lend it."""
+    pixels = _drawing_pixels(feature)
+    if not pixels:
+        return False
+    here = pac._arrays([out[t]], spec, keys)[0][0]
+    rows = np.nonzero(here.any(1))[0]
+    height = int(rows.max() - rows.min() + 1) if len(rows) else len(here)
+    at = pac._anchor(here)
+    cy, cx, _ = pac._kept_place(lut[here], here > 0, feature, at[0] - anchor[0], at[1] - anchor[1], height)
+    top, left, bottom, right = feature["box"]
+    oy, ox = round(cy - (top + bottom) / 2), round(cx - (left + right) / 2)
+    H, W = len(out[t]), len(out[t][0])
+    drawn, was = [], []
+    for y, x, colour in pixels:
+        ty, tx = y + oy, x + ox
+        if 0 <= ty < H and 0 <= tx < W:
+            was.append(out[t][ty][tx])
+            out[t][ty][tx] = colour
+            drawn.append([ty, tx])
+    if not drawn:
+        return False
+    repairs.append({"mark": label, "rule": rule, "frame": t, "donor": "drawing", "shift": [oy, ox],
+                    "placed": "from the approved drawing, by its surroundings", "match": None, "pixels": drawn,
+                    "_was": was, "_key": (rule, feature["id"], None, None)})
+    return True
+
+
 def _repair_part(fault, label, spec, frames, out, arrs, lut, repairs, skipped):
     """A lost part (a limb, a tail: kept() names it) drawn back: from the nearest frame that shows it (pac._part_shows
     at PART_HAVE), its pixels where the check puts the part there copied to where the check puts it on the frame
@@ -166,7 +220,8 @@ def _repair_part(fault, label, spec, frames, out, arrs, lut, repairs, skipped):
                 donor = (d, oy, ox)
                 break
         if donor is None:
-            skipped.append({"mark": label, "frames": [t], "why": "no frame shows the part where it belongs"})
+            if not _from_drawing(feature, label, "keep", t, out, spec, {}, lut, anchor, repairs):
+                skipped.append({"mark": label, "frames": [t], "why": "no frame shows the part where it belongs"})
             continue
         d, oy, ox = donor
         here = pac._arrays([out[t]], spec, {})[0][0]
@@ -267,7 +322,9 @@ def repair(frames, spec, name="idle", gaps=False):
                     got = (d, min(marks, key=lambda m: math.dist(m["centre"], want)), reach, height)
                     break
             if got is None:
-                skipped.append({"mark": label, "frames": [t], "why": "no frame shows it near its place"})
+                if feature is None or not _from_drawing(feature, label, fault["rule"], t, out, spec, keys, lut, anchor,
+                                                        repairs):
+                    skipped.append({"mark": label, "frames": [t], "why": "no frame shows it near its place"})
                 continue
             d, mark, reach, height = got
             ta, da = pac._anchor(arrs[t]), pac._anchor(arrs[d])
@@ -324,8 +381,9 @@ def repair(frames, spec, name="idle", gaps=False):
         for (y, x), v in zip(r["pixels"], r["_was"]):
             out[r["frame"]][y][x] = v
         repairs.remove(r)
-        skipped.append({"mark": r["mark"], "frames": [r["frame"]], "why": "drawn from frame "
-                        f"{r['donor']}, the check still read it lost there, so the drawing was undone"})
+        source = "the drawing" if r["donor"] == "drawing" else f"frame {r['donor']}"
+        skipped.append({"mark": r["mark"], "frames": [r["frame"]], "why": f"drawn from {source}, the check still "
+                        "read it lost there, so the drawing was undone"})
     if undone:
         after = pac.findings({name: out}, spec)
     for r in repairs:
@@ -334,7 +392,34 @@ def repair(frames, spec, name="idle", gaps=False):
     def brief(faults):
         return [{"rule": f["rule"], "frames": f["frames"], "text": f["text"]} for f in faults]
     return out, {"repairs": repairs, "skipped": skipped, "gaps": closed, "before": brief(found["faults"]),
-                 "after": brief(after["faults"])}
+                 "after": brief(after["faults"]), "redraw": _redraw(after["faults"], n, name)}
+
+
+def _what(fault):
+    """How a lost feature is named to a person or an image model."""
+    if fault["rule"] == "keep":
+        what = fault.get("name") or {"part": "the part", "piece": "the piece"}.get(fault.get("kind"), "the mark")
+        top, left = fault["box"][:2]
+        return f"{what} (row {top}, column {left} of the approved drawing)"
+    return f"the mark at row {fault['row']}, column {fault['column']}"
+
+
+def _redraw(faults, n, name):
+    """[{"frame", "missing", "prompt"}]: each frame the repair left a kept feature or a mark lost in, with what it
+    lost and a prompt asking an image model to redraw that frame alone: the frames that hold are kept as they are."""
+    lost = {}
+    for f in faults:
+        if f["rule"] in REPAIRED:
+            for k in f["frames"]:
+                lost.setdefault(k, []).append(_what(f))
+    out = []
+    for k in sorted(lost):
+        items = "; ".join(lost[k])
+        out.append({"frame": k, "missing": lost[k], "prompt": (
+            f"Redraw only pose {k + 1} of the {n} in this {name} sprite sheet (counted from 1, left to right, row by "
+            f"row). Keep the pose, the size, the position, the pixel grid, the palette and the outline as they are, "
+            f"and draw what it lost exactly as in the approved drawing: {items}. Leave every other pose untouched.")})
+    return out
 
 
 def _strip_image(frames, rgb):
@@ -432,7 +517,8 @@ def main(argv):
     print(f"{name}: {len(log['repairs'])} repair(s), {len(log['skipped'])} skipped")
     for r in log["repairs"]:
         how = r["placed"] + ("" if r["match"] is None else f", {r['match']:.0%} of them matching")
-        print(f"  {r['mark']}: frame {r['frame']} from frame {r['donor']}, shift {r['shift']}, "
+        source = "the drawing" if r["donor"] == "drawing" else f"frame {r['donor']}"
+        print(f"  {r['mark']}: frame {r['frame']} from {source}, shift {r['shift']}, "
               f"{len(r['pixels'])} px drawn, placed {how}")
     if log["gaps"]:
         print(f"  outline gaps closed: {sum(log['gaps'].values())} px over {len(log['gaps'])} frame(s)")
@@ -441,6 +527,8 @@ def main(argv):
     left = [f for f in log["after"] if f["rule"] in REPAIRED]
     for f in log["after"]:
         print(f"  after: {f['text']}")
+    for r in log["redraw"]:                               # what this tool could not draw back: ask for that frame
+        print(f"  redraw frame {r['frame']}: {r['prompt']}")
     print("repaired:", targets[0], " log:", targets[1], " before and after:", targets[2])
     return 1 if left else 0
 

@@ -48,6 +48,17 @@ def run():
     case("kept, the mouth missing in 6 of 10 frames comes back on all", out == truth,
          [k for k in range(N) if out[k] != truth[k]])
 
+    nowhere = [st.face_frame(k, N, mouth=False) for k in range(N)]   # no frame has the mouth: the drawing lends it
+    out, log = rs.repair(nowhere, pac.Spec(eye=st.EYE, fps=10, style="redrawn", keep=keep))
+    left = [f for f in log["after"] if f["rule"] in rs.REPAIRED]
+    case("a mouth no frame has is drawn from the drawing on all", not left and len(log["repairs"]) == N and all(
+        r["donor"] == "drawing" for r in log["repairs"]), (log["skipped"], left))
+    blind = dict(keep, features=[{n: v for n, v in f.items() if n != "context"} for f in keep["features"]])
+    out, log = rs.repair(nowhere, pac.Spec(eye=st.EYE, fps=10, style="redrawn", keep=blind))
+    case("without the drawing's pixels, each frame gets a prompt to redraw it", out == nowhere and [
+        r["frame"] for r in log["redraw"]] == list(range(N)) and f"pose 3 of the {N}" in log["redraw"][2]["prompt"],
+        log["redraw"][:1])
+
     moved = [st.face_frame(k, N) for k in range(N)]
     for k in (2, 9):                                      # the mouth drawn 2 rows low in frames 2 and 9
         rows = [y for y, r in enumerate(moved[k]) if st.MOUTH in r]

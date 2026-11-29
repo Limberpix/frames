@@ -15,8 +15,9 @@ frames dropped, and check the result, with a contact sheet and a GIF to look at.
    patches as the frames' does (a frame may itself be one that lost the mouth). With --eye the face's marks are
    kept and the rest listed unkept -> <name>_features.png and .json. Nothing else runs: show the picture to the
    user, name what must stay, mark what comes and goes ("transient"), and run again with --keep.
-3. repair_sheet.py: each mark keep (with --keep) or lostmark finds missing drawn back from its nearest frame, and
-   with --gaps the outline's short gaps closed on every frame.
+3. repair_sheet.py: each mark or part keep (with --keep) or lostmark finds missing drawn back from its nearest
+   frame, or from the drawing when no frame has it, and with --gaps the outline's short gaps closed on every frame;
+   each frame it could not mend gets a prompt to redraw that frame alone.
    -> <name>_fixed.png, <name>_repair.json, <name>_repair.png
 4. pixel_anim_check.py on the fixed strip, --style redrawn: its faults and warnings, a contact sheet and a GIF.
 Exit code: the check's (0 no fault, 1 faults), 2 a usage error.
