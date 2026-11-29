@@ -179,7 +179,9 @@ python -I ${CLAUDE_SKILL_DIR}/pixel_anim_check.py --loop idle=idle.png --loop mo
      not (it takes `lostmark`'s place), an eye-coloured one may blink once or twice, and a piece wholly inside a
      transient box is no `apart` fault. A kept mark is followed by its surroundings on the drawing (the list holds
      them): on each frame they are found near the place the whole figure's move gives, and the mark is looked for
-     there, so a face that sinks while the body squashes is not lost. An eye is any mark there holding the eye's
+     there, so a face that sinks while the body squashes is not lost; surroundings not found there are looked for
+     up to 15 % of the figure's height off, so a mouth on a head that sways on its own, or a stud on a swinging
+     hand, is followed too. An eye is any mark there holding the eye's
      colour or a near tone, however the model drew it (lid, white and pupil, or the lid alone), and an eye against
      the hair line, which no patch closes in, is read on the face's edge; so is any kept mark in its own colour or a
      near tone, as a frame may draw a mouth a few px low, onto the chin's outline. A kept mark not at its place but

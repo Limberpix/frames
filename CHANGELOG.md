@@ -198,6 +198,14 @@ All notable changes to this project are listed here. The format follows
 
 ### Added (pixel-anim-check)
 
+- **A kept mark on a part moving on its own.** A kept mark's surroundings were looked for 3 % of the figure's
+  height round the whole figure's move, so a mouth on a head swaying 8 px, or a stud on a hand swinging 9 px, on a
+  66 px figure was named off or missing on frames that show it. When the near search fits poorly (costing over
+  40), places up to 15 % of the height off are tried and the best taken if it costs under 0.6 of the near best's
+  (`KEEP_WIDE`). Selftest cases: both kept on the swaying loop, each erased in frames 2 and 6 named there alone; all
+  three fail without it. On the six Codex sheets and the two Gemini sheets nothing changes but one frame of a
+  fighter sheet the repair no longer touches. Kept parts (limbs) are still followed by their surroundings alone.
+
 - **A kept mark drawn off its place is moved back.** `keep` now holds, for each frame it names a mark drawn off its
   place, the mark's pixels there and the shift that puts it back (`moves`), and `repair_sheet.py` moves it: its
   old place painted with its patch's colour, its own pixels (so a mouth drawn in another brown stays that brown)

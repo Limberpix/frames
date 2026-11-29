@@ -1687,6 +1687,9 @@ KEEP_COLOUR = 100                                         # a kept mark's colour
 PART_OPEN, PART_LEAST, PART_HAVE = 0.06, 20, 0.5          # a part: what an opening of this share of the figure's
                                                           # height takes off it, this many px at least; shown on a
                                                           # pose when this share of its pixels is
+KEEP_WIDE, KEEP_POOR, KEEP_WIDE_GAIN = 0.15, 40, 0.6     # a kept mark's surroundings not near (costing over 40)
+                                                          # are looked for up to this share of the figure's height
+                                                          # off, and taken there when they cost under 0.6 of near's
 KEEP_MOVED = 2.5                                          # a like mark this many reaches off: the feature moved, not lost
 KEEP_FINE = 0.016                                         # a mark followed by its surroundings is looked for this
                                                           # share of the figure's height from its place (2 px at least)
@@ -1749,7 +1752,8 @@ def _kept_place(colours, shown, f, dy, dx, height):
     whole figure's move left them 4-7 px off, and the 6 px reach that called for joined its eye to its mouth."""
     top, left, bottom, right = f["box"]
     if f["kind"] in ("mark", "part") and f.get("context"):
-        fy, fx = _followed(colours, shown, f["context"], dy, dx, max(2, round(KEEP_SEARCH * height)))
+        fy, fx = _followed(colours, shown, f["context"], dy, dx, max(2, round(KEEP_SEARCH * height)),
+                           round(KEEP_WIDE * height) if f["kind"] == "mark" else 0)
         return (top + bottom) / 2 + fy, (left + right) / 2 + fx, max(2.0, KEEP_FINE * height)
     return (top + bottom) / 2 + dy, (left + right) / 2 + dx, max(2.0, KEEP_REACH * height)
 
@@ -1769,35 +1773,45 @@ def _drawn_there(R, S, pixels, rgb, oy, ox, skip):
     return hit / max(1, len(pixels))
 
 
-def _followed(F, M, ctx, dy, dx, search):
+def _followed(F, M, ctx, dy, dx, search, wide=0):
     """(dy, dx): where a kept mark's surroundings (ctx, read_keep's: "box", "rgb", "shown") sit on a pose (F its
     colours, M its figure), searched within search px of the whole figure's move (dy, dx). The cost of a place is
     the mean over the window of each pixel's summed channel distance (200 at most, and 200 where one side is air and
     the other not), plus 1 for each px off the whole figure's move, so a tie keeps it. A face moves on its own: a
     Gemini blob squashes a quarter of its height, its eyes come 2 px lower than the whole figure's median says, and
-    were named missing in frames that show them."""
+    were named missing in frames that show them. With wide over search, a part that moves on its own (a head
+    swaying, a hand swinging) is looked for farther: when the best place within search costs over KEEP_POOR, places
+    up to wide px off (every second, then the pixels round the best) are tried, and the best taken when it costs
+    under KEEP_WIDE_GAIN of the near best's."""
     t, l, _, _ = ctx["box"]
     R, S = ctx["rgb"], ctx["shown"]
     care = ctx.get("care")                                # the pixels that count (a part's own do not)
     h, w = S.shape
-    pad = search + max(h, w) + int(abs(dy) + abs(dx)) + 2
+    pad = max(search, wide) + max(h, w) + int(abs(dy) + abs(dx)) + 2
     Fp = np.pad(F, ((pad, pad), (pad, pad), (0, 0)))
     Mp = np.pad(M, pad)
     by, bx = round(dy), round(dx)
-    best = None
-    for oy in range(by - search, by + search + 1):
-        for ox in range(bx - search, bx + search + 1):
-            y0, x0 = t + oy + pad, l + ox + pad
-            fm = Mp[y0:y0 + h, x0:x0 + w]
-            both = S & fm
-            far = np.minimum(np.abs(Fp[y0:y0 + h, x0:x0 + w] - R).sum(-1), 200)
-            if care is None:
-                cost = (far[both].sum() + 200 * (S ^ fm).sum()) / S.size
-            else:
-                cost = (far[both & care].sum() + 200 * ((S ^ fm) & care).sum()) / max(1, care.sum())
-            cost += math.hypot(oy - dy, ox - dx)
-            if best is None or cost < best[0]:
-                best = (cost, oy, ox)
+
+    def cost(oy, ox):
+        y0, x0 = t + oy + pad, l + ox + pad
+        fm = Mp[y0:y0 + h, x0:x0 + w]
+        both = S & fm
+        far = np.minimum(np.abs(Fp[y0:y0 + h, x0:x0 + w] - R).sum(-1), 200)
+        if care is None:
+            c = (far[both].sum() + 200 * (S ^ fm).sum()) / S.size
+        else:
+            c = (far[both & care].sum() + 200 * ((S ^ fm) & care).sum()) / max(1, care.sum())
+        return c + math.hypot(oy - dy, ox - dx)
+
+    best = min((cost(oy, ox), oy, ox) for oy in range(by - search, by + search + 1)
+               for ox in range(bx - search, bx + search + 1))
+    if wide > search and best[0] > KEEP_POOR:            # not here: a part moving on its own, looked for farther
+        coarse = min((cost(oy, ox), oy, ox) for oy in range(by - wide, by + wide + 1, 2)
+                     for ox in range(bx - wide, bx + wide + 1, 2))
+        fine = min((cost(oy, ox), oy, ox) for oy in range(coarse[1] - 1, coarse[1] + 2)
+                   for ox in range(coarse[2] - 1, coarse[2] + 2))
+        if fine[0] < KEEP_WIDE_GAIN * best[0]:
+            best = fine
     return float(best[1]), float(best[2])
 
 

@@ -50,8 +50,11 @@ A rule is kept because it helps find or repair such a loss, not because it is al
   from the approved drawing and the vote (features most frames have), show it numbered on the drawing for the user
   to confirm, and take transient regions or features, not only colours. Only the keep list is judged.
   Done: `--features`, `--keep`, `transient` boxes.
-- [ ] Follow a kept feature on its own part. It is looked for near its place moved with the whole figure, so a
-  mark on a cape swinging on its own is lost from view.
+- [x] Follow a kept mark on its own part: its surroundings not found near the whole figure's move are looked for up
+  to 15 % of the figure's height off, so a mouth on a head swaying 8 px and a stud on a hand swinging 9 px (66 px
+  figure) are kept, and named where erased.
+- [ ] The same for a kept part (a limb swinging past its surroundings, as in a walk): it is followed by its
+  surroundings alone, so a lost leg is not hidden by the other; one swinging far is named missing.
 - [x] Read marks on a painted drawing (thousands of colours, no one-colour patch), and propose fewer shading and
   texture marks. `fix_sheet.py` brings a painted drawing onto the strip's palette; a patch is a colour and its near
   tones, so a face painted in several skins closes in its mouth; with `--eye` the face's marks are kept and the

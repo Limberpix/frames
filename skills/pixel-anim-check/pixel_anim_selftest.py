@@ -1278,10 +1278,70 @@ def keep_parts():
     out, log = rs.repair(broken, pac.Spec(**spec, keep=found))
     case("and drawn back, the other frames untouched", out == frames and len(log["repairs"]) == 2,
          (log["repairs"], log["skipped"]))
+    return ok & keep_swaying()
+
+
+def swaying_frame(k, mouth=True, stud=True):
+    """A broad body with a small head swaying up to 8 px sideways on its own and an arm whose hand, a gold stud on
+    it, swings up to 9 px: a part moving farther from the whole figure's move than a kept mark is first looked for."""
+    sway = [0, 2, 4, 6, 8, 8, 6, 4, 2, 0][k]
+    hand = [0, 2, 3, 5, 6, 6, 5, 3, 2, 0][k] * 3 // 2
+    g = [[None] * 72 for _ in range(66)]
+    _disc(g, 32, 44, 18, 20, ROBE)
+    _disc(g, 32 + sway, 14, 7, 7, SKIN)
+    _line(g, 50, 30, 56 + hand, 50, SKIN, width=3)
+    _disc(g, 56 + hand, 52, 3, 3, SKIN)
+    rnd = random.Random(k)
+    for y, r in enumerate(g):
+        for x, v in enumerate(r):
+            if v == ROBE and rnd.random() < 0.3:
+                r[x] = ROBE_GRAIN
+    for x in (29, 35):
+        g[13][x + sway] = EYE
+    if mouth:
+        for x in (31, 32, 33):
+            g[17][x + sway] = MOUTH
+    if stud:
+        g[52][56 + hand] = g[52][57 + hand] = STUD
+    return _outline(g)
+
+
+def keep_swaying():
+    """A kept mark on a part moving on its own: the mouth on a head swaying 8 px, a stud on a hand swinging 9 px
+    (marks looked for within 2 px of where their surroundings sit, searched 2 px round the whole figure's move, were
+    named off or missing on frames that show them). Their surroundings are looked for farther when not near
+    (KEEP_WIDE): the loop is clean, and each erased in frames 2 and 6 is named there alone."""
+    ok = True
+
+    def case(name, cond, got):
+        nonlocal ok
+        print(f"keep     {name:52s} {'ok' if cond else 'WRONG'}" + ("" if cond else f"  ({got})"))
+        ok &= bool(cond)
+
+    n = 10
+    spec = dict(eye=EYE, fps=10, style="redrawn")
+    found = pac.features(swaying_frame(0), pac.Spec(**spec))
+    found["features"] = [dict(f, keep=f["kind"] == "mark") for f in found["features"]]   # the arm: a part, not here
+    marks = {f["id"]: f for f in found["features"] if f["keep"]}
+
+    def named(frames):
+        lines = [x for x in pac.check({"idle": frames}, pac.Spec(**spec, keep=found)) if x.startswith("keep:")]
+        return {fid: pac.fault_frames([x for x in lines if f"'feature {fid}'" in x], {"idle": frames}).get("idle", set())
+                for fid in marks}
+    sound = named([swaying_frame(k) for k in range(n)])
+    case("a head swaying 8 px and a hand 9 px, their marks kept", len(marks) == 4 and not any(sound.values()), sound)
+    mouth = next(i for i, f in marks.items() if f["colour"] == MOUTH)
+    stud = next(i for i, f in marks.items() if f["colour"] == STUD)
+    gone = named([swaying_frame(k, mouth=k not in (2, 6)) for k in range(n)])
+    case("the swaying head's mouth erased in 2 and 6: named there", gone[mouth] == {2, 6} and not any(
+        v for i, v in gone.items() if i != mouth), gone)
+    gone = named([swaying_frame(k, stud=k not in (2, 6)) for k in range(n)])
+    case("the swinging hand's stud erased in 2 and 6: named there", gone[stud] == {2, 6} and not any(
+        v for i, v in gone.items() if i != stud), gone)
     return ok
 
 
-SHADE, STUD, HAIR = "#d8a880", "#e0c040", "#4a3020"     # a skin shade under 40 off SKIN; a gold stud; a fringe
+SHADE, STUD, HAIR ="#d8a880", "#e0c040", "#4a3020"     # a skin shade under 40 off SKIN; a gold stud; a fringe
 
 
 def keep_candidates():
