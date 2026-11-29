@@ -198,6 +198,14 @@ All notable changes to this project are listed here. The format follows
 
 ### Added (pixel-anim-check)
 
+- **A kept mark drawn off its place is moved back.** `keep` now holds, for each frame it names a mark drawn off its
+  place, the mark's pixels there and the shift that puts it back (`moves`), and `repair_sheet.py` moves it: its
+  old place painted with its patch's colour, its own pixels (so a mouth drawn in another brown stays that brown)
+  drawn where the check looks for it, over the figure only. A move the check still reads as off or lost is undone
+  and the frame gets its prompt. A mouth pushed 3 px onto the chin comes back within a pixel of its place. Without
+  a keep list a mark drawn a few px off is still left alone. On the six Codex sheets the repair is back to 141 of
+  171 (140), and along the `--ref` route one wizard sheet's 80 of 84 is 82.
+
 - **Kept marks redrawn, not only erased, in CI.** `tests/ci_cases.py` also recolours each kept mark far off its
   colour (the plain colour farthest from its own and its patch's), which must be found and repaired like an erased
   one, and recolours it a near tone, draws it a pixel lower or twice as wide, which must pass (marks of 3 px or more:

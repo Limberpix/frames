@@ -2215,7 +2215,9 @@ def kept(loops, spec):
     pupil, now as the lid alone (a Codex fighter sheet: by colour and size it was named missing in 3 frames of 8
     that all show it); a "part" (a limb) as PART_HAVE of its pixels drawn in their colours where its surroundings
     put it (_part_shows); a "piece" as a third of its px in its colour. Fault for each feature missing, naming the
-    frames. A feature marked blink may be gone in one or two runs of poses (a blink). Unlike lostmark, no majority
+    frames; a mark not at its place with a like mark up to KEEP_MOVED reaches off that the drawing does not draw
+    there itself (_drawn_there) is named drawn off its place, and the fault holds "moved" (its frames) and "moves"
+    (each frame's mark pixels and the shift that puts it back) for the repair. A feature marked blink may be gone in one or two runs of poses (a blink). Unlike lostmark, no majority
     is asked: the user said it stays."""
     keep = spec.keep
     feats = [f for f in (keep or {}).get("features", []) if f["keep"]]
@@ -2297,7 +2299,9 @@ def kept(loops, spec):
                                 rgbs[marks[mi]["code"]], oy, ox, own) < 0.5:
                     used_f.add(fi)
                     used_m.add(mi)
-                    moved[fi][pi] = d
+                    m = marks[mi]                         # where it is, and the shift that puts it back
+                    moved[fi][pi] = (d, [[int(y), int(x)] for y, x in m["pixels"]],
+                                     [round(cy - m["centre"][0]), round(cx - m["centre"][1])])
                     missing[fi].append(pi)
             for fi, f in enumerate(feats):
                 if f["kind"] == "mark" and fi not in used_f:
@@ -2316,13 +2320,14 @@ def kept(loops, spec):
                 said.append(f"is missing in {', '.join(_pose_ref(a, runs, i, n) for i in lost)}")
             if off:
                 said.append("is drawn off its place in " + ", ".join(
-                    f"{_pose_ref(a, runs, i, n)} ({moved[fi][i]:.0f} px)" for i in off))
+                    f"{_pose_ref(a, runs, i, n)} ({moved[fi][i][0]:.0f} px)" for i in off))
             line = (f"keep: {a} {name!r} (a kept {f['kind']} at row {f['box'][0]}, column {f['box'][1]} of the "
                     f"approved drawing) {' and '.join(said)}: a frame "
                     f"{'dropping' if lost else 'moving'} what must stay. Draw it on every pose, in its place")
-            frames_off = sorted({(runs[i][0] + j) % n for i in off for j in range(runs[i][1])})
+            moves = sorted(({"frame": (runs[i][0] + j) % n, "pixels": moved[fi][i][1], "shift": moved[fi][i][2]}
+                            for i in off for j in range(runs[i][1])), key=lambda v: v["frame"])
             out.append(_PoseFault(line, a, (runs[i] for i in gone), feature=f["id"], name=f["name"],
-                                  kind=f["kind"], box=f["box"], moved=frames_off))
+                                  kind=f["kind"], box=f["box"], moved=[v["frame"] for v in moves], moves=moves))
     return out
 
 

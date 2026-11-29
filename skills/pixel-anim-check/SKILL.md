@@ -183,14 +183,14 @@ python -I ${CLAUDE_SKILL_DIR}/pixel_anim_check.py --loop idle=idle.png --loop mo
      colour or a near tone, however the model drew it (lid, white and pupil, or the lid alone), and an eye against
      the hair line, which no patch closes in, is read on the face's edge; so is any kept mark in its own colour or a
      near tone, as a frame may draw a mouth a few px low, onto the chin's outline. A kept mark not at its place but
-     with a like mark up to 2.5 times as far off is named drawn off its place, not missing (a mouth that jumps reads
-     as broken when the loop plays; it was not lost). A kept part (a limb) is missing where under
+     with a like mark up to 2.5 times as far off, one the drawing does not draw there itself, is named drawn off
+     its place, not missing (a mouth that jumps reads as broken when the loop plays; it was not lost). A kept part (a limb) is missing where under
      half its pixels show in their colours where its surroundings put it; the repair copies it from the nearest frame
      that shows it. On the generated wizard idle, the mouth's frames are exactly the four its reviewer named, and the
      staff's sparkles, 16 `apart` faults without a list, give none.
   - Measured on six idle sheets an image model drew (two characters, `tests/known_losses.py`: each mark of the
     first frame erased in chosen frames of the real frames): `keep` named 170 of 171 erased frames and no other;
-    the repair put the mark back, as the keep check reads it, in 140 of 171. Along the route `fix_sheet.py` runs
+    the repair put the mark back, as the keep check reads it, in 141 of 171. Along the route `fix_sheet.py` runs
     (`--ref`, `--eye`): the fighter's eye, erased in 3 separate frames, is named every time, and once or twice a
     loop passes as a blink; the wizard's face, 4 of 4 and 3 of 3 on two sheets.
   - Its limits: a mark followed by its surroundings is looked for within 1.6 % of the figure's height of where they
@@ -271,9 +271,10 @@ frame without the mark takes it from the nearest frame that has it. It places it
 beside a mouth), or else by matching the pixels around it, and draws it only over the patch's own pixels, never
 over air or an outline. A kept feature no frame shows is drawn from the approved drawing (the keep list holds its
 pixels), with the skin a pixel round a mark, where the check looks for it. Frames that lose nothing stay pixel for
-pixel. A mark drawn a few pixels off in its patch, or on its edge,
-is left alone (it moved, it was not lost), and a drawing the check still reads as lost is undone. The prompt for a
-frame that drew a kept mark off its place asks to put it back. It writes
+pixel. A kept mark the check names drawn off its place is moved back: its old place painted with its patch's
+colour, its own pixels drawn where the check looks for it (within a pixel). Without a keep list a mark drawn a few
+pixels off is left alone (it moved, it was not lost). A drawing or move the check still reads as lost or off is
+undone, and the prompt for a frame still holding a mark off its place asks to put it back. It writes
 `<name>_repaired.png`, `<name>_repair.json` (each repair and each skip, the faults before and after) and
 `<name>_repair.png` (before and after, repaired frames framed green). Each frame still missing something after the
 repair gets a prompt to redraw that frame alone with an image model (printed as `redraw frame k: ...`, and

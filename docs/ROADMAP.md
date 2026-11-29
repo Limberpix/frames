@@ -18,7 +18,7 @@ A rule is kept because it helps find or repair such a loss, not because it is al
 |---|---|---|
 | **Finding** | `pixel-anim-check --style redrawn`: `lostmark` (a mark inside a patch, such as a mouth, gone in some poses), `spots` (marks placed on the approved drawing), `gaps`, `apart`, `eye`, `palette`, `mark`, `vanish`. On a generated wizard idle it names the mouthless poses (9, 10, 13, 15) and the hat's lost specks exactly as the viewer did. Motion checks only warn in this style | Finding a loss without a reference or hand-placed marks; scale, colour and anchor drift as faults; a part changing sides; machine-readable output; a quieter report (one `outline` warning a frame today) |
 | **Repairing** | `repair_sheet.py`: a lost mark drawn back from the nearest frame that has it, every other frame left as it is, a log and a before-and-after picture. `prepare_sheet.py`: a generated sheet keyed out, split, scaled, anchored and brought onto the drawing's grid | Lost pieces, outline gaps and colour drift repaired |
-| **Measuring** | One labelled sample (the generated wizard idle, 32 per-frame judgements). `tests/known_losses.py`: marks erased in chosen frames of real generated frames; on six Codex sheets of two characters `keep` found 170 of 171 with no extra frame, the repair 140 of 171 | Losses labelled by a person on real sheets |
+| **Measuring** | One labelled sample (the generated wizard idle, 32 per-frame judgements). `tests/known_losses.py`: marks erased in chosen frames of real generated frames; on six Codex sheets of two characters `keep` found 170 of 171 with no extra frame, the repair 141 of 171 | Losses labelled by a person on real sheets |
 
 ## 1. Purpose and rules
 
@@ -94,7 +94,9 @@ reference.
 - [x] A mark that moved onto its patch's edge (a mouth drawn onto the chin's outline) is read there in its own
   colour: named drawn off its place, not missing, left as it is by the repair (it was drawn twice), and its redraw
   prompt asks to put it back.
-- [ ] Repair a lost piece apart from the figure; move a mark drawn off its place back to it.
+- [x] Move a kept mark drawn off its place back to it: its old place painted with its patch's colour, its own
+  pixels drawn where the check looks for it (a mouth pushed 3 px onto the chin comes back within a pixel).
+- [ ] Repair a lost piece apart from the figure.
 - [ ] Close only the gaps most frames do not have, so a trim colour the drawing puts on its edge stays.
 - [x] Take a lost feature from the approved drawing when no frame has it (a mark with the skin round it, a part).
 - [x] A frame that cannot be repaired here is named, with a prompt to regenerate that frame alone.
@@ -120,9 +122,9 @@ pixel-identical.
 - [ ] A mark shrunk to a pixel or grown past three times its size: whether it is lost is for a person to say first.
 - [x] Known losses on real generated frames (`tests/known_losses.py`): a mark erased in chosen frames of a sheet an
   image model drew, so the model's noise is real and the answer known. Six Codex sheets (a painted 160 px wizard,
-  a 48x64 fighter): `keep` 170 of 171 with no extra frame; the repair 140 of 171 (141 before a mark on its patch's
-  edge was read: the one less is a 2 px robe speck the model draws 5-11 px off on every frame, now named moved and
-  left; each mark of frame 0; before
+  a 48x64 fighter): `keep` 170 of 171 with no extra frame; the repair 141 of 171 (a mark the check names drawn off
+  its place is moved back, so a 2 px robe speck the model draws 5-11 px off on every frame comes back too; each
+  mark of frame 0; before
   patches took in near tones, 53 cases: `keep` 52, `lostmark` 36 and one extra, the repair 51). With a mark looked
   for 2.6 px from where its surroundings put it, not 6.4 px from where the whole figure's move does, a neighbouring
   robe star no longer stands in for an erased one (164 of 176 before); a drawn-back mark must land as near, so the

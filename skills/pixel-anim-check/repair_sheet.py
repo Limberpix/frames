@@ -239,6 +239,39 @@ def _repair_part(fault, label, spec, frames, out, arrs, lut, repairs, skipped):
                         "_key": _key(fault)})
 
 
+def _move_back(out, t, move, spec, label, fault, repairs):
+    """A kept mark frame t drew off its place (kept() names it moved, with its pixels and the shift that puts it
+    back) moved back: its old place painted with the commonest colour round it that is neither air nor ink (its
+    patch's), then its pixels drawn shifted, over the figure only, never air or ink. Its own pixels, so a mouth a model
+    drew in another brown stays that brown. The check after the repair undoes it if it still reads the mark off."""
+    frame = out[t]
+    H, W = len(frame), len(frame[0])
+    own = [tuple(q) for q in move["pixels"]]
+    mine = set(own)
+    ring = [frame[y + a][x + b] for y, x in own for a in (-1, 0, 1) for b in (-1, 0, 1)
+            if (y + a, x + b) not in mine and 0 <= y + a < H and 0 <= x + b < W and frame[y + a][x + b] is not None
+            and not spec.is_ink(frame[y + a][x + b])]
+    if not ring:
+        return False
+    fill = max(set(ring), key=ring.count)
+    dy, dx = move["shift"]
+    colours = {q: frame[q[0]][q[1]] for q in own}
+    was = {}
+    for y, x in own:
+        was[(y, x)] = frame[y][x]
+        frame[y][x] = fill
+    for (y, x), c in colours.items():
+        ty, tx = y + dy, x + dx
+        if 0 <= ty < H and 0 <= tx < W and frame[ty][tx] is not None and not spec.is_ink(frame[ty][tx]):
+            was.setdefault((ty, tx), frame[ty][tx])
+            frame[ty][tx] = c
+    changed = [[y, x] for y, x in was if frame[y][x] != was[(y, x)]]
+    repairs.append({"mark": label, "rule": fault["rule"], "frame": t, "donor": "itself", "shift": [dy, dx],
+                    "placed": "moved back to its place, its old place painted with its patch's colour", "match": None,
+                    "pixels": changed, "_was": [was[tuple(q)] for q in changed], "_key": _key(fault)})
+    return True
+
+
 def _key(fault):
     return (fault["rule"], fault.get("feature"), fault.get("row"), fault.get("column"))
 
@@ -307,9 +340,11 @@ def repair(frames, spec, name="idle", gaps=False):
                    if fault["rule"] == "keep" else None)
         missing = set(fault["frames"])
         for t in sorted(missing):
-            if t in fault.get("moved", ()):               # the check found it drawn off its place: not lost
-                skipped.append({"mark": label, "frames": [t], "why": "drawn off its place, not lost: the check "
-                                "names it moved"})
+            if t in fault.get("moved", ()):               # the check found it drawn off its place: put it back
+                move = next(v for v in fault.get("moves", ()) if v["frame"] == t)
+                if not _move_back(out, t, move, spec, label, fault, repairs):
+                    skipped.append({"mark": label, "frames": [t], "why": "drawn off its place, and no patch round it "
+                                    "to paint its old place with"})
                 continue
             donors = sorted((d for d in range(n) if d not in missing),
                             key=lambda d: (min((d - t) % n, (t - d) % n), d))
@@ -393,9 +428,12 @@ def repair(frames, spec, name="idle", gaps=False):
         for (y, x), v in zip(r["pixels"], r["_was"]):
             out[r["frame"]][y][x] = v
         repairs.remove(r)
-        source = "the drawing" if r["donor"] == "drawing" else f"frame {r['donor']}"
-        skipped.append({"mark": r["mark"], "frames": [r["frame"]], "why": f"drawn from {source}, the check still "
-                        "read it lost there, so the drawing was undone"})
+        if r["donor"] == "itself":
+            why = "moved back to its place, the check still read it off or lost there, so the move was undone"
+        else:
+            source = "the drawing" if r["donor"] == "drawing" else f"frame {r['donor']}"
+            why = f"drawn from {source}, the check still read it lost there, so the drawing was undone"
+        skipped.append({"mark": r["mark"], "frames": [r["frame"]], "why": why})
     if undone:
         after = pac.findings({name: out}, spec)
     for r in repairs:
@@ -403,7 +441,7 @@ def repair(frames, spec, name="idle", gaps=False):
 
     def brief(faults):
         return [{"rule": f["rule"], "frames": f["frames"], "text": f["text"], **(
-            {k: f[k] for k in ("kind", "name", "box", "moved") if k in f})} for f in faults]
+            {k: f[k] for k in ("kind", "name", "box", "moved") if k in f})} for f in faults]   # not "moves": big
     return out, {"repairs": repairs, "skipped": skipped, "gaps": closed, "before": brief(found["faults"]),
                  "after": brief(after["faults"]), "redraw": _redraw(after["faults"], n, name)}
 
@@ -532,7 +570,7 @@ def main(argv):
     print(f"{name}: {len(log['repairs'])} repair(s), {len(log['skipped'])} skipped")
     for r in log["repairs"]:
         how = r["placed"] + ("" if r["match"] is None else f", {r['match']:.0%} of them matching")
-        source = "the drawing" if r["donor"] == "drawing" else f"frame {r['donor']}"
+        source = {"drawing": "the drawing", "itself": "where it drew it"}.get(r["donor"], f"frame {r['donor']}")
         print(f"  {r['mark']}: frame {r['frame']} from {source}, shift {r['shift']}, "
               f"{len(r['pixels'])} px drawn, placed {how}")
     if log["gaps"]:

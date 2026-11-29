@@ -83,10 +83,20 @@ def run():
     out_v, _ = rs.repair(edged, spec)
     case("a mouth moved onto the chin's edge is named moved, not missing", len(named) == 1
          and "drawn off its place in idle[2] (3 px), idle[9] (3 px)" in named[0] and "missing" not in named[0], named)
-    case("and is not drawn twice, by keep or the vote", out == edged and out_v == edged and not log["repairs"],
-         log["repairs"])
-    case("its redraw prompt asks to put it back", [r["frame"] for r in log["redraw"]] == [2, 9]
-         and "drawn off its place: put it back" in log["redraw"][0]["prompt"], log["redraw"][:1])
+    def mouth_at(f):
+        px = [(y, x) for y, r in enumerate(f) for x, v in enumerate(r) if v == st.MOUTH]
+        return len(px), (sum(y for y, _ in px) / max(1, len(px)), sum(x for _, x in px) / max(1, len(px)))
+    back = [mouth_at(out[k]) for k in range(N)]
+    case("by keep it is moved back, within a pixel of its place, drawn once", all(
+        back[k][0] == 3 and max(abs(a - b) for a, b in zip(back[k][1], mouth_at(truth[k])[1])) <= 1 for k in range(N))
+        and sorted(r["frame"] for r in log["repairs"]) == [2, 9] and all(out[k] == edged[k] for k in range(N)
+                                                                        if k not in (2, 9))
+        and not [f for f in log["after"] if f["rule"] == "keep"], (back, log["skipped"], log["after"]))
+    case("by the vote it is left, not drawn twice", out_v == edged)
+    prompt = rs._redraw([{"rule": "keep", "frames": [2], "moved": [2], "box": [16, 15, 16, 17], "name": "the mouth"}],
+                        N, "idle")
+    case("a mark left off its place gets a prompt to put it back", "drawn off its place: put it back" in
+         prompt[0]["prompt"], prompt)
 
     def broken_outline(f):                                # every 5th inked edge pixel turned to its inside colour
         h, w = len(f), len(f[0])
