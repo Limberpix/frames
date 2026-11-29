@@ -2432,7 +2432,11 @@ def kept(loops, spec):
             off = [i for i in gone if i in moved[fi]]
             lost = [i for i in gone if i not in moved[fi]]
             said = []
-            if lost:
+            posed = f["kind"] == "part" and a == spec.move   # a travel loop poses its limbs otherwise than the drawing
+            if lost and posed:
+                said.append(f"is not found as the drawing has it in {', '.join(_pose_ref(a, runs, i, n) for i in lost)}"
+                            f" (lost, or posed otherwise than the drawing, as a walk's limbs are: look at those frames)")
+            elif lost:
                 said.append(f"is missing in {', '.join(_pose_ref(a, runs, i, n) for i in lost)}")
             if off:
                 said.append("is drawn off its place in " + ", ".join(
@@ -2443,7 +2447,8 @@ def kept(loops, spec):
             moves = sorted(({"frame": (runs[i][0] + j) % n, "pixels": moved[fi][i][1], "shift": moved[fi][i][2]}
                             for i in off for j in range(runs[i][1])), key=lambda v: v["frame"])
             out.append(_PoseFault(line, a, (runs[i] for i in gone), feature=f["id"], name=f["name"],
-                                  kind=f["kind"], box=f["box"], moved=[v["frame"] for v in moves], moves=moves))
+                                  kind=f["kind"], box=f["box"], moved=[v["frame"] for v in moves], moves=moves,
+                                  **({"posed": True} if posed else {})))
     return out
 
 

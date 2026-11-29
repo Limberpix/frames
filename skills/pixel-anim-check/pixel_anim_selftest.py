@@ -1333,6 +1333,14 @@ def keep_walking():
         hit = [i for i, v in gone.items() if v == {2, 7}]
         case(f"the {drop} limb erased in 2 and 7: named there alone", len(hit) == 1 and not any(
             v for i, v in gone.items() if i != hit[0]), gone)
+    import repair_sheet as rs                             # as a travel loop: a limb not found may be posed otherwise
+    broken = [walking_frame(k, drop=("arm",) if k in (2, 7) else ()) for k in range(n)]
+    lines = [x for x in pac.check({"move": broken}, pac.Spec(**spec, keep=found)) if x.startswith("keep:")]
+    out, log = rs.repair(broken, pac.Spec(**spec, keep=found), name="move")
+    case("in a walk it is not found as drawn, lost or posed", len(lines) == 1 and "posed otherwise" in lines[0]
+         and "missing" not in lines[0], lines)
+    case("and the repair draws no limb in a walk, the frames get a prompt", out == broken and not log["repairs"]
+         and [r["frame"] for r in log["redraw"]] == [2, 7], (log["repairs"], log["redraw"][:1]))
     return ok
 
 

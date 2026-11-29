@@ -23,6 +23,10 @@ is the face (the mouth, the eyes), not a speck on a robe: with `--eye` (the eye'
 `--eye-at X,Y` when that colour shows elsewhere too, as the list's line then says) the face's marks come kept and
 the rest unkept. Confirm the kept ones with the user, name them, and add `"transient"` boxes where effects come and
 go. The second prepares the sheet (1a), draws back the kept marks the frames dropped (1b) and checks the result.
+A walk or a run in place takes `--move` on both runs: it is then checked as the travel loop, whose feet step on
+purpose (an idle's must stay on their pixels), and a kept limb not found as the drawing has it is named "lost, or
+posed otherwise" and never drawn in (a walk poses its limbs otherwise than a standing drawing, and drawing one in
+doubled a Codex fighter's arm and leg): that frame gets a redraw prompt.
 Show the user `out/idle_repair.png` and the GIF; report what was repaired, what was skipped and why, and what the
 check still names. Do not call the sheet fixed from the exit code alone.
 

@@ -1,11 +1,15 @@
 """One command for a sheet an image model drew: bring it onto the approved drawing's grid, draw back the marks some
 frames dropped, and check the result, with a contact sheet and a GIF to look at.
 
-    python fix_sheet.py SHEET.png --ref DRAWING.png --features [--eye "#rrggbb" [--eye-at X,Y]] [--grid CxR]
+    python fix_sheet.py SHEET.png --ref DRAWING.png --features [--eye "#rrggbb" [--eye-at X,Y]] [--grid CxR] [--move]
                         [--out DIR] [--name NAME]
     python fix_sheet.py SHEET.png --ref DRAWING.png [--keep LIST.json] [--gaps] [--grid CxR] [--fps N] [--eye "#rrggbb"]
-                        [--eye-at X,Y] [--ink C,...] [--effects C,...] [--shadow C,...] [--out DIR] [--name NAME]
+                        [--eye-at X,Y] [--ink C,...] [--effects C,...] [--shadow C,...] [--move] [--out DIR]
+                        [--name NAME]
     python fix_sheet.py --selftest
+
+The sheet is an idle unless --move says it is a travel loop in place (a walk, a run): then it is checked as the move
+loop, whose feet step on purpose (an idle's feet must stay on their pixels: planted).
 
 1. prepare_sheet.py: the poses keyed out, split, scaled, anchored and voted onto the drawing's grid.
    -> <name>_strip.png
@@ -61,7 +65,7 @@ def main(argv):
                     raise ValueError(f"{argv[i]} needs a value")
                 got[argv[i]] = argv[i + 1]
                 i += 2
-            elif argv[i] in ("--features", "--gaps"):
+            elif argv[i] in ("--features", "--gaps", "--move"):
                 flags.add(argv[i])
                 i += 1
             elif argv[i].startswith("--") or src is not None:
@@ -76,6 +80,7 @@ def main(argv):
         if "--features" in flags and "--keep" in got:
             raise ValueError("--features writes the keep list; --keep reads it: run them one after the other")
         name = got.get("--name", os.path.splitext(os.path.basename(src))[0])
+        loop = "move" if "--move" in flags else "idle"     # the check's name for it: the travel loop or the rest
         folder = got.get("--out", ".")
         args = [src, "--ref", got["--ref"], "--out", folder, "--name", name]
         if "--grid" in got:
@@ -131,7 +136,7 @@ def main(argv):
             drawing = os.path.join(folder, f"{name}_drawing.png")
             Image.fromarray(snapped).save(drawing)
             print(f"   the painted drawing on the strip's {n} colours -> {drawing}")
-        return pac.main(["--loop", f"idle={strip}", "--frame", str(width), "--style", "redrawn", "--features",
+        return pac.main(["--loop", f"{loop}={strip}", "--frame", str(width), "--style", "redrawn", "--features",
                          "--out", folder, "--name", name, "--ref", drawing] + common + eye_at)
     print("2. repair")
     rargs = [strip, "--frame", str(width), "--out", folder, "--name", name] + common
@@ -139,13 +144,15 @@ def main(argv):
         rargs += ["--keep", got["--keep"]]
     if "--gaps" in flags:
         rargs.append("--gaps")
+    if "--move" in flags:
+        rargs.append("--move")
     code = rs.main(rargs)
     if code == 2:
         return code
     fixed = os.path.join(folder, f"{name}_fixed.png")
     os.replace(os.path.join(folder, f"{name}_repaired.png"), fixed)
     print("3. check the fixed strip")
-    cargs = ["--loop", f"idle={fixed}", "--frame", str(width), "--style", "redrawn", "--out", folder,
+    cargs = ["--loop", f"{loop}={fixed}", "--frame", str(width), "--style", "redrawn", "--out", folder,
              "--name", name] + common + eye_at
     if "--keep" in got:
         cargs += ["--keep", got["--keep"]]

@@ -58,7 +58,15 @@ A rule is kept because it helps find or repair such a loss, not because it is al
   taken when 80 % of it shows in near colours with its outside edge in the air, and not on another kept part's
   pixels. A walk whose feet swing 8 px is clean, and each limb erased is named there alone, the legs one colour.
   Slid freely instead, a Gemini boy's erased hands and legs were found on the body's edge.
-- [ ] A limb redrawn otherwise than turned (bent at a knee, foreshortened): measured on no real walk sheet yet.
+- [x] A limb redrawn otherwise than turned, measured on a Codex walk of the fighter (`fix_sheet.py --move`): its
+  legs bend at the knee and its arms swing low against a drawing in a fighting stance, so in one frame of 8 an arm
+  and a leg are not found as drawn. Neither a part's colour mass round it nor the share of it falling on air tells
+  that from a limb erased (real 0.65-0.81, erased 0.77-1.0), so in a travel loop such a limb is named "lost, or
+  posed otherwise" and never drawn in (the repair had pasted a second arm and leg there), and the frame gets a
+  prompt. In an idle, posed as the drawing, it is still named missing and repaired.
+- [ ] Tell a walk's lost limb from one posed otherwise: by the frames' own vote, or a drawing in the walk's key pose.
+- [ ] The `eye` rule names a lost eye on two frames of that walk that draw it in another dark: the keep list's eye
+  (read by its near tones) holds there.
 - [x] Read marks on a painted drawing (thousands of colours, no one-colour patch), and propose fewer shading and
   texture marks. `fix_sheet.py` brings a painted drawing onto the strip's palette; a patch is a colour and its near
   tones, so a face painted in several skins closes in its mouth; with `--eye` the face's marks are kept and the

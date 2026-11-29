@@ -2,13 +2,13 @@
 from the nearest frame that has it and drawn into each frame that lacks it. Frames that lose nothing are left as
 they are, pixel for pixel.
 
-    python repair_sheet.py STRIP --frame W [--keep LIST.json] [--gaps] [--eye "#rrggbb"] [--ink C,...]
+    python repair_sheet.py STRIP --frame W [--keep LIST.json] [--gaps] [--move] [--eye "#rrggbb"] [--ink C,...]
                            [--effects C,...] [--shadow C,...] [--key "#rrggbb"] [--fps N] [--out DIR] [--name NAME]
     python repair_sheet.py --selftest
     python repair_sheet.py --help
 
 STRIP is the loop as a strip PNG (cut by --frame, one frame's width, or --frames, how many it holds), a folder of
-PNGs or a GIF, read as pixel_anim_check reads it. The frames are checked first in --style redrawn: with --keep
+PNGs or a GIF, read as pixel_anim_check reads it; an idle, or with --move a travel loop in place (a walk). The frames are checked first in --style redrawn: with --keep
 (a keep list from pixel_anim_check.py --features, confirmed by the user) the features it keeps, otherwise the marks
 lostmark finds by the vote of the frames. The other options are pixel_anim_check's.
 
@@ -330,6 +330,11 @@ def repair(frames, spec, name="idle", gaps=False):
             continue
         label = fault.get("name") or f"{fault['rule']} at row {fault.get('row', fault.get('box', [0, 0])[0])}"
         if fault.get("kind") == "part" and fault["rule"] == "keep":
+            if fault.get("posed"):                        # a walk's limb posed otherwise reads as lost: drawing the
+                skipped.append({"mark": label, "frames": fault["frames"], "why": "a travel loop's limb not found as "
+                                "the drawing has it: lost, or posed otherwise; not drawn in, as that would double a "
+                                "limb drawn otherwise (look at the frame, or have it redrawn)"})
+                continue                                  # drawing's in doubled a Codex fighter's arm and leg
             _repair_part(fault, label, spec, frames, out, arrs, lut, repairs, skipped)
             continue
         if fault.get("kind", "mark") != "mark":
@@ -441,7 +446,7 @@ def repair(frames, spec, name="idle", gaps=False):
 
     def brief(faults):
         return [{"rule": f["rule"], "frames": f["frames"], "text": f["text"], **(
-            {k: f[k] for k in ("kind", "name", "box", "moved") if k in f})} for f in faults]   # not "moves": big
+            {k: f[k] for k in ("kind", "name", "box", "moved", "posed") if k in f})} for f in faults]   # not "moves": big
     return out, {"repairs": repairs, "skipped": skipped, "gaps": closed, "before": brief(found["faults"]),
                  "after": brief(after["faults"]), "redraw": _redraw(after["faults"], n, name)}
 
@@ -453,6 +458,8 @@ def _what(fault, frame=None):
         top, left = fault["box"][:2]
         if frame in fault.get("moved", ()):
             return f"{what}, drawn off its place: put it back at row {top}, column {left} of the approved drawing"
+        if fault.get("posed"):
+            return f"{what} (row {top}, column {left} of the approved drawing), if this pose lost it"
         return f"{what} (row {top}, column {left} of the approved drawing)"
     return f"the mark at row {fault['row']}, column {fault['column']}"
 
@@ -518,8 +525,8 @@ def main(argv):
                     raise ValueError(f"{argv[i]} needs a value")
                 got[argv[i]] = argv[i + 1]
                 i += 2
-            elif argv[i] == "--gaps":
-                got["--gaps"] = True
+            elif argv[i] in ("--gaps", "--move"):
+                got[argv[i]] = True
                 i += 1
             elif argv[i].startswith("--") or src is not None:
                 raise ValueError(f"unknown argument {argv[i]!r}")
@@ -561,7 +568,7 @@ def main(argv):
     except (ValueError, OSError, KeyError, json.JSONDecodeError) as e:
         print(f"error: {e}  (--help lists the options)", file=sys.stderr)
         return 2
-    out, log = repair(frames, spec, gaps="--gaps" in got)
+    out, log = repair(frames, spec, name="move" if "--move" in got else "idle", gaps="--gaps" in got)
     _strip_image(out, spec.rgb).save(targets[0])
     with open(targets[1], "w", encoding="utf-8", newline="\n") as fh:
         json.dump(log, fh, indent=1)

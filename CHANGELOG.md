@@ -198,6 +198,14 @@ All notable changes to this project are listed here. The format follows
 
 ### Added (pixel-anim-check)
 
+- **Walk sheets: `--move`.** `fix_sheet.py` and `repair_sheet.py` took every sheet as an idle, so a walk's feet
+  stepping were `planted` faults (15-20 px on a Codex walk of the fighter). With `--move` the sheet is checked as
+  the travel loop. In it, a kept limb not found as the drawing has it is named "not found as the drawing has it
+  (lost, or posed otherwise)", not missing, and the repair does not draw it in: on that walk, against a drawing in
+  a fighting stance, frame 2's bent arm and leg were read as lost and the repair pasted a second arm and leg over
+  them. The frame gets a redraw prompt instead. Selftest: a walk losing its arm in two frames, checked as the move
+  loop, is named so and left as it is, with a prompt for each frame.
+
 - **Kept limbs swinging round their joints.** A kept part is followed by its surroundings alone, so a limb that
   swings past them (a walk's legs and arms) was named missing on frames that show it. Not shown there, it is now
   turned round where it meets the figure (`_part_joint`), up to 35 degrees either way and a pixel, and taken when
