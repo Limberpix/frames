@@ -198,6 +198,13 @@ All notable changes to this project are listed here. The format follows
 
 ### Added (pixel-anim-check)
 
+- **Sheets an image model drew, in CI.** `tests/ci_cases.py` runs the two Gemini sheets in `examples/gemini` along
+  the route `fix_sheet.py` runs and erases each kept feature in chosen frames (an eye in three separate frames, the
+  rest in frames 2 and 9). It pins the faults a clean run names, that no frame outside the erased ones is named,
+  that 85 % of the erased frames are named and 85 % of those repaired, and that the repair leaves the other frames
+  as they were. Today: the boy 13 of 14 named, 13 of 13 repaired; the blob 10 of 10 named, 9 of 10 repaired. The
+  selftest workflow runs it.
+
 - **Repair from the drawing, and a prompt for what cannot be repaired.** A kept feature no frame shows is drawn
   from the approved drawing (the keep list holds its pixels): a mark with the skin a pixel round it, a part as its
   cells, where the check looks for it; the check after undoes it if it still reads it lost. Each frame still

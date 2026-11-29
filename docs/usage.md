@@ -652,6 +652,7 @@ the palette's order.
 python skills/pixel-anim-check/pixel_anim_selftest.py
 python skills/pixel-animate/body_parts_selftest.py
 python skills/pixel-animate/creature_map_selftest.py
+python tests/ci_cases.py
 python examples/make_examples.py --verify
 ```
 

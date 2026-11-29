@@ -31,8 +31,16 @@ python skills/pixel-anim-check/pixel_anim_selftest.py
 python skills/pixel-animate/body_parts_selftest.py
 python skills/pixel-animate/creature_map_selftest.py
 python skills/pixel-animate/shrink_selftest.py
+python skills/pixel-anim-check/prepare_sheet.py --selftest
+python skills/pixel-anim-check/repair_sheet.py --selftest
+python skills/pixel-anim-check/fix_sheet.py --selftest
+python tests/ci_cases.py
 python examples/make_examples.py --verify
 ```
+
+`tests/ci_cases.py` runs the two Gemini sheets in `examples/gemini` through the generated-sheet route and erases
+kept features in chosen frames: a change that finds less, names a frame it should not, or repairs less fails it.
+When a change is meant to move those numbers, update the pins at its top and say why in the changelog.
 
 If you changed what the selftests draw, regenerate the examples and the README's pictures:
 

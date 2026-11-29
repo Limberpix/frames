@@ -92,6 +92,9 @@ jobs:
       - name: Drawing tools publish complete result sets
         run: python -I -B tests/drawing_publication_test.py
 
+      - name: Known losses on two sheets an image model drew are found and repaired
+        run: python -I -B $PYW tests/ci_cases.py
+
       - name: Examples match the selftests' creatures
         run: python -I examples/make_examples.py --verify
 
