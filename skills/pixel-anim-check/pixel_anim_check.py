@@ -542,6 +542,14 @@ def _check(loops, spec, warns=None):
         return [f"size: frames differ {sorted(sizes)}"]
     skip = spec.effects | spec.shadow
     empty_frames = {}
+    kept_eye = spec.keep is not None and any(f["keep"] and f["blink"] for f in spec.keep["features"])
+    # a keep list holding the eye judges it (kept(): at its place, by its near tones, a blink allowed); a generated
+    # frame redraws the eye in another dark, and the exact colour was missing on two frames of a Codex walk
+    eyeless = {a for a, v in loops.items() if spec.eye is not None and a not in spec.glows_eye and not kept_eye
+               and v and not any(c == spec.eye for f in v for r in f for c in r)}
+    for a in sorted(eyeless):                             # on no frame: the colour given is not the one drawn
+        faults.append(f"eye: {a} shows the eye colour {spec.eye} on no frame: give the colour its frames draw the "
+                      f"eye in (--eye), or keep the eye in a keep list (--features), which reads its near tones")
     for a, i, f in allf:
         drawn = [(x, y) for y, r in enumerate(f) for x, v in enumerate(r) if v is not None and v not in skip]
         if not drawn:
@@ -551,7 +559,8 @@ def _check(loops, spec, warns=None):
         stray = [s for s in _pieces(f, skip, spec)[:-1] if s > spec.allow.get(a, 0)]
         if stray:
             faults.append(f"apart: {a}[{i}] {len(stray)} piece(s) of {stray} px apart from the figure")
-        if spec.eye is not None and a not in spec.glows_eye and not any(f[y][x] == spec.eye for x, y in drawn):
+        if spec.eye is not None and a not in spec.glows_eye and not kept_eye and a not in eyeless and not any(
+                f[y][x] == spec.eye for x, y in drawn):
             faults.append(f"eye: {a}[{i}] has no eye ({spec.eye})")
         h, w = len(f), len(f[0])
         open_edge = sum(1 for x, y in drawn if not spec.is_ink(f[y][x])

@@ -198,6 +198,13 @@ All notable changes to this project are listed here. The format follows
 
 ### Added (pixel-anim-check)
 
+- **The eye, when a model redraws it in another dark.** The `eye` rule asks for the eye's exact colour on every
+  frame; a generated frame draws it in another dark (two frames of a Codex walk), and the fighter's drawn pupil
+  (`#3a1a14`) is on no frame of its Codex sheets, so each frame was a fault. A keep list keeping the eye now judges
+  it alone (`keep`: at its place, by its near tones, a blink allowed), and an eye colour on no frame of a loop is
+  one fault that says the colour given is not the one drawn. Selftests: an eye kept and drawn in another dark on
+  two frames gives no eye fault; a numeric eye on no frame gives one.
+
 - **Walk sheets: `--move`.** `fix_sheet.py` and `repair_sheet.py` took every sheet as an idle, so a walk's feet
   stepping were `planted` faults (15-20 px on a Codex walk of the fighter). With `--move` the sheet is checked as
   the travel loop. In it, a kept limb not found as the drawing has it is named "not found as the drawing has it

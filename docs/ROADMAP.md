@@ -65,8 +65,10 @@ A rule is kept because it helps find or repair such a loss, not because it is al
   posed otherwise" and never drawn in (the repair had pasted a second arm and leg there), and the frame gets a
   prompt. In an idle, posed as the drawing, it is still named missing and repaired.
 - [ ] Tell a walk's lost limb from one posed otherwise: by the frames' own vote, or a drawing in the walk's key pose.
-- [ ] The `eye` rule names a lost eye on two frames of that walk that draw it in another dark: the keep list's eye
-  (read by its near tones) holds there.
+- [x] The `eye` rule named a lost eye on two frames of that walk that draw it in another dark. A keep list keeping
+  the eye now judges it alone (at its place, by its near tones, a blink allowed), and an eye colour on no frame of
+  a loop is one fault saying so, not one a frame (the fighter's drawn pupil, `#3a1a14`, is on no frame of its
+  Codex sheets: 8 faults a sheet before).
 - [x] Read marks on a painted drawing (thousands of colours, no one-colour patch), and propose fewer shading and
   texture marks. `fix_sheet.py` brings a painted drawing onto the strip's palette; a patch is a colour and its near
   tones, so a face painted in several skins closes in its mouth; with `--eye` the face's marks are kept and the

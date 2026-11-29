@@ -1341,6 +1341,14 @@ def keep_walking():
          and "missing" not in lines[0], lines)
     case("and the repair draws no limb in a walk, the frames get a prompt", out == broken and not log["repairs"]
          and [r["frame"] for r in log["redraw"]] == [2, 7], (log["repairs"], log["redraw"][:1]))
+    redrawn = [walking_frame(k) for k in range(n)]        # frames 4 and 5 draw the eye in another dark
+    for k in (4, 5):
+        redrawn[k] = [["#222a3a" if v == EYE else v for v in r] for r in redrawn[k]]
+    eye_kept = dict(found, features=[dict(f, keep=f["keep"] or f["blink"]) for f in found["features"]])
+    lines = [x for x in pac.check({"move": redrawn}, pac.Spec(**spec, keep=eye_kept)) if x.split(":")[0] in (
+        "eye", "keep")]
+    case("an eye kept, drawn in another dark: no eye fault", any(f["blink"] and f["keep"] for f in
+         eye_kept["features"]) and not lines, lines)
     return ok
 
 
@@ -1651,7 +1659,9 @@ def audit_structure(walker, flier):
     for eye in (0, 9):
         spec = pac.Spec(eye=eye, lum=lambda v: 20 if v == 1 else 100, rgb=lambda v: (v, v, v))
         faults = pac.check({"idle": numeric}, spec)
-        case(f"missing numeric eye {eye} in all 24 frames", sum(f.startswith("eye:") for f in faults) == 24, faults)
+        eyes = [f for f in faults if f.startswith("eye:")]
+        case(f"missing numeric eye {eye} on every frame: one fault", len(eyes) == 1
+             and f"the eye colour {eye} on no frame" in eyes[0], faults)
     stable = walker["idle"][0]
     fx0, fx1 = copy.deepcopy(stable), copy.deepcopy(stable)
     fx0[0][0] = fx1[0][3] = GEM
