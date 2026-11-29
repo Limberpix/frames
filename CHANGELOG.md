@@ -198,6 +198,18 @@ All notable changes to this project are listed here. The format follows
 
 ### Added (pixel-anim-check)
 
+- **Dark trousers on a dark ground stay.** `prepare_sheet.py` turned to air every pocket the figure closes in that
+  is mostly the ground's colour; on a Gemini sheet's dark ground the boy's dark trousers (2-20 off it) are such
+  pockets, and five crouching poses came out with holes in their legs. No colour, texture or outline told them
+  from a gap. Now, on a ground that is not a green key, such a pocket is laid on the approved drawing as the frame
+  is (its scale and offsets) and kept as the figure when 60 % of it falls on the drawing's figure (`POCKET_DRAWN`);
+  the gap between the legs falls on the drawing's air and goes. The boy's strip gains 3-30 px of trousers a frame;
+  the blob, the six Codex idles and the Codex walk come out pixel for pixel as before; the CI cases' numbers hold.
+  Selftest: on a dark ground, a closed-in patch in its tone stays and a hole stays air (98.9 % before). With a
+  keep list keeping the eye, the eye's jump check (`eye`, followed by its exact colour) is left to `keep` too: the
+  boy's eye colour is its outline's, in dozens of pieces a frame, and the track wandered onto the filled trousers.
+  The boy's before-and-after GIF is made again.
+
 - **The eye, when a model redraws it in another dark.** The `eye` rule asks for the eye's exact colour on every
   frame; a generated frame draws it in another dark (two frames of a Codex walk), and the fighter's drawn pupil
   (`#3a1a14`) is on no frame of its Codex sheets, so each frame was a fault. A keep list keeping the eye now judges

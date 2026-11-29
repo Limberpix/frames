@@ -35,10 +35,10 @@ def _rgba(frame):
     return a
 
 
-def _sheet(frames, big=(), soft=False, spark=False):
+def _sheet(frames, big=(), soft=False, spark=False, ground=KEY):
     """frames laid out 5 by 2 at Z times, each at a random place in its cell; poses in big drawn 15 % larger."""
     rnd = random.Random(7)
-    sheet = Image.new("RGB", (5 * CELL_W, 2 * CELL_H), KEY)
+    sheet = Image.new("RGB", (5 * CELL_W, 2 * CELL_H), ground)
     for k, f in enumerate(frames):
         im = Image.fromarray(_rgba(f), "RGBA")
         z = Z * (1.15 if k in big else 1)
@@ -119,6 +119,23 @@ def run():
     drawn = [int(n) for n in (out[4][:room, :, 3] > 0).sum(1)]   # the antenna's rows over the drawing's box
     case("a pose reaching over the drawing's box gets room, not a cut", room >= 1 and drawn == [1] * room,
          (log.get("pad"), drawn))
+
+    dark, trousers = (48, 54, 73), "#363b4f"              # a dark ground, and a patch 17 off it (summed channels)
+    patched = [[list(r) for r in f] for f in frames]
+    for f in patched:                                     # closed in by the robe: a dark patch, and a true hole
+        rows = [y for y, r in enumerate(f) if st.ROBE in r or st.ROBE_GRAIN in r]
+        y0 = rows[len(rows) // 2]
+        xs = [x for x, v in enumerate(f[y0]) if v in (st.ROBE, st.ROBE_GRAIN)]
+        x0 = xs[len(xs) // 2]
+        for y in range(y0 - 2, y0 + 2):
+            for x in range(x0 - 5, x0 - 1):
+                f[y][x] = trousers
+            for x in range(x0 + 2, x0 + 5):
+                f[y][x] = None
+    out, log = ps.prepare(_sheet(patched, ground=dark), _rgba(patched[0]))
+    want = np.stack([_rgba(f) for f in patched])
+    case("on a dark ground, a closed-in patch in its tone stays, a hole stays air", _same(out, want) == 1.0,
+         _same(out, want))
 
     with tempfile.TemporaryDirectory() as d:
         sheet, drawing = os.path.join(d, "sheet.png"), os.path.join(d, "face.png")

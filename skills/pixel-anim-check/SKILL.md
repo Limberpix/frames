@@ -247,7 +247,9 @@ python -I ${CLAUDE_SKILL_DIR}/prepare_sheet.py sheet.png --ref drawing.png --out
 It keys out the background (transparency, or the corners' colour, within six times the corners' own spread so a dark
 outline on a dark ground stays, and a green key's fringe), drops a ground shadow drawn under the feet (the ground's
 colour darkened, in the figure's lowest quarter), keeps a pocket the figure closes in all round unless it is the
-ground's own colour (an eye drawn near the ground's colour stays; a gap between arm and staff goes), finds the grid
+ground's own colour (an eye drawn near the ground's colour stays; a gap between arm and staff goes), and on a
+ground that is not a green key, one of the ground's colour too when it falls on the drawing's figure (a boy's dark
+trousers on a dark ground stay; the gap between its legs, on the drawing's air, goes), finds the grid
 (or takes `--grid CxR`), gives every pose one scale (a pose drawn over 8 % taller or shorter and 4 % wider or
 narrower the same way keeps its own and is named; a squash or a crouch keeps the sheet's), puts the feet on the
 drawing's feet, lays the game grid on the sheet's own pixel edges when it is crisp pixel art (else a game pixel

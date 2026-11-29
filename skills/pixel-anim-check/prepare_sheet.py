@@ -12,7 +12,8 @@ frame comes out at its size, with the figure on its box.
    times the corners' own spread of it (summed over the channels; 24 at least, 90 at most), and on a green key its
    greenish fringe too, and a ground shadow under the feet (the ground's colour darkened, in the figure's lowest
    quarter); in each cell, only what reaches the cell's edge, or a pocket the figure closes in all round of the
-   ground's own colour (a gap); a pocket of another colour (an eye drawn near the ground's) is the figure's.
+   ground's own colour (a gap); a pocket of another colour (an eye drawn near the ground's) is the figure's, and
+   on a ground that is not a green key so is one of its colour that falls on the drawing's figure (dark trousers).
 2. Cells: --grid CxR splits the sheet evenly (C columns, R rows, read row by row). Without it the grid is found:
    bands of rows with figure pixels split by empty rows, each band's columns by empty columns (gaps of 0.5 % of the
    sheet's side), a run under a quarter of the median (a spark alone in a gap) joined to its nearest. Give --grid
@@ -58,6 +59,7 @@ GRID_STEP, GRID_SURE = 40, 0.5                            # a colour change (sum
                                                           # must agree on a grid for the game grid to be laid on it
 STEADY, STEADY_GAIN = 4, 0.1                              # a pose is set this far sideways onto the first, when that
                                                           # makes them this much more alike
+POCKET_DRAWN = 0.6                                        # a pocket this much on the drawing's figure is the figure
 POCKET_GROUND = 0.3                                       # a closed-in pocket this much the ground's colour is a gap
 SHADOW_LEAST = 0.01                                       # and this share of the figure at least (the boy's: 6.7 %; a
                                                           # Codex wizard's dark green fringe: 0.3 %)
@@ -287,22 +289,25 @@ def prepare(sheet, ref, grid=None, colours=32, cover=0.42):
         cell = air[top:bottom + 1, left:right + 1]
         rgb_cell = sheet[top:bottom + 1, left:right + 1, :3]
         a = _open_air(cell | _ground_shadow(rgb_cell, cell, key), rgb_cell, key)
+        plain = _open_air(cell | _ground_shadow(rgb_cell, cell, key))   # air without the pockets of ground colour
         y0, y1, x0, x1 = _box(~a)
-        parts.append((sheet[top:bottom + 1, left:right + 1, :3], a, (y1 - y0 + 1) / rh, x1 - x0 + 1))
+        parts.append((sheet[top:bottom + 1, left:right + 1, :3], a, (y1 - y0 + 1) / rh, x1 - x0 + 1, plain))
     scales = [p[2] for p in parts]
     s_all = float(np.median(scales))
     w_all = float(np.median([p[3] for p in parts]))
-    pal, which = _palette(ref, np.concatenate([rgb[~a] for rgb, a, _, _ in parts]), colours)
+    pal, which = _palette(ref, np.concatenate([rgb[~a] for rgb, a, _, _, _ in parts]), colours)
     frames, notes = [], []
     h, w_ref = ref.shape[:2]
     m = max(h, w_ref)                                     # room round the drawing's box, cut back below
-    for (top, left, bottom, right), (rgb, a, s, w) in zip(boxes, parts):
+    for (top, left, bottom, right), (rgb, a, s, w, plain) in zip(boxes, parts):
         tall, wide = s / s_all - 1, w / w_all - 1         # drawn at another size: wider as it is taller
         own = abs(tall) > OWN_SCALE and abs(wide) > OWN_SCALE / 2 and tall * wide > 0
         use = s if own else s_all
         _, y1, _, _ = _box(~a)
         oy = (y1 + 1) - (ry1 + 1 + m) * use
         ox = (_lower_middle(~a) + 0.5) - (rmid + 0.5 + m) * use   # pixel centres on both sides
+        if key is not None and not _green(key):          # a green key is never drawn: its pockets are gaps
+            a = _drawn_pockets(a, plain, rm, oy, ox, use, m)
         oy, ox = _on_grid(oy, rgb, a, use, 0), _on_grid(ox, rgb, a, use, 1)
         frames.append(down(rgb, a, use, oy, ox, pal, (h + m, w_ref + 2 * m), cover))
         notes.append({"box": [top, left, bottom, right], "scale": round(use, 3), "own_scale": own})
@@ -323,6 +328,25 @@ def prepare(sheet, ref, grid=None, colours=32, cover=0.42):
     for c, d in zip(notes, steady):
         c["steady"] = d
     return out, log
+
+
+def _drawn_pockets(a, plain, rm, oy, ox, s, m):
+    """A cell's air (a) less the pockets of the ground's colour (_open_air) that fall on the approved drawing's figure
+    (rm), the cell laid on it as down() lays it (offsets oy, ox, scale s, room m): POCKET_DRAWN of the pocket's pixels
+    on a drawn pixel, it is the figure, drawn in the ground's tone. A Gemini boy's dark trousers, 2-20 off the dark
+    ground (and the drawing's nearest colour 30-61 off them, its texture as noisy as the ground's) were keyed out
+    and left holes in its legs on five crouching poses; the gap between its legs falls on the drawing's air. Not on a
+    green key: no figure is drawn in it, and a Codex wizard's gaps between staff and robe fell on its drawing's
+    figure (laid by the feet, a 160 px robe swaying a few px) and were filled."""
+    h, w = rm.shape
+    for ys, xs in _pieces(a & ~plain):
+        gy = np.floor((ys + 0.5 - oy) / s).astype(int) - m
+        gx = np.floor((xs + 0.5 - ox) / s).astype(int) - m
+        inside = (gy >= 0) & (gy < h) & (gx >= 0) & (gx < w)
+        drawn = inside & rm[np.clip(gy, 0, h - 1), np.clip(gx, 0, w - 1)]
+        if drawn.mean() >= POCKET_DRAWN:
+            a[ys, xs] = False
+    return a
 
 
 def _on_grid(o, rgb, a, s, axis):

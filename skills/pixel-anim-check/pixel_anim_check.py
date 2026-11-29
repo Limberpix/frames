@@ -2789,8 +2789,12 @@ def eye_jumps(loops, spec, warns):
     Measured on this repo only (by one person's look; not rerun on the private 39-creature set): the 13 clean loops'
     idles and moves jump 1-2 px a frame against limits of 7 (walker, flier) and 17-19 (showcase); the showcase's
     attacks 3-15 px against 17-19 (they would only warn); a walk frame mirrored 21 px against 7; the broken example
-    (a frame knocked 4 px) 4 against 7, so it does not fire there."""
+    (a frame knocked 4 px) 4 against 7, so it does not fire there. Not run when a keep list keeps the eye: kept()
+    follows it at its place by its surroundings, and a generated boy's eye colour is its outline's too (dozens of
+    pieces a frame), so the track wandered onto its trousers."""
     out = []
+    if spec.keep is not None and any(f["keep"] and f["blink"] for f in spec.keep["features"]):
+        return out
     for a, frames in loops.items():
         if a in spec.glows_eye or len(frames) < 2:
             continue

@@ -89,7 +89,10 @@ A rule is kept because it helps find or repair such a loss, not because it is al
   hidden by the eye's blink allowance (the mouth's erasures named 3 of 3 on one sheet, 1 of 4 before). Its nose and
   mouth, 2.5 px apart, stay one: the frames draw one mark there on most poses.
 - [x] Feet that must stay put: `planted` names a foot 2 px or more off its place in a loop that stays in place.
-- [ ] A gap and a part drawn in the ground's own colour (a Gemini boy's trousers) are told apart.
+- [x] A gap and a part drawn in the ground's own colour (a Gemini boy's trousers) are told apart: neither colour
+  (the trousers 2-20 off the ground, 30-61 off the drawing's nearest colour), texture nor the outline round them
+  tells, but the drawing does: laid as the frame is laid, a pocket mostly on its figure is the figure, one on its
+  air a gap. Not on a green key, never drawn on (a Codex wizard's staff gaps fell on its swaying robe).
 - [x] `--json` and `findings()`: each finding with its rule, loop, frames and text; a lost mark's place and size.
 - [ ] A region (a mask or a box) for every rule, not only `lostmark` and `spots`.
 
