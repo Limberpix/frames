@@ -50,6 +50,13 @@ def locate(frame, feature, anchor, spec):
     rows = [y for y, r in enumerate(a) if r.any()]
     pr, pc = pac._anchor(a)
     cy, cx, reach = pac._kept_place(lut[a], a > 0, feature, pr - anchor[0], pc - anchor[1], rows[-1] - rows[0] + 1)
+    if feature["kind"] == "part":                         # a limb: its pixels where the check puts it, if it shows
+        t, l, b, r = feature["box"]
+        oy, ox = round(cy - (t + b) / 2), round(cx - (l + r) / 2)
+        if pac._part_shows(lut[a], a > 0, feature, oy, ox) < pac.PART_HAVE:
+            return None
+        cells = [(int(y) + oy, int(x) + ox) for y, x in feature["cells"]]
+        return {"part": True, "pixels": [(y, x) for y, x in cells if 0 <= y < a.shape[0] and 0 <= x < a.shape[1]]}
     want = (cy, cx)
     near = [m for m in marks if math.dist(m["centre"], want) <= reach
             and feature.get("part", feature["px"]) / 3 <= m["px"] <= 3 * feature["px"]]
@@ -57,7 +64,18 @@ def locate(frame, feature, anchor, spec):
 
 
 def erase(frame, mark):
-    """Paint the mark's pixels with the commonest colour of the pixels around it."""
+    """Paint the mark's pixels with the commonest colour of the pixels around it; a part's, and the pixels a pixel
+    off them that are no other part of the figure's (the limb redrawn a little otherwise), with air."""
+    if mark.get("part"):
+        own = set(mark["pixels"])
+        for y, x in own:
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    if (dy or dx) and (y + dy, x + dx) not in own:
+                        continue
+                    if 0 <= y + dy < len(frame) and 0 <= x + dx < len(frame[0]):
+                        frame[y + dy][x + dx] = None
+        return
     own = set(mark["pixels"])
     ring = [frame[y + dy][x + dx] for y, x in mark["pixels"] for dy in (-1, 0, 1) for dx in (-1, 0, 1)
             if (y + dy, x + dx) not in own and 0 <= y + dy < len(frame) and 0 <= x + dx < len(frame[0])

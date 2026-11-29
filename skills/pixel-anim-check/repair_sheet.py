@@ -140,6 +140,50 @@ def _looked_for(feature, a, lut, centre, at, anchor, height, reach):
     return (centre[0] + at[0] - anchor[0], centre[1] + at[1] - anchor[1]), reach
 
 
+def _part_offset(feature, a, lut, anchor):
+    """(dy, dx): where the check puts a kept part on a pose (a, an int array), against the drawing."""
+    rows = np.nonzero(a.any(1))[0]
+    height = int(rows.max() - rows.min() + 1) if len(rows) else len(a)
+    at = pac._anchor(a)
+    cy, cx, _ = pac._kept_place(lut[a], a > 0, feature, at[0] - anchor[0], at[1] - anchor[1], height)
+    top, left, bottom, right = feature["box"]
+    return round(cy - (top + bottom) / 2), round(cx - (left + right) / 2)
+
+
+def _repair_part(fault, label, spec, frames, out, arrs, lut, repairs, skipped):
+    """A lost part (a limb, a tail: kept() names it) drawn back: from the nearest frame that shows it (pac._part_shows
+    at PART_HAVE), its pixels where the check puts the part there copied to where the check puts it on the frame
+    that lost it. Only the part's own pixels on the drawing are drawn, and a drawing the check still reads as lost is
+    undone with the others."""
+    feature = next(f for f in spec.keep["features"] if f["id"] == fault["feature"])
+    anchor = tuple(spec.keep["anchor"])
+    missing, n = set(fault["frames"]), len(frames)
+    for t in sorted(missing):
+        donor = None
+        for d in sorted((d for d in range(n) if d not in missing), key=lambda d: (min((d - t) % n, (t - d) % n), d)):
+            oy, ox = _part_offset(feature, arrs[d], lut, anchor)
+            if pac._part_shows(lut[arrs[d]], arrs[d] > 0, feature, oy, ox) >= pac.PART_HAVE:
+                donor = (d, oy, ox)
+                break
+        if donor is None:
+            skipped.append({"mark": label, "frames": [t], "why": "no frame shows the part where it belongs"})
+            continue
+        d, oy, ox = donor
+        here = pac._arrays([out[t]], spec, {})[0][0]
+        ty, tx = _part_offset(feature, here, lut, anchor) if here.shape == arrs[d].shape else (oy, ox)
+        H, W = len(out[t]), len(out[t][0])
+        drawn, was = [], []
+        for y, x in feature["cells"].tolist():
+            sy, sx, dy_, dx_ = y + oy, x + ox, y + ty, x + tx
+            if 0 <= sy < H and 0 <= sx < W and 0 <= dy_ < H and 0 <= dx_ < W and frames[d][sy][sx] is not None:
+                was.append(out[t][dy_][dx_])
+                out[t][dy_][dx_] = frames[d][sy][sx]
+                drawn.append([dy_, dx_])
+        repairs.append({"mark": label, "rule": "keep", "frame": t, "donor": d, "shift": [ty - oy, tx - ox],
+                        "placed": "a part, by its surroundings", "match": None, "pixels": drawn, "_was": was,
+                        "_key": _key(fault)})
+
+
 def _key(fault):
     return (fault["rule"], fault.get("feature"), fault.get("row"), fault.get("column"))
 
@@ -197,6 +241,9 @@ def repair(frames, spec, name="idle", gaps=False):
         if fault["rule"] not in REPAIRED:
             continue
         label = fault.get("name") or f"{fault['rule']} at row {fault.get('row', fault.get('box', [0, 0])[0])}"
+        if fault.get("kind") == "part" and fault["rule"] == "keep":
+            _repair_part(fault, label, spec, frames, out, arrs, lut, repairs, skipped)
+            continue
         if fault.get("kind", "mark") != "mark":
             skipped.append({"mark": label, "frames": fault["frames"], "why": "a piece apart from the figure"})
             continue

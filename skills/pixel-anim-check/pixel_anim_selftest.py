@@ -1233,7 +1233,52 @@ def keep_list():
         case("--features writes the list and picture, --keep reads it", listed == 0 and checked == 1 and os.path.isfile(
             os.path.join(d, "face_features.png")) and got == [("keep", [2, 9])], (listed, checked, got))
         case("--keep refuses a malformed list", refused == 2, refused)
-    return ok & keep_candidates()
+    return ok & keep_candidates() & keep_parts()
+
+
+def keep_parts():
+    """Limbs: a 60 px figure with two legs and an arm (a Gemini boy's size) gives them as parts thinner than its
+    body, kept; a loop that holds them all is clean; a part erased in frames 2 and 9 is named there, and the repair
+    draws it back from the nearest frame, the other frames untouched."""
+    ok = True
+
+    def case(name, cond, got):
+        nonlocal ok
+        print(f"keep     {name:52s} {'ok' if cond else 'WRONG'}" + ("" if cond else f"  ({got})"))
+        ok &= bool(cond)
+
+    g = [[None] * 44 for _ in range(64)]
+    _disc(g, 20, 24, 12, 16, ROBE)                        # the body
+    for y in range(38, 61):                               # two legs apart, thinner than the opening (7 px)
+        for x in list(range(13, 17)) + list(range(23, 27)):
+            g[y][x] = ROBE
+    for y in range(21, 25):                               # an arm held out
+        for x in range(31, 41):
+            g[y][x] = SKIN
+    g[14][22] = EYE
+    base = _outline(g)
+    spec = dict(eye=EYE, fps=10, style="redrawn")
+    found = pac.features(base, pac.Spec(**spec))
+    parts = [f for f in found["features"] if f["kind"] == "part"]
+    case("the legs and the arm are parts, kept", len(parts) == 3 and all(f["keep"] for f in parts),
+         [(f["box"], f["px"]) for f in parts])
+    n = 12
+    frames = [[list(r) for r in base] for _ in range(n)]
+    lines = pac.check({"idle": frames}, pac.Spec(**spec, keep=found))
+    case("a loop holding every part is clean", not [x for x in lines if x.startswith("keep:")], lines)
+    part = max(parts, key=lambda f: f["px"])
+    broken = [[list(r) for r in f] for f in frames]
+    for k in (2, 9):
+        for y, x in part["cells"]:
+            broken[k][y][x] = None
+    lines = pac.check({"idle": broken}, pac.Spec(**spec, keep=found))
+    where = pac.fault_frames([x for x in lines if x.startswith("keep:")], {"idle": broken}).get("idle", set())
+    case("a part erased in frames 2 and 9 is named there", where == {2, 9}, lines)
+    import repair_sheet as rs
+    out, log = rs.repair(broken, pac.Spec(**spec, keep=found))
+    case("and drawn back, the other frames untouched", out == frames and len(log["repairs"]) == 2,
+         (log["repairs"], log["skipped"]))
+    return ok
 
 
 SHADE, STUD, HAIR = "#d8a880", "#e0c040", "#4a3020"     # a skin shade under 40 off SKIN; a gold stud; a fringe
@@ -1299,7 +1344,7 @@ def keep_candidates():
         g.append([None] * 12 + [INK] * 9 + [None] * 11)
         return g
     found = pac.features(tall(0), pac.Spec(eye=EYE, fps=10, style="redrawn"))
-    kept = sorted((f["blink"], f["px"]) for f in found["features"] if f["keep"])
+    kept = sorted((f["blink"], f["px"]) for f in found["features"] if f["keep"] and f["kind"] == "mark")
     case("on a tall figure the eyes and the mouth stay apart", kept == [(False, 3), (True, 2), (True, 2)], kept)
     frames = [tall(k, mouth=k not in (2, 9)) for k in range(n)]
     lines = pac.check({"idle": frames}, pac.Spec(eye=EYE, fps=10, style="redrawn", keep=found))

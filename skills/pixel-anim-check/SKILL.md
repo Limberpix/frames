@@ -165,12 +165,13 @@ python -I ${CLAUDE_SKILL_DIR}/pixel_anim_check.py --loop idle=idle.png --loop mo
   meant to vanish; the mouth and the eyes are not. Pixels alone cannot tell them apart, so ask the user:
   1. `--features` (with `--ref`, else the first frame) lists the candidates and checks nothing: each mark a patch
      closes in (an eye, a mouth, a stud; a patch is a colour and its near tones, so a face painted in three skins
-     still closes in its mouth; marks nearer each other than the keep check's reach are one) and each small piece
-     apart from the figure (a spark, a mote; not kept), numbered on `<name>_features.png` and written to
-     `<name>_features.json` in `--out`. Kept: with `--eye`, the marks of the patches near the eye (the face), the
-     rest unkept, whatever the frames show (a model that drops an eye in half the frames must not untick it);
-     without it, the marks the frames hold in most poses. `fix_sheet.py` reads a painted drawing (over 64 colours)
-     brought onto the strip's palette (`<name>_drawing.png`), and the eye colour likewise.
+     still closes in its mouth; marks nearer each other than the keep check's reach are one) and each part thinner
+     than the body (a limb, a hand, a tail, a staff; kept) and each small piece apart from the figure (a spark, a
+     mote; not kept), numbered on `<name>_features.png` and written to `<name>_features.json` in `--out`. Kept: with
+     `--eye`, the marks of the patches near the eye (the face), the rest unkept, whatever the frames show (a model
+     that drops an eye in half the frames must not untick it); without it, the marks the frames hold in most poses.
+     Every part is kept: a limb lost is what a player sees first. `fix_sheet.py` reads a painted drawing (over 64
+     colours) brought onto the strip's palette (`<name>_drawing.png`), and the eye colour likewise.
   2. Show the picture to the user. Name what they keep, set `"keep": false` on what is shading or texture, and add
      `"transient": [{"name": "staff spark", "box": [top, left, bottom, right]}]` for the places where things come
      and go on purpose (boxes on the drawing's pixels).
@@ -180,9 +181,10 @@ python -I ${CLAUDE_SKILL_DIR}/pixel_anim_check.py --loop idle=idle.png --loop mo
      them): on each frame they are found near the place the whole figure's move gives, and the mark is looked for
      there, so a face that sinks while the body squashes is not lost. An eye is any mark there holding the eye's
      colour or a near tone, however the model drew it (lid, white and pupil, or the lid alone), and an eye against
-     the hair line, which no patch closes in, is read on the face's edge. On the generated wizard idle, the mouth's
-     frames are exactly the four its reviewer named, and the staff's sparkles, 16 `apart` faults without a list, give
-     none.
+     the hair line, which no patch closes in, is read on the face's edge. A kept part (a limb) is missing where under
+     half its pixels show in their colours where its surroundings put it; the repair copies it from the nearest frame
+     that shows it. On the generated wizard idle, the mouth's frames are exactly the four its reviewer named, and the
+     staff's sparkles, 16 `apart` faults without a list, give none.
   - Measured on six idle sheets an image model drew (two characters, `tests/known_losses.py`: each mark of the
     first frame erased in chosen frames of the real frames): `keep` named 170 of 171 erased frames and no other;
     the repair put the mark back, as the keep check reads it, in 141 of 171. Along the route `fix_sheet.py` runs

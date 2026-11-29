@@ -33,11 +33,12 @@ optional. Options:
                       choppy, boil's rates, snap, hitch, the eye tick's dwell and an action's held keys)
   --name NAME         the stem of the written files (default anim)
   --no-preview        print the same checks and motion tracks without rendering a PNG or GIF
-  --features          list what must stay: the marks of the approved drawing (--ref, else the first frame) and the
-                      pieces apart from it, numbered on <name>_features.png and written to <name>_features.json in
-                      --out. With --eye the face's marks are kept and the rest listed unkept; without it the marks
-                      the frames hold in most poses. Name them, set "keep", add "transient" boxes for what comes and
-                      goes (a staff's spark); nothing is checked
+  --features          list what must stay: the marks of the approved drawing (--ref, else the first frame), its
+                      parts thinner than its body (limbs, a tail, a staff) and the pieces apart from it, numbered on
+                      <name>_features.png and written to <name>_features.json in --out. With --eye the face's marks
+                      and every part are kept, the rest listed unkept; without it the marks the frames hold in most
+                      poses and every part. Name them, set "keep", add "transient" boxes for what comes and goes (a
+                      staff's spark); nothing is checked
   --keep PATH         that list, confirmed: every kept feature must show on every frame (keep, in place of lostmark),
                       and a piece wholly inside a transient box is no apart fault
   --json PATH         also write the findings as JSON: each fault and warning with its rule, its loop, the frames it
@@ -1683,6 +1684,9 @@ KEEP_REACH = 0.04                                         # a kept feature is lo
                                                           # height from its place (2 px at least);
 KEEP_COLOUR = 100                                         # a kept mark's colour may drift this far in a channel (a
                                                           # model redraws a mouth in another brown)
+PART_OPEN, PART_LEAST, PART_HAVE = 0.06, 20, 0.5          # a part: what an opening of this share of the figure's
+                                                          # height takes off it, this many px at least; shown on a
+                                                          # pose when this share of its pixels is
 KEEP_FINE = 0.016                                         # a mark followed by its surroundings is looked for this
                                                           # share of the figure's height from its place (2 px at least)
 KEEP_CONTEXT, KEEP_SEARCH = 0.12, 0.03                    # a kept mark's surroundings on the drawing, this share of
@@ -1701,6 +1705,41 @@ def _context(a, colour_of, box, height):
             "pixels": [[colour_of[int(v)] if v else None for v in row] for row in a[t:b + 1, l:r + 1]]}
 
 
+def _limbs(a):
+    """The parts of a figure (an int array) thinner than its body: the pixels an opening (an erosion then a dilation)
+    of PART_OPEN of the figure's height takes off its biggest piece, in 8-connected pieces of PART_LEAST px or more:
+    arms and hands, legs and feet, a tail, a hat's tip, a staff. [(ys, xs)]. On a Gemini boy: both hands, both legs
+    (one with the scabbard); on a Codex wizard: the hat's tip, the staff, the hair, the feet, the cape's edge."""
+    pieces = _blobs(a > 0)
+    if not pieces:
+        return []
+    ys, xs = max(pieces, key=lambda q: len(q[0]))
+    m = np.zeros(a.shape, bool)
+    m[ys, xs] = True
+    r = max(1, round(PART_OPEN * (int(ys.max()) - int(ys.min()) + 1)))
+    body = _dilate(~_dilate(~m, r), r) & m
+    return [(py, px) for py, px in _blobs(m & ~body) if len(py) >= PART_LEAST]
+
+
+def _part_shows(colours, shown, part, oy, ox):
+    """The share of a kept part's pixels a pose shows, the part moved (oy, ox): a pixel counts when the pose draws,
+    within 1 px of it, a colour under KEEP_COLOUR off the drawing's there. A part erased from a frame shows 1-45 % of
+    its pixels; on the real frames of six generated sheets every part showed 59 % or more, a limb redrawn a little
+    otherwise each time."""
+    cells, rgb = part["cells"], part["cell_rgb"]
+    ys, xs = cells[:, 0] + int(round(oy)), cells[:, 1] + int(round(ox))
+    H, W = shown.shape
+    hit = np.zeros(len(cells), bool)
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            y, x = ys + dy, xs + dx
+            inside = (y >= 0) & (y < H) & (x >= 0) & (x < W)
+            yy, xx = np.clip(y, 0, H - 1), np.clip(x, 0, W - 1)
+            near = np.abs(colours[yy, xx] - rgb).max(-1) < KEEP_COLOUR
+            hit |= inside & shown[yy, xx] & near
+    return float(hit.mean()) if len(cells) else 1.0
+
+
 def _kept_place(colours, shown, f, dy, dx, height):
     """(row, column, reach): where kept() looks for a kept feature f on a pose (colours: its RGB, shown: its figure),
     the whole figure having moved (dy, dx) from the drawing. A mark whose surroundings the list holds is placed by
@@ -1708,7 +1747,7 @@ def _kept_place(colours, shown, f, dy, dx, height):
     moved with the whole figure. Followed, a Codex wizard's face marks fell within 1.5 px of the drawing's, where the
     whole figure's move left them 4-7 px off, and the 6 px reach that called for joined its eye to its mouth."""
     top, left, bottom, right = f["box"]
-    if f["kind"] == "mark" and f.get("context"):
+    if f["kind"] in ("mark", "part") and f.get("context"):
         fy, fx = _followed(colours, shown, f["context"], dy, dx, max(2, round(KEEP_SEARCH * height)))
         return (top + bottom) / 2 + fy, (left + right) / 2 + fx, max(2.0, KEEP_FINE * height)
     return (top + bottom) / 2 + dy, (left + right) / 2 + dx, max(2.0, KEEP_REACH * height)
@@ -1723,6 +1762,7 @@ def _followed(F, M, ctx, dy, dx, search):
     were named missing in frames that show them."""
     t, l, _, _ = ctx["box"]
     R, S = ctx["rgb"], ctx["shown"]
+    care = ctx.get("care")                                # the pixels that count (a part's own do not)
     h, w = S.shape
     pad = search + max(h, w) + int(abs(dy) + abs(dx)) + 2
     Fp = np.pad(F, ((pad, pad), (pad, pad), (0, 0)))
@@ -1735,7 +1775,11 @@ def _followed(F, M, ctx, dy, dx, search):
             fm = Mp[y0:y0 + h, x0:x0 + w]
             both = S & fm
             far = np.minimum(np.abs(Fp[y0:y0 + h, x0:x0 + w] - R).sum(-1), 200)
-            cost = (far[both].sum() + 200 * (S ^ fm).sum()) / S.size + math.hypot(oy - dy, ox - dx)
+            if care is None:
+                cost = (far[both].sum() + 200 * (S ^ fm).sum()) / S.size
+            else:
+                cost = (far[both & care].sum() + 200 * ((S ^ fm) & care).sum()) / max(1, care.sum())
+            cost += math.hypot(oy - dy, ox - dx)
             if best is None or cost < best[0]:
                 best = (cost, oy, ox)
     return float(best[1]), float(best[2])
@@ -1926,21 +1970,21 @@ def _held(loops, spec, found):
 
 
 def features(ref, spec, loops=None):
-    """The keep list's candidates, read from the approved drawing (a frame): {"size": [w, h], "anchor": [row,
-    column], "features": [...], "transient": [], "ticked": how keep was set}. Each feature {"id", "name": "", "keep",
-    "kind", "box": [top, left, bottom, right], "px", "colour", "blink"}: kind "mark" is a mark a patch closes in (a
-    mouth, an eye, a stud: _pose_marks), marks nearer each other than the keep check's reach joined into one
-    (_merged); kind "piece" is a small piece apart from the figure (a mote, a spark), not kept, as most are effects.
-    blink: the mark is the eye colour, and may close once or twice a loop. What is kept: what must not be lost is
-    the face, not a speck on a robe. With the eye (spec.eye found on the drawing, _eye_piece) the face is the patch the
-    eye is read on as a mark (closed in, or on its edge: _edge_eyes), else the patches within the keep check's reach
-    of it, and their marks are kept and the rest listed unkept, whatever the frames show (on a
-    Codex fighter sheet the model drops an eye in 4 frames of 8, and a majority would have unkept that eye; a share
-    of the figure's height from the eye took a tall wizard's hat and collar marks in, as its face is a third of a
-    chibi's). Without it, given the loops, a mark the frames hold in LOST_HAVE of their poses, all judged at once
-    (_held), is kept; with neither, every mark.
-    The user names them, flips keep, and lists in "transient" the boxes where things come and go on purpose; then
-    --keep judges it."""
+    """The keep list's candidates, read from the approved drawing (a frame): {"size": [w, h], "anchor": [row, column],
+    "features": [...], "transient": [], "ticked": how keep was set}. Each feature {"id", "name": "", "keep", "kind",
+    "box": [top, left, bottom, right], "px", "colour", "blink"}: kind "mark" is a mark a patch closes in (a mouth,
+    an eye, a stud: _pose_marks), marks nearer each other than the keep check's reach joined into one (_merged);
+    kind "part" is a part thinner than the body (a limb, a tail, a staff: _limbs), kept, its pixels on the drawing
+    in "cells"; kind "piece" is a small piece apart from the figure (a mote, a spark), not kept, as most are
+    effects. blink: the mark is the eye colour, and may close once or twice a loop. What is kept: what must not be
+    lost is the face, not a speck on a robe. With the eye (spec.eye found on the drawing, _eye_piece) the face is
+    the patch the eye is read on as a mark (closed in, or on its edge: _edge_eyes), else the patches within the keep
+    check's reach of it, and their marks are kept and the rest listed unkept, whatever the frames show (on a Codex
+    fighter sheet the model drops an eye in 4 frames of 8, and a majority would have unkept that eye; a share of the
+    figure's height from the eye took a tall wizard's hat and collar marks in, as its face is a third of a chibi's).
+    Without it, given the loops, a mark the frames hold in LOST_HAVE of their poses, all judged at once (_held), is
+    kept; with neither, every mark. The user names them, flips keep, and lists in "transient" the boxes where things
+    come and go on purpose; then --keep judges it."""
     keys = {}
     (a,), ink = _arrays([ref], spec, keys)
     colour_of = {code: colour for colour, code in keys.items()}
@@ -1959,6 +2003,20 @@ def features(ref, spec, loops=None):
         codes = a[ys, xs].tolist()
         found.append({"kind": "piece", "box": [int(ys.min()), int(xs.min()), int(ys.max()), int(xs.max())],
                       "px": len(ys), "colour": colour_of[max(set(codes), key=codes.count)], "blink": False})
+    lut = np.full((int(a.max()) + 1, 3), -999, int)
+    for code, rgb in rgbs.items():
+        lut[code] = rgb[:3]
+    for ys, xs in _limbs(a):                              # the parts thinner than the body: limbs, a tail, a staff
+        codes = a[ys, xs].tolist()
+        box = (int(ys.min()), int(xs.min()), int(ys.max()), int(xs.max()))
+        gone = (a > 0).copy()
+        gone[ys, xs] = False
+        cells = np.stack([ys, xs], 1)
+        seen = _part_shows(lut[a], gone, {"cells": cells, "cell_rgb": lut[a][ys, xs]}, 0, 0) < PART_HAVE
+        found.append({"kind": "part", "box": list(box), "px": len(ys), "blink": False, "seen": seen,
+                      "colour": colour_of[max(set(codes), key=codes.count)],
+                      "cells": [[int(y), int(x)] for y, x in zip(ys.tolist(), xs.tolist())],
+                      "context": _context(a, colour_of, box, height)})
     found.sort(key=lambda f: (f["box"][0], f["box"][1]))
     eye = _eye_piece(ref, spec) if eye_codes else None
     if eye is not None:
@@ -1979,19 +2037,24 @@ def features(ref, spec, loops=None):
         if len(pieces_of_eye) > 1 and not spec.eye_at:
             ticked += (f" (the eye colour shows in {len(pieces_of_eye)} pieces and the biggest was taken: if that is "
                        f"not the eye, give --eye-at X,Y)")
-        keep = [f["kind"] == "mark" and bool(f["patches"] & face) for f in found]
+        keep = [(f["kind"] == "part" and f["seen"]) or (f["kind"] == "mark" and bool(f["patches"] & face))
+                for f in found]
+        ticked += ("; and every part thinner than the body (a limb, a tail, a staff) whose loss would show: one so "
+                   "thin that its neighbours stand in for it when erased is listed unkept")
     else:
-        ticked = "every mark"
-        keep = [f["kind"] == "mark" for f in found]
-    feats = [{"id": i + 1, "name": "", "keep": k, **{n: v for n, v in f.items() if n != "patches"}}
+        ticked = "every mark and every part thinner than the body"
+        keep = [f["kind"] == "mark" or (f["kind"] == "part" and f["seen"]) for f in found]
+    feats = [{"id": i + 1, "name": "", "keep": k, **{n: v for n, v in f.items() if n not in ("patches", "seen")}}
              for i, (f, k) in enumerate(zip(found, keep))]
     out = {"size": [int(a.shape[1]), int(a.shape[0])], "anchor": [round(v, 2) for v in _anchor(a)],
            "features": feats, "transient": [], "ticked": ticked}
     if eye is None and loops:
         held = _held(loops, spec, out)
         for f in feats:
-            f["keep"] = f["kind"] == "mark" and held.get(f["id"], 0) >= LOST_HAVE
-        out["ticked"] = f"the marks the frames hold in {LOST_HAVE:.0%} of their poses (give --eye to keep the face)"
+            if f["kind"] == "mark":                       # a part keeps its own: seen when lost, or not judged
+                f["keep"] = held.get(f["id"], 0) >= LOST_HAVE
+        out["ticked"] = (f"the marks the frames hold in {LOST_HAVE:.0%} of their poses (give --eye to keep the face), "
+                         f"and every part thinner than the body")
     return out
 
 
@@ -2002,11 +2065,17 @@ def read_keep(raw):
         feats = []
         for f in raw.get("features", []):
             box = [int(v) for v in f["box"]]
-            if len(box) != 4 or box[2] < box[0] or box[3] < box[1] or f["kind"] not in ("mark", "piece"):
+            if len(box) != 4 or box[2] < box[0] or box[3] < box[1] or f["kind"] not in ("mark", "piece", "part"):
                 raise ValueError
             feats.append({"id": f.get("id"), "name": str(f.get("name") or ""), "keep": bool(f.get("keep")),
                           "kind": f["kind"], "box": box, "px": max(1, int(f["px"])), "colour": f.get("colour"),
                           "blink": bool(f.get("blink"))})
+            if f["kind"] == "part":                       # a limb: its pixels on the drawing
+                cells = f["cells"] if isinstance(f["cells"], np.ndarray) else np.array(
+                    [[int(y), int(x)] for y, x in f["cells"]], int).reshape(-1, 2)
+                if not len(cells):
+                    raise ValueError
+                feats[-1]["cells"] = cells
             if f.get("part"):                             # a joined mark's biggest part (_merged)
                 feats[-1]["part"] = max(1, int(f["part"]))
             if f.get("context") and "rgb" in f["context"]:   # read already
@@ -2020,6 +2089,19 @@ def read_keep(raw):
                 shown = np.array([[v is not None for v in r] for r in rows], bool)
                 rgb = np.array([[hexrgb(hexcol(v)) if v else (0, 0, 0) for v in r] for r in rows], int)
                 feats[-1]["context"] = {"box": cbox, "rgb": rgb, "shown": shown}
+            if f["kind"] == "part":                       # each pixel's colour on the drawing, from its surroundings
+                ctx = feats[-1].get("context")
+                if ctx is None:
+                    raise ValueError
+                cells, (t, l) = feats[-1]["cells"], ctx["box"][:2]
+                rel = cells - np.array([t, l])
+                rows_, cols_ = ctx["rgb"].shape[:2]
+                if (rel < 0).any() or (rel[:, 0] >= rows_).any() or (rel[:, 1] >= cols_).any():
+                    raise ValueError
+                feats[-1]["cell_rgb"] = ctx["rgb"][cells[:, 0] - t, cells[:, 1] - l]
+                care = np.ones(ctx["shown"].shape, bool)  # the part is followed by its surroundings alone: a pose
+                care[cells[:, 0] - t, cells[:, 1] - l] = False   # that lost it must not be matched by its loss
+                feats[-1]["context"] = dict(ctx, care=care)
             if feats[-1]["kind"] == "piece" and feats[-1]["colour"] is None:
                 raise ValueError
         transient = []
@@ -2064,7 +2146,8 @@ def kept(loops, spec):
     (the eye and the mouth beside it are told apart by place); a mark marked blink (the eye) as any mark up to three
     times its px holding the eye colour or a near tone (_eye_tones), as a model draws the eye now as lid, white and
     pupil, now as the lid alone (a Codex fighter sheet: by colour and size it was named missing in 3 frames of 8
-    that all show it); a "piece" as a third of its px in its colour. Fault for each feature missing, naming the
+    that all show it); a "part" (a limb) as PART_HAVE of its pixels drawn in their colours where its surroundings
+    put it (_part_shows); a "piece" as a third of its px in its colour. Fault for each feature missing, naming the
     frames. A feature marked blink may be gone in one or two runs of poses (a blink). Unlike lostmark, no majority
     is asked: the user said it stays."""
     keep = spec.keep
@@ -2115,6 +2198,10 @@ def kept(loops, spec):
                         if want is not None and _contrast(rgbs[m["code"]], want) >= KEEP_COLOUR:
                             continue
                         pairs.append((d, fi, mi))
+                    continue
+                if f["kind"] == "part":                   # a limb: most of its pixels where its surroundings put it
+                    if _part_shows(colours, shown, f, cy - (top + bottom) / 2, cx - (left + right) / 2) < PART_HAVE:
+                        missing[fi].append(pi)
                     continue
                 y0, y1 = max(0, math.floor(top + dy - reach)), max(0, math.ceil(bottom + dy + reach))
                 x0, x1 = max(0, math.floor(left + dx - reach)), max(0, math.ceil(right + dx + reach))

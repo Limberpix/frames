@@ -36,8 +36,10 @@ A rule is kept because it helps find or repair such a loss, not because it is al
 
 - [x] **The frames vote** for marks inside a patch (`lostmark`): when 8 of 10 frames show a mouth and 2 do not,
   the 2 are named. No approved drawing or hand-placed marks needed.
-- [ ] The same vote for features not closed in by one patch (an accessory, a hand, a part on the silhouette's
-  edge), and checked against the drawing when one is given.
+- [x] Features not closed in by one patch (a hand, a leg, a tail, a staff): the parts thinner than the body, read
+  off the drawing, kept, followed by their surroundings, named where under half their pixels show, and repaired
+  from the nearest frame that shows them (321 of 387 erased part-frames named, no other).
+- [ ] The same for an accessory as thin as 2 px (a headband's tail), and by the frames' vote without a drawing.
 - [ ] Losses read: a feature gone or added (mouth, eye, mark, accessory), colour drift, height and scale drift,
   anchor drift (feet, body centre), a part changing sides, outline gaps, stray specks, a background fringe, a part
   cut by the cell's edge.

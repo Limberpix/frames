@@ -198,6 +198,19 @@ All notable changes to this project are listed here. The format follows
 
 ### Added (pixel-anim-check)
 
+- **Limbs kept: a hand, a leg, a tail, a staff.** The keep list proposes, beside the marks, each part thinner than
+  the body (`kind: "part"`): what an opening of 6 % of the figure's height takes off it, in pieces of 20 px or more
+  (on a Gemini boy both hands and both legs; on a Codex wizard the hat's tip, the staff, the feet, the cape's edge).
+  Every part comes kept: a limb lost is what a player sees first. The check follows a part by its surroundings
+  alone (its own pixels left out, so a pose that lost it is not matched by its loss) and names a pose where under
+  half its pixels show in their colours, a pixel's slack allowed; the repair copies it from the nearest frame that
+  shows it. On the real frames of six Codex sheets and two Gemini idles no part is named; erased in chosen frames
+  (`tests/known_losses.py --ref --eye`), 321 of 387 are named and no other frame, and the repair draws back nearly
+  all it names. A part the check could not see go (its neighbours stand in for it) is listed unkept. Not done: a
+  2 px strip (a headband's tail) erased a pixel off its redrawn place leaves a remnant that still reads as it.
+  With selftest cases: two legs and an arm found and kept, a part erased in frames 2 and 9 named there and drawn
+  back.
+
 - **A face's close marks kept apart.** A kept mark followed by its surroundings is looked for within 1.6 % of the
   figure's height of where they put it (`KEEP_FINE`; 2.6 px on a 160 px wizard), not the whole figure's 4 %
   (6.4 px), and the keep list joins only marks closer than that. On the Codex wizard the eye, 5 px from the mouth,
