@@ -65,6 +65,12 @@ A rule is kept because it helps find or repair such a loss, not because it is al
   posed otherwise" and never drawn in (the repair had pasted a second arm and leg there), and the frame gets a
   prompt. In an idle, posed as the drawing, it is still named missing and repaired.
 - [ ] Tell a walk's lost limb from one posed otherwise: by the frames' own vote, or a drawing in the walk's key pose.
+  Tried and dropped: the limb as the nearest pose that shows it draws it (its pixels there, turned round where they
+  meet that pose's figure). On the Codex walk of 8 frames the next pose draws an arm and a leg too otherwise: frame
+  2's showed 0.20-0.31 (arm) and 0.67-0.71 (leg) of them, against 0.8 needed and the arm no better than erased.
+  Tried too: the walk's own frame 0 (a contact pose) as the approved drawing. Its opposite phases (frames 2 and 6)
+  still do not show its arm and back leg as drawn, so a drawing in one walk pose does not settle it either. What
+  is left: a person's look at the frames the check names (today's wording), or a drawing per key pose.
 - [x] The `eye` rule named a lost eye on two frames of that walk that draw it in another dark. A keep list keeping
   the eye now judges it alone (at its place, by its near tones, a blink allowed), and an eye colour on no frame of
   a loop is one fault saying so, not one a frame (the fighter's drawn pupil, `#3a1a14`, is on no frame of its
