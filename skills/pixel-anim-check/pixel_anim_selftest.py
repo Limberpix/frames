@@ -1278,7 +1278,62 @@ def keep_parts():
     out, log = rs.repair(broken, pac.Spec(**spec, keep=found))
     case("and drawn back, the other frames untouched", out == frames and len(log["repairs"]) == 2,
          (log["repairs"], log["skipped"]))
-    return ok & keep_swaying()
+    return ok & keep_swaying() & keep_walking()
+
+
+def walking_frame(k, drop=()):
+    """A 64 px figure walking in place: two legs of one colour swinging from the hip, the foot up to 8 px forward
+    while the other's goes back, and an arm swinging against the near leg. drop: the parts left out ('back',
+    'front', 'arm')."""
+    s = [0, 3, 6, 8, 6, 3, 0, -3, -6, -8][k]
+    leg = "#3a3050"
+    g = [[None] * 56 for _ in range(66)]
+    if "back" not in drop:
+        _line(g, 20, 38, 20 - s, 62, leg, width=3)
+    _disc(g, 26, 28, 10, 13, ROBE)
+    _disc(g, 26, 10, 7, 7, SKIN)
+    g[9][29] = EYE
+    if "front" not in drop:
+        _line(g, 30, 38, 30 + s, 62, leg, width=3)
+    if "arm" not in drop:
+        _line(g, 36, 22, 44 - s, 36, SKIN, width=3)
+    rnd = random.Random(k)
+    for y, r in enumerate(g):
+        for x, v in enumerate(r):
+            if v == ROBE and rnd.random() < 0.3:
+                r[x] = ROBE_GRAIN
+    return _outline(g)
+
+
+def keep_walking():
+    """Kept limbs swinging round their joints, as a walk's do: followed by their surroundings alone they were named
+    missing where they swing far (an arm 6 px off at the hand, a leg 6 px at the foot). A part not where its
+    surroundings sit is turned round where it meets the figure (_part_swung): the walk is clean, and each limb
+    erased in frames 2 and 7 is named there alone, the legs one colour, so the other leg must not stand in."""
+    ok = True
+
+    def case(name, cond, got):
+        nonlocal ok
+        print(f"keep     {name:52s} {'ok' if cond else 'WRONG'}" + ("" if cond else f"  ({got})"))
+        ok &= bool(cond)
+
+    n = 10
+    spec = dict(eye=EYE, fps=10, style="redrawn")
+    found = pac.features(walking_frame(0), pac.Spec(**spec))
+    parts = {f["id"]: f for f in found["features"] if f["kind"] == "part" and f["keep"]}
+
+    def named(frames):
+        lines = [x for x in pac.check({"idle": frames}, pac.Spec(**spec, keep=found)) if x.startswith("keep:")]
+        return {fid: pac.fault_frames([x for x in lines if f"'feature {fid}'" in x], {"idle": frames}).get("idle", set())
+                for fid in parts}
+    sound = named([walking_frame(k) for k in range(n)])
+    case("two legs and an arm swinging, kept: the walk is clean", len(parts) == 3 and not any(sound.values()), sound)
+    for drop in ("back", "front", "arm"):
+        gone = named([walking_frame(k, drop=(drop,) if k in (2, 7) else ()) for k in range(n)])
+        hit = [i for i, v in gone.items() if v == {2, 7}]
+        case(f"the {drop} limb erased in 2 and 7: named there alone", len(hit) == 1 and not any(
+            v for i, v in gone.items() if i != hit[0]), gone)
+    return ok
 
 
 def swaying_frame(k, mouth=True, stud=True):

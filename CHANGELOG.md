@@ -198,6 +198,16 @@ All notable changes to this project are listed here. The format follows
 
 ### Added (pixel-anim-check)
 
+- **Kept limbs swinging round their joints.** A kept part is followed by its surroundings alone, so a limb that
+  swings past them (a walk's legs and arms) was named missing on frames that show it. Not shown there, it is now
+  turned round where it meets the figure (`_part_joint`), up to 35 degrees either way and a pixel, and taken when
+  80 % of it shows in near colours (`PART_SWUNG`), its outside edge on the drawing is air there too (`PART_RIM`),
+  and it does not stand on the pixels another kept part stands for (`PART_OTHER`: a walk's other leg). Selftest: a
+  64 px walk whose feet swing 8 px and arm 8 px is clean, and each limb erased in frames 2 and 7 is named there
+  alone, the two legs one colour; all four cases fail without it. Slid freely up to 15 % of the height instead, a
+  Gemini boy's erased hands and legs were found 7-13 px off on the body's edge; held on the joint, the boy's
+  erased limbs are named as before (13 of 14). The six Codex and two Gemini sheets give the same numbers.
+
 - **A kept mark on a part moving on its own.** A kept mark's surroundings were looked for 3 % of the figure's
   height round the whole figure's move, so a mouth on a head swaying 8 px, or a stud on a hand swinging 9 px, on a
   66 px figure was named off or missing on frames that show it. When the near search fits poorly (costing over

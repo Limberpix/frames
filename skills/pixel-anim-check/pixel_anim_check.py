@@ -1690,6 +1690,11 @@ PART_OPEN, PART_LEAST, PART_HAVE = 0.06, 20, 0.5          # a part: what an open
 KEEP_WIDE, KEEP_POOR, KEEP_WIDE_GAIN = 0.15, 40, 0.6     # a kept mark's surroundings not near (costing over 40)
                                                           # are looked for up to this share of the figure's height
                                                           # off, and taken there when they cost under 0.6 of near's
+PART_SWING, PART_SWUNG = 35, 0.8                         # a part not where its surroundings sit: turned round its
+                                                          # joint up to this many degrees, this share shown in near
+                                                          # colours;
+PART_RIM, PART_OTHER = 0.5, 0.5                          # this share of its outside edge air; over this share on
+                                                          # another kept part: not it
 KEEP_MOVED = 2.5                                          # a like mark this many reaches off: the feature moved, not lost
 KEEP_FINE = 0.016                                         # a mark followed by its surroundings is looked for this
                                                           # share of the figure's height from its place (2 px at least)
@@ -1725,12 +1730,13 @@ def _limbs(a):
     return [(py, px) for py, px in _blobs(m & ~body) if len(py) >= PART_LEAST]
 
 
-def _part_shows(colours, shown, part, oy, ox):
+def _part_shows(colours, shown, part, oy, ox, where=False, reach=None):
     """The share of a kept part's pixels a pose shows, the part moved (oy, ox): a pixel counts when the pose draws,
     within 1 px of it, a colour under KEEP_COLOUR off the drawing's there. A part erased from a frame shows 1-45 % of
     its pixels; on the real frames of six generated sheets every part showed 59 % or more, a limb redrawn a little
     otherwise each time."""
     cells, rgb = part["cells"], part["cell_rgb"]
+    reach = KEEP_COLOUR if reach is None else reach
     ys, xs = cells[:, 0] + int(round(oy)), cells[:, 1] + int(round(ox))
     H, W = shown.shape
     hit = np.zeros(len(cells), bool)
@@ -1739,9 +1745,93 @@ def _part_shows(colours, shown, part, oy, ox):
             y, x = ys + dy, xs + dx
             inside = (y >= 0) & (y < H) & (x >= 0) & (x < W)
             yy, xx = np.clip(y, 0, H - 1), np.clip(x, 0, W - 1)
-            near = np.abs(colours[yy, xx] - rgb).max(-1) < KEEP_COLOUR
+            near = np.abs(colours[yy, xx] - rgb).max(-1) < reach
             hit |= inside & shown[yy, xx] & near
+    if where:                                             # the pose's pixels the part stands for there
+        return {(int(y), int(x)) for y, x, h in zip(ys, xs, hit) if h}
     return float(hit.mean()) if len(cells) else 1.0
+
+
+def _part_rim(part):
+    """[(row, column)]: the drawing's air a pixel round a kept part (its outside edge), from its surroundings."""
+    ctx = part.get("context")
+    if ctx is None:
+        return np.zeros((0, 2), int)
+    t, l = ctx["box"][:2]
+    S = ctx["shown"]
+    m = np.zeros(S.shape, bool)
+    cells = part["cells"] - np.array([t, l])
+    m[cells[:, 0], cells[:, 1]] = True
+    rim = _dilate(m, 1) & ~m & ~S
+    ys, xs = np.nonzero(rim)
+    return np.stack([ys + t, xs + l], 1)
+
+
+def _part_joint(part):
+    """(row, column): where a kept part meets the rest of the figure on the drawing (its cells with a 4-neighbour of
+    the figure that is not the part), their centre; None when it meets none (a piece held apart)."""
+    ctx = part.get("context")
+    if ctx is None:
+        return None
+    t, l = ctx["box"][:2]
+    S = ctx["shown"]
+    m = np.zeros(S.shape, bool)
+    cells = part["cells"] - np.array([t, l])
+    m[cells[:, 0], cells[:, 1]] = True
+    body = np.pad(S & ~m, 1)
+    touch = body[:-2, 1:-1] | body[2:, 1:-1] | body[1:-1, :-2] | body[1:-1, 2:]
+    ys, xs = np.nonzero(m & touch)
+    return (float(ys.mean()) + t, float(xs.mean()) + l) if len(ys) else None
+
+
+def _part_swung(colours, shown, part, oy, ox):
+    """The part's cells as a pose draws it, or None: a kept part its surroundings do not show where they sit (a limb
+    swinging, as a walk's legs and arms do) turned round where it meets the figure (_part_joint) up to PART_SWING
+    degrees either way, in steps of 5, and a pixel either way, so a limb stays on its joint: the turn showing most of
+    it, PART_SWUNG at least of its pixels drawn within a pixel in a colour under MARK_CONTRAST off its own, with its
+    outside edge on the drawing (_part_rim) PART_RIM air there too (a skin arm is not found on the face). Slid freely
+    up to 15 % of the height instead, a Gemini boy's erased hands and legs were found 7-13 px off on the body's
+    edge, as well as a swinging limb was: held on its joint, they are not."""
+    joint = _part_joint(part)
+    if joint is None:
+        return None
+    jy, jx = joint
+    rim = _part_rim(part)
+    H, W = shown.shape
+    best = None
+    for deg in range(-PART_SWING, PART_SWING + 1, 5):
+        c, sn = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+
+        def turn(pts):
+            y, x = pts[:, 0] - jy, pts[:, 1] - jx
+            return np.stack([np.rint(jy + y * c - x * sn), np.rint(jx + y * sn + x * c)], 1).astype(int)
+        cells, ring = turn(part["cells"]), (turn(rim) if len(rim) else rim)
+        for ty in (-1, 0, 1):
+            for tx in (-1, 0, 1):
+                at = cells + np.array([round(oy) + ty, round(ox) + tx])
+                share = _part_shows(colours, shown, {"cells": at, "cell_rgb": part["cell_rgb"]}, 0, 0,
+                                    reach=MARK_CONTRAST)
+                key = (share, -abs(deg), -abs(ty) - abs(tx))
+                if share < PART_SWUNG or (best is not None and key <= best[0]):
+                    continue
+                if len(ring):
+                    y, x = ring[:, 0] + round(oy) + ty, ring[:, 1] + round(ox) + tx
+                    inside = (y >= 0) & (y < H) & (x >= 0) & (x < W)
+                    if (~inside | ~shown[np.clip(y, 0, H - 1), np.clip(x, 0, W - 1)]).mean() < PART_RIM:
+                        continue
+                best = (key, at)
+    return best[1] if best else None
+
+
+def _part_overlap(colours, shown, part, cells, other, other_cells):
+    """The share of the pose's pixels a part stands for, its cells placed at cells, that another part placed at
+    other_cells stands for too, within a pixel: a leg found turned where the other leg is drawn (a walk's legs
+    cross) is that leg. By the cells alone a back leg found on the front leg swinging round its hip shared 31 % of
+    them; by the pixels each stands for, most."""
+    mine = _part_shows(colours, shown, {"cells": cells, "cell_rgb": part["cell_rgb"]}, 0, 0, where=True)
+    theirs = _part_shows(colours, shown, {"cells": other_cells, "cell_rgb": other["cell_rgb"]}, 0, 0, where=True)
+    near = {(y + a, x + b) for y, x in theirs for a in (-1, 0, 1) for b in (-1, 0, 1)}
+    return len(mine & near) / max(1, len(mine))
 
 
 def _kept_place(colours, shown, f, dy, dx, height):
@@ -2264,7 +2354,7 @@ def kept(loops, spec):
             dy, dx = pr - ar, pc - ac
             marks = _pose_marks(p, ink, rgbs, eye_codes, None, edge_codes=tones)
             colours, shown = lut[p], p > 0
-            pairs, wide = [], []
+            pairs, wide, placed = [], [], {}
             for fi, f in enumerate(feats):
                 top, left, bottom, right = f["box"]
                 cy, cx, reach = _kept_place(colours, shown, f, dy, dx, height)
@@ -2285,15 +2375,27 @@ def kept(loops, spec):
                             continue
                         into.append((d, fi, mi))
                     continue
-                if f["kind"] == "part":                   # a limb: most of its pixels where its surroundings put it
-                    if _part_shows(colours, shown, f, cy - (top + bottom) / 2, cx - (left + right) / 2) < PART_HAVE:
-                        missing[fi].append(pi)
+                if f["kind"] == "part":                   # a limb: most of its pixels where its surroundings put it,
+                    oy, ox = cy - (top + bottom) / 2, cx - (left + right) / 2   # or by its own shape farther off
+                    if _part_shows(colours, shown, f, oy, ox) >= PART_HAVE:
+                        placed[fi] = (f["cells"] + np.array([round(oy), round(ox)]), False)
+                    else:
+                        swung = _part_swung(colours, shown, f, oy, ox)
+                        placed[fi] = None if swung is None else (swung, True)
                     continue
                 y0, y1 = max(0, math.floor(top + dy - reach)), max(0, math.ceil(bottom + dy + reach))
                 x0, x1 = max(0, math.floor(left + dx - reach)), max(0, math.ceil(right + dx + reach))
                 window = lut[p[y0:y1 + 1, x0:x1 + 1]]
                 near = np.abs(window - np.array(want[:3])).max(-1) < MARK_CONTRAST
                 if int(near.sum()) < max(1, f["px"] // 3):
+                    missing[fi].append(pi)
+            for fi, at in list(placed.items()):           # a part found turned on another kept part's place is
+                if at is not None and at[1] and any(       # that part, not this one (a walk's other leg)
+                        _part_overlap(colours, shown, feats[fi], at[0], feats[gi], other[0]) > PART_OTHER
+                        for gi, other in placed.items() if gi != fi and other is not None):
+                    placed[fi] = None
+            for fi, at in placed.items():
+                if at is None:
                     missing[fi].append(pi)
             used_f, used_m = set(), set()
             for d, fi, mi in sorted(pairs):

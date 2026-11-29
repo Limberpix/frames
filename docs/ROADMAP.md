@@ -53,8 +53,12 @@ A rule is kept because it helps find or repair such a loss, not because it is al
 - [x] Follow a kept mark on its own part: its surroundings not found near the whole figure's move are looked for up
   to 15 % of the figure's height off, so a mouth on a head swaying 8 px and a stud on a hand swinging 9 px (66 px
   figure) are kept, and named where erased.
-- [ ] The same for a kept part (a limb swinging past its surroundings, as in a walk): it is followed by its
-  surroundings alone, so a lost leg is not hidden by the other; one swinging far is named missing.
+- [x] The same for a kept part (a limb swinging past its surroundings, as in a walk): not shown where its
+  surroundings sit, it is turned round where it meets the figure, up to 35 degrees and a pixel either way, and
+  taken when 80 % of it shows in near colours with its outside edge in the air, and not on another kept part's
+  pixels. A walk whose feet swing 8 px is clean, and each limb erased is named there alone, the legs one colour.
+  Slid freely instead, a Gemini boy's erased hands and legs were found on the body's edge.
+- [ ] A limb redrawn otherwise than turned (bent at a knee, foreshortened): measured on no real walk sheet yet.
 - [x] Read marks on a painted drawing (thousands of colours, no one-colour patch), and propose fewer shading and
   texture marks. `fix_sheet.py` brings a painted drawing onto the strip's palette; a patch is a colour and its near
   tones, so a face painted in several skins closes in its mouth; with `--eye` the face's marks are kept and the

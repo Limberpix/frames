@@ -187,8 +187,9 @@ python -I ${CLAUDE_SKILL_DIR}/pixel_anim_check.py --loop idle=idle.png --loop mo
      near tone, as a frame may draw a mouth a few px low, onto the chin's outline. A kept mark not at its place but
      with a like mark up to 2.5 times as far off, one the drawing does not draw there itself, is named drawn off
      its place, not missing (a mouth that jumps reads as broken when the loop plays; it was not lost). A kept part (a limb) is missing where under
-     half its pixels show in their colours where its surroundings put it; the repair copies it from the nearest frame
-     that shows it. On the generated wizard idle, the mouth's frames are exactly the four its reviewer named, and the
+     half its pixels show in their colours where its surroundings put it, unless turned round where it meets the
+     figure (up to 35 degrees, as a walk swings its legs and arms) 80 % of it shows in near colours, its outside edge
+     in the air and not on another kept part's pixels; the repair copies it from the nearest frame that shows it. On the generated wizard idle, the mouth's frames are exactly the four its reviewer named, and the
      staff's sparkles, 16 `apart` faults without a list, give none.
   - Measured on six idle sheets an image model drew (two characters, `tests/known_losses.py`: each mark of the
     first frame erased in chosen frames of the real frames): `keep` named 170 of 171 erased frames and no other;
