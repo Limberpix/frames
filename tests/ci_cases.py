@@ -1,5 +1,8 @@
 """Known losses on the two Gemini sheets in examples/gemini, run by CI: what the tools find and repair on frames an
-image model drew, pinned so that a change that finds less, names a frame it should not, or repairs less fails.
+image model drew, pinned so that a change that finds less, names a frame it should not, or repairs less fails. Each
+kept feature is changed in chosen frames the ways a model redraws one: lost (erased, or recoloured far off its
+colour), which must be found and repaired, and only redrawn (a near tone, a pixel lower, twice as wide), which must
+pass.
 
     python -I tests/ci_cases.py
 
@@ -7,11 +10,15 @@ For each sheet, along the route fix_sheet.py runs (prepare, the keep list off th
   clean   the check on the prepared strip names exactly the faults pinned below (the blob's: its feet spreading as
           it squashes; its deepest squash draws the head's highlight bigger and on the head's edge, which is read
           there; the boy's: none)
-  erased  each kept feature erased in chosen frames (3 separate frames for an eye, which may blink twice; 2 and 9
-          for the rest): the check names no frame that was not erased (nor read before), and at least the pinned
-          share of those that were
-  repair  repair_sheet.py on each erased strip leaves the frames it was not asked to touch as they were, and the
+  lost    each kept feature erased, and each kept mark recoloured far (the plain colour farthest from its own and
+          its patch's), in chosen frames (3 separate frames for an eye, which may blink twice; 2 and 9 for the
+          rest): the check names no frame that was not changed (nor read before), and at least the pinned share of
+          those that were
+  repair  repair_sheet.py on each such strip leaves the frames it was not asked to touch as they were, and the
           check after it finds the feature again in at least the pinned share of the frames it named
+  redrawn each kept mark of REDRAWN_PX or more recoloured 30 a channel farther from its patch, drawn a pixel lower,
+          or drawn twice as wide in those frames: the check names none of them. A 1-2 px speck a pixel lower touches
+          what is beside it (the blob's highlight joins its eye) and is another mark, so it is left out
 Exit 0 when every pin holds, 1 when one does not.
 """
 import contextlib
@@ -32,10 +39,11 @@ import pixel_anim_check as pac  # noqa: E402
 import repair_sheet as rs  # noqa: E402
 from PIL import Image  # noqa: E402
 
-SHEETS = [  # name, eye colour, the eye's place on the drawing, the faults a clean run names, pins
-    ("boy", "#2b1e34", "23,20", set(), {"found": 0.85, "repaired": 0.85}),
-    ("blob", "#222640", "4,7", {("planted", (2, 3, 4))}, {"found": 0.85, "repaired": 0.85}),
-]
+SHEETS = [  # name, eye colour, the eye's place on the drawing, the faults a clean run names, (found, repaired) pins
+    ("boy", "#2b1e34", "23,20", set(), {"erased": (0.85, 0.85), "recoloured far": (0.85, 0.85)}),
+    ("blob", "#222640", "4,7", {("planted", (2, 3, 4))}, {"erased": (0.85, 0.85), "recoloured far": (0.85, 0.65)}),
+]                                     # the blob's 1-2 px specks recoloured are drawn back a pixel off, next to it
+REDRAWN_PX = 3
 
 
 def keep_faults(lines, frames, feature=None):
@@ -45,6 +53,60 @@ def keep_faults(lines, frames, feature=None):
         if line.startswith("keep:") and (feature is None or f"'feature {feature}'" in line):
             out |= pac.fault_frames([line], {"idle": frames}).get("idle", set())
     return out
+
+
+def _rgb(colour):
+    return tuple(int(colour[i:i + 2], 16) for i in (1, 3, 5))
+
+
+def _hex(rgb):
+    return "#%02x%02x%02x" % tuple(max(0, min(255, int(v))) for v in rgb)
+
+
+def _fill(frame, own):
+    """The commonest colour round a mark's pixels."""
+    ring = [frame[y + a][x + b] for y, x in own for a in (-1, 0, 1) for b in (-1, 0, 1) if (y + a, x + b) not in own
+            and 0 <= y + a < len(frame) and 0 <= x + b < len(frame[0]) and frame[y + a][x + b] is not None]
+    return max(set(ring), key=ring.count)
+
+
+def recoloured_far(frame, mark):
+    """The mark in the plain colour farthest from both its own and its patch's (a mouth a model turned green)."""
+    own = {tuple(q) for q in mark["pixels"]}
+    fill, was = _rgb(_fill(frame, own)), _rgb(frame[mark["pixels"][0][0]][mark["pixels"][0][1]])
+    new = max(((255, 0, 255), (0, 255, 255), (255, 255, 0), (0, 255, 0), (255, 0, 0), (0, 0, 255)),
+              key=lambda c: min(pac._contrast(c, fill), pac._contrast(c, was)))
+    for y, x in own:
+        frame[y][x] = _hex(new)
+
+
+def recoloured_near(frame, mark):
+    """Each of the mark's pixels 30 a channel farther from its patch's colour (a mouth in another brown)."""
+    own = {tuple(q) for q in mark["pixels"]}
+    fill = _rgb(_fill(frame, own))
+    for y, x in own:
+        frame[y][x] = _hex([v + (30 if v >= f else -30) for v, f in zip(_rgb(frame[y][x]), fill)])
+
+
+def lower(frame, mark):
+    """The mark drawn a pixel lower, its old place painted over with its patch's colour."""
+    own = [tuple(q) for q in mark["pixels"]]
+    fill, colours = _fill(frame, set(own)), {q: frame[q[0]][q[1]] for q in own}
+    for y, x in own:
+        frame[y][x] = fill
+    for (y, x), c in colours.items():
+        frame[y + 1][x] = c
+
+
+def wider(frame, mark):
+    """Each of the mark's pixels drawn on its right too, inside the figure: the mark twice as wide."""
+    for y, x in [tuple(q) for q in mark["pixels"]]:
+        if x + 1 < len(frame[0]) and frame[y][x + 1] is not None:
+            frame[y][x + 1] = frame[y][x]
+
+
+LOST = {"erased": kl.erase, "recoloured far": recoloured_far}
+REDRAWN = {"recoloured near": recoloured_near, "a pixel lower": lower, "twice as wide": wider}
 
 
 def run_sheet(name, eye, eye_at, clean_pin, pins, folder):
@@ -77,39 +139,62 @@ def run_sheet(name, eye, eye_at, clean_pin, pins, folder):
 
     probe = pac.Spec(**kw)                                # locate() reads frames without the keep list
     read = {f["id"]: f for f in pac.read_keep(keep)["features"]}
-    due = found = repaired = asked = 0
+    tally = {kind: [0, 0, 0, 0] for kind in LOST}         # due, found, asked, repaired
+    quiet = [0, 0]                                        # redrawn frames, of them named
     for f in keep["features"]:
         if not f["keep"] or f["kind"] not in ("mark", "part"):
             continue
         pattern = (1, 4, 7) if f["blink"] else (2, 9)
         where = [kl.locate(fr, read[f["id"]], keep["anchor"], probe) for fr in frames]
         if any(where[k] is None for k in pattern) or keep_faults(lines, frames, f["id"]) & set(pattern):
-            continue                                      # the feature not read there before it is erased
-        broken = copy.deepcopy(frames)
-        for k in pattern:
-            kl.erase(broken[k], where[k])
-        after = pac.check({"idle": broken}, spec)
-        got = keep_faults(after, broken, f["id"])
+            continue                                      # the feature not read there before it is changed
         unread = {k for k, w in enumerate(where) if w is None}   # not read before: an eye's blink allowance spent
-        extra = got - set(pattern) - clean_keep - unread
-        if extra:
-            errors.append(f"{name}: feature {f['id']} ({f['kind']}) erased in {list(pattern)}, the check also names "
-                          f"{sorted(extra)}")
-        due += len(pattern)
-        found += len(got & set(pattern))
-        out, _ = rs.repair(broken, spec)
-        if any(out[k] != broken[k] for k in range(len(frames)) if k not in got | clean_keep):
-            errors.append(f"{name}: repairing feature {f['id']} changed a frame it was not asked to")
-        still = keep_faults(pac.check({"idle": out}, spec), out, f["id"])
-        asked += len(got & set(pattern))
-        repaired += len((got & set(pattern)) - still)
-    if not due:
-        errors.append(f"{name}: no kept feature could be erased")
-    elif found < pins["found"] * due:
-        errors.append(f"{name}: the check named {found} of {due} erased frames, pinned {pins['found']:.0%}")
-    if asked and repaired < pins["repaired"] * asked:
-        errors.append(f"{name}: the repair brought back {repaired} of {asked}, pinned {pins['repaired']:.0%}")
-    print(f"{name}: clean {sorted(named)}; erased frames named {found} of {due}; repaired {repaired} of {asked}")
+        for kind, change in LOST.items():
+            if kind != "erased" and f["kind"] != "mark":
+                continue
+            broken = copy.deepcopy(frames)
+            for k in pattern:
+                change(broken[k], where[k])
+            got = keep_faults(pac.check({"idle": broken}, spec), broken, f["id"])
+            extra = got - set(pattern) - clean_keep - unread
+            if extra:
+                errors.append(f"{name}: feature {f['id']} ({f['kind']}) {kind} in {list(pattern)}, the check also "
+                              f"names {sorted(extra)}")
+            t = tally[kind]
+            t[0] += len(pattern)
+            t[1] += len(got & set(pattern))
+            out, _ = rs.repair(broken, spec)
+            if any(out[k] != broken[k] for k in range(len(frames)) if k not in got | clean_keep):
+                errors.append(f"{name}: repairing feature {f['id']} {kind} changed a frame it was not asked to")
+            still = keep_faults(pac.check({"idle": out}, spec), out, f["id"])
+            t[2] += len(got & set(pattern))
+            t[3] += len((got & set(pattern)) - still)
+        if f["kind"] != "mark" or f["px"] < REDRAWN_PX:
+            continue
+        for kind, change in REDRAWN.items():
+            broken = copy.deepcopy(frames)
+            for k in pattern:
+                change(broken[k], where[k])
+            got = keep_faults(pac.check({"idle": broken}, spec), broken, f["id"]) - clean_keep - unread
+            quiet[0] += len(pattern)
+            quiet[1] += len(got)
+            if got:
+                errors.append(f"{name}: feature {f['id']} only {kind} in {list(pattern)}, the check names "
+                              f"{sorted(got)}")
+    said = []
+    for kind, (due, found, asked, repaired) in tally.items():
+        pin_found, pin_repaired = pins[kind]
+        if not due:
+            errors.append(f"{name}: no kept feature could be {kind}")
+        elif found < pin_found * due:
+            errors.append(f"{name}: the check named {found} of {due} {kind} frames, pinned {pin_found:.0%}")
+        if asked and repaired < pin_repaired * asked:
+            errors.append(f"{name}: the repair brought back {repaired} of {asked} {kind}, pinned {pin_repaired:.0%}")
+        said.append(f"{kind} named {found} of {due}, repaired {repaired} of {asked}")
+    if not quiet[0]:
+        errors.append(f"{name}: no kept mark of {REDRAWN_PX} px or more to redraw")
+    said.append(f"redrawn named {quiet[1]} of {quiet[0]}")
+    print(f"{name}: clean {sorted(named)}; " + "; ".join(said))
     return errors
 
 

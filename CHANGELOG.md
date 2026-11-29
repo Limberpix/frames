@@ -198,6 +198,14 @@ All notable changes to this project are listed here. The format follows
 
 ### Added (pixel-anim-check)
 
+- **Kept marks redrawn, not only erased, in CI.** `tests/ci_cases.py` also recolours each kept mark far off its
+  colour (the plain colour farthest from its own and its patch's), which must be found and repaired like an erased
+  one, and recolours it a near tone, draws it a pixel lower or twice as wide, which must pass (marks of 3 px or more:
+  a 1-2 px speck a pixel lower joins what is beside it). Today: the boy's eyes recoloured far 6 of 6 named and
+  repaired, the blob's 10 of 10 named and 7 of 10 repaired (its 1 px highlight and 2 px speck are drawn back a
+  pixel off); none of 36 redrawn frames named. Its pins fail when the kept colour's reach is set to 25 or 260
+  (100 today).
+
 - **A mark moved onto its patch's edge.** A frame may draw a kept mark a few px off, onto its patch's edge (a mouth
   pushed onto the chin's outline): no patch closes it in there, so `keep` named it missing and the repair drew a
   second mouth. A kept mark's own colour and near tones are now read on a patch's edge too, after every patch has

@@ -113,7 +113,11 @@ pixel-identical.
 
 - [x] Built cases in CI (`tests/ci_cases.py`): the two Gemini sheets in the repo, each kept feature erased in chosen
   frames, found there and nowhere else, and repaired, against pinned shares.
-- [ ] The same with features recoloured, moved or scaled, not only erased.
+- [x] The same with features recoloured, moved or scaled, not only erased: a kept mark recoloured far is lost (found
+  and repaired), one recoloured a near tone, drawn a pixel lower or twice as wide is only redrawn (passes). The
+  eyes of both sheets hold in all five; the blob's 1-2 px specks recoloured are found but drawn back a pixel off
+  in 3 of 4 frames.
+- [ ] A mark shrunk to a pixel or grown past three times its size: whether it is lost is for a person to say first.
 - [x] Known losses on real generated frames (`tests/known_losses.py`): a mark erased in chosen frames of a sheet an
   image model drew, so the model's noise is real and the answer known. Six Codex sheets (a painted 160 px wizard,
   a 48x64 fighter): `keep` 170 of 171 with no extra frame; the repair 140 of 171 (141 before a mark on its patch's
