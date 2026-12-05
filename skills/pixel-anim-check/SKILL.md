@@ -1,6 +1,6 @@
 ---
 name: pixel-anim-check
-description: Find and repair what an image model's pixel-art sprite sheet loses between frames (a mouth, an eye or a mark gone in some frames, effects allowed to come and go), and check a pixel-art sprite animation (idle, walk, attack or any loop of a character or creature) for faults that make sprite motion look broken. Takes sprite strips, frame folders or GIFs plus the eye colour. Reports size mismatches, stray specks, a lost eye, open outlines, feet off the ground, pops and held poses knocked sideways, texture shimmer, a frozen head, choppy or uneven timing, dead stops, 1-px ticks, hops, vanishing parts, shallow wing beats, a redrawn face, colours off the palette and lost marks; warns on sliding feet, walk bobs, a repeated pose at a loop's seam, outline boil, action timing (anticipation, strike, recovery, jumps), part volume and lag, a torso split into bands, a head stepping alone after a long hold, blends, orphan pixels, doubled outlines and drift from the approved drawing; writes a contact sheet and a GIF for a look by eye. Use whenever a sprite animation is made or changed, and before showing or shipping one.
+description: Find and repair what an image model's pixel-art sprite sheet loses between frames (a mouth, an eye or a mark gone in some frames, effects allowed to come and go), write the request that keeps those losses down before the sheet is drawn, and check a pixel-art sprite animation (idle, walk, attack or any loop of a character or creature) for faults that make sprite motion look broken. Takes sprite strips, frame folders or GIFs plus the eye colour. Reports size mismatches, stray specks, a lost eye, open outlines, feet off the ground, pops and held poses knocked sideways, texture shimmer, a frozen head, choppy or uneven timing, dead stops, 1-px ticks, hops, vanishing parts, shallow wing beats, a redrawn face, colours off the palette and lost marks; warns on sliding feet, walk bobs, a repeated pose at a loop's seam, outline boil, action timing (anticipation, strike, recovery, jumps), part volume and lag, a torso split into bands, a head stepping alone after a long hold, blends, orphan pixels, doubled outlines and drift from the approved drawing; writes a contact sheet and a GIF for a look by eye. Use whenever a sprite animation is made or changed, and before showing or shipping one.
 ---
 
 # Pixel-art animation check
@@ -234,6 +234,19 @@ change from frame k to the next. Open the folder printed after `sheets:` for bot
 - `<name>_check.gif` plays the loops side by side at `--fps`. It repeats at a shared cycle boundary, including
   the scrolling road. When the cycles take too long to align, the preview plays once.
 - In code: `check(loops, spec, warns)` fills the list `warns`; `tracks(loops, spec)` returns the two read-outs.
+
+## 0. Before a sheet is drawn: the request
+
+When the user is about to ask an image model for a sheet of an approved drawing, write the request with
+`sheet_prompt.py` (what it gives the model and why, and what it changed on 14 Codex sheets: [PROMPTS.md](PROMPTS.md)):
+
+```sh
+python -I ${CLAUDE_SKILL_DIR}/sheet_prompt.py drawing.png --who "WHO, one sentence"     --motion "THE MOTION, in the user's words" --keep "THE MARKS THAT MUST STAY" --out ask
+```
+
+The motion and the marks are the user's words: ask for them, do not add your own. Hand over the two pictures (in
+the order printed) and the prompt. When the sheet comes back, look at it beside the drawing first: a model that
+redraws the design does so on every pose, and nothing is then lost between frames for the check to name.
 
 ## 1a. Prepare a sheet an image model drew
 

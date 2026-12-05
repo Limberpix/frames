@@ -73,6 +73,11 @@ python skills/pixel-anim-check/fix_sheet.py sheet.png --ref drawing.png \
 
 Ready to run on two Gemini sheets: [examples/gemini](examples/README.md#a-sheet-an-image-model-drew).
 
+**The sheet not drawn yet?** `sheet_prompt.py drawing.png --who ... --motion ... --keep ...` writes what to give the
+image model: the sheet with the drawing already in cell 1, and a prompt that names what must stay. On 12 Codex idles
+the marks lost before the repair went from 68 to 14, and the design held on every pose:
+[PROMPTS.md](skills/pixel-anim-check/PROMPTS.md).
+
 ## 🧩 Two skills
 
 <table>
@@ -89,7 +94,7 @@ Ready to run on two Gemini sheets: [examples/gemini](examples/README.md#a-sheet-
     <td>Animate a side-view creature from one approved drawing: cut it into parts along its own edges and pose them over an idle, a move and an attack.</td>
   </tr>
   <tr>
-    <td><code>fix_sheet.py</code> · <code>prepare_sheet.py</code> · <code>repair_sheet.py</code> · <code>pixel_anim_check.py</code></td>
+    <td><code>sheet_prompt.py</code> · <code>fix_sheet.py</code> · <code>prepare_sheet.py</code> · <code>repair_sheet.py</code> · <code>pixel_anim_check.py</code></td>
     <td><code>body_parts.py</code> · <code>shrink.py</code> · <code>creature_map.py</code></td>
   </tr>
   <tr>

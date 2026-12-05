@@ -389,6 +389,20 @@ pac.sheet(loops, "fox_check.png", rgb=spec.rgb)
 
 Without them, non-hex keys raise a `TypeError`.
 
+### sheet_prompt.py
+
+What to give an image model for a sheet of an approved drawing, before it is drawn
+([PROMPTS.md](../skills/pixel-anim-check/PROMPTS.md) says why each part is there and what it changed):
+
+```sh
+python skills/pixel-anim-check/sheet_prompt.py drawing.png --who "WHO" --motion "WHAT MOVES" --keep "WHAT STAYS"     [--grid 4x2] [--size 1536x1024] [--key magenta|green|blue] [--out DIR]
+```
+
+Writes `sheet_template.png` (the whole sheet on a key colour, cell 1 holding the drawing enlarged by the largest
+whole number that leaves room), `drawing_big.png` (the same enlargement) and `prompt.txt`. Attach the two pictures in
+that order. The key is the one of the three whose hue the figure has least, unless `--key` names one. Exit 0, or 2 on
+a usage error (missing words, a drawing too big for a cell, no transparency round the figure).
+
 ### fix_sheet.py
 
 The two tools below and the check in one command, for a sheet an image model drew:

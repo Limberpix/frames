@@ -77,6 +77,9 @@ jobs:
       - name: fix_sheet selftest
         run: python -I $PYW skills/pixel-anim-check/fix_sheet.py --selftest
 
+      - name: sheet_prompt selftest
+        run: python -I $PYW skills/pixel-anim-check/sheet_prompt.py --selftest
+
       - name: body_parts selftest
         run: python -I $PYW skills/pixel-animate/body_parts_selftest.py
 

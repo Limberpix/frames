@@ -135,7 +135,14 @@ pixel-identical.
 - [x] One command (`fix_sheet.py`): sheet, keep list, repair, check, a GIF and a contact sheet.
 - [x] The skill tells the agent to show the keep list and the before-and-after picture to the user, and to hand
   over a GIF to play.
-- [ ] A prompt guide for image models that keeps the losses down from the start.
+- [x] A prompt guide for image models that keeps the losses down from the start: `sheet_prompt.py` and
+  `PROMPTS.md`. The drawing enlarged in cell 1 of the sheet asked for, the marks named, eyes and mouth of whole
+  pixels, a key colour the figure does not lean to. On 12 Codex idles of three characters the kept marks lost before
+  the repair went from 68 to 14 and the design held on every pose (asked plainly, it was redrawn on all of them);
+  a painted wizard's 2 px mouth is lost as often either way.
+- [ ] A design redrawn on every pose loses nothing between frames, so `keep` is silent (two plain fighter sheets
+  checked with 0 faults and a purple cap for a red headband): `fix_sheet.py` runs no drift reading against the
+  drawing, and one that names such a sheet without naming an idle's own motion is not there yet.
 
 ## 5. Measuring
 
