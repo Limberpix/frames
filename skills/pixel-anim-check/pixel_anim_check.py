@@ -566,9 +566,11 @@ def _check(loops, spec, warns=None):
                 f[y][x] == spec.eye for x, y in drawn):
             faults.append(f"eye: {a}[{i}] has no eye ({spec.eye})")
         h, w = len(f), len(f[0])
+        # a ground shadow lies behind the figure and hides none of its edge: beside it is air. An effect may be drawn
+        # over the edge or on from it (a slash leaving the claw, the showcase beast's strike): its edge is hidden
         open_edge = sum(1 for x, y in drawn if not spec.is_ink(f[y][x])
                         and any(not (0 <= x + dx < w and 0 <= y + dy < h)
-                                                      or f[y + dy][x + dx] is None
+                                                      or f[y + dy][x + dx] is None or f[y + dy][x + dx] in spec.shadow
                                                       for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))))
         if open_edge > 2:                                 # a redrawn style may line its edges in colour (selout)
             line = f"outline: {a}[{i}] {open_edge} coloured edge pixel(s) with no ink"

@@ -11,6 +11,7 @@ import json
 import os
 import sys
 import tempfile
+from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -156,6 +157,41 @@ def run():
     case("a lost mark beside a repaired one is not taken for it", rs._near(
         {"rule": "lostmark", "row": 10, "column": 12, "px": 3, "eye": False}, near) and not rs._near(
         {"rule": "lostmark", "row": 10, "column": 12, "px": 1, "eye": True}, near))
+
+    # two repairs drawn over each other in one frame, as the check may undo them: a red mark moved right onto a
+    # grey pixel, then a green one moved left onto the red one's new place
+    grey, red, green = "#808080", "#ff4040", "#40ff40"
+    first = [[grey] * 7 for _ in range(5)]
+    first[2][2], first[2][4] = red, green
+    uspec = pac.Spec(ink={"#000000"})
+
+    def both():
+        frames, records = [[r[:] for r in first]], []
+        for at, shift in (((2, 2), (0, 1)), ((2, 4), (0, -1))):
+            rs._move_back(frames, 0, {"pixels": [list(at)], "shift": list(shift)}, uspec, "m", {"rule": "keep",
+                          "feature": len(records)}, records)
+        return frames, records
+    frames, records = both()
+    rs._undo(frames, records)
+    case("two repairs over each other, both undone, give the frame back", frames[0] == first, frames[0][2])
+    frames, records = both()
+    kept = [r[:] for r in first]
+    kept[2][2], kept[2][3] = grey, red
+    rs._undo(frames, records[1:])
+    case("a repair undone after one kept leaves what the kept one drew", frames[0] == kept, frames[0][2])
+    out = [[r[:] for r in first]]                         # a drawing over a frame an earlier repair changed
+    out[0][2][3] = red
+    trial = [r[:] for r in out[0]]
+    trial[2][3] = green
+    was = rs._take(out, 0, trial, [[2, 3]])
+    case("a repair saves what the frame held, an earlier repair's pixel too", was == [red] and out[0] is trial,
+         was)
+    calls = []
+    with patch.object(rs, "_undo", side_effect=lambda o, u: calls.append("undo")), \
+            patch.object(rs, "close_gaps", side_effect=lambda *a, **k: calls.append("close") or []):
+        rs.repair(broken, spec, gaps=True)
+    case("the outline is closed after the undoing, not before", calls and calls[0] == "undo" and set(calls[1:]) == {
+        "close"}, calls)
 
     with tempfile.TemporaryDirectory() as d:
         strip = os.path.join(d, "idle.png")

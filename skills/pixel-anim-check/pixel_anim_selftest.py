@@ -2296,6 +2296,23 @@ def repaired_audit(walker):
         case("--features into a frame folder goes to anim-previews", code == 0 and moved and not os.path.exists(
             os.path.join(frames_dir, "x_features.png")), (code, os.listdir(frames_dir)))
         case("--json onto the pictures' list is a usage error", json_code == 2, json_code)
+
+    def sole(under):                                      # an inked box whose sole is fur for 3 px, `under` below it
+        f = [[None] * 12 for _ in range(10)]
+        for y in range(1, 7):
+            for x in range(2, 10):
+                f[y][x] = INK if y in (1, 6) or x in (2, 9) else FUR
+        for x in (4, 5, 6):
+            f[6][x] = FUR
+        for x in range(3, 8):
+            f[7][x] = under
+        return [f, [r[:] for r in f]]
+    on_shadow = [x for x in pac.check({"idle": sole(SHADOW)}, pac.Spec(ink={INK}, shadow={SHADOW}))
+                 if x.startswith("outline")]
+    on_effect = [x for x in pac.check({"idle": sole(GEM)}, pac.Spec(ink={INK}, effects={GEM}))
+                 if x.startswith("outline")]
+    case("an uninked sole on a ground shadow is an open outline", len(on_shadow) == 2, on_shadow)
+    case("an uninked edge an effect is drawn on from is not", not on_effect, on_effect)
     return ok
 
 if __name__ == "__main__":

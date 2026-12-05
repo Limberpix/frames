@@ -138,9 +138,9 @@ cut into whole frames).
 | `--frame W` / `--frames N` | a strip's frame width, or its frame count (with neither, square frames; a strip that does not cut evenly is refused) |
 | `--eye #rrggbb` | the eye's colour: checked on every frame, its row track printed |
 | `--flier` | it flies: its shadow must not slide, its body height is read for ticks |
-| `--shadow #hex,...` | a flier's ground-shadow colours (required for a flier with a shadow) |
+| `--shadow #hex,...` | a flier's ground-shadow colours (required for a flier with a shadow). `outline` reads the shadow as air: an uninked edge on it is open |
 | `--ink #hex,...` | the outline colours (default: every colour darker than lightness 40). `--ink`, `--shadow`, `--effects`, `--glow`, `--squash` and `--mark` may each be given more than once: the colours add up |
-| `--effects #hex,...` | colours of effects drawn apart from the figure on purpose |
+| `--effects #hex,...` | colours of effects drawn apart from the figure on purpose. An effect touching the figure hides its edge there, so `outline` asks no ink of it |
 | `--allow LOOP=N` | pieces up to N px may sit apart from the figure in that loop (a thrown coin) |
 | `--glows-eye LOOP` | the eye is recoloured by a glow in that loop, so it is not checked there |
 | `--eye-at X,Y` | the eye's column and row on each loop's first frame, when the eye colour is used elsewhere too: the piece nearest that place is the eye (without it, the biggest piece, and a `note:` says which) |

@@ -277,6 +277,24 @@ def _move_back(out, t, move, spec, label, fault, repairs):
     return True
 
 
+def _take(out, t, trial, drawn):
+    """Frame t of out becomes trial, a copy with drawn's pixels changed; what those pixels were in out[t] just before
+    (an earlier repair's too) is returned, for _undo. Taken off the sheet's frame instead, undoing this repair would
+    paint the sheet's pixels back over an earlier repair that took."""
+    was = [out[t][y][x] for y, x in drawn]
+    out[t] = trial
+    return was
+
+
+def _undo(out, undone):
+    """Each repair in undone (in the order they were drawn) taken back: its pixels given what they were just before
+    it drew them ("_was"), the last drawn first, so two repairs drawn over each other in one frame give the frame
+    back as it was, and a repair kept keeps what it drew under one undone after it."""
+    for r in reversed(undone):
+        for (y, x), v in zip(r["pixels"], r["_was"]):
+            out[r["frame"]][y][x] = v
+
+
 def _key(fault):
     return (fault["rule"], fault.get("feature"), fault.get("row"), fault.get("column"), fault.get("px"),
             fault.get("eye"))
@@ -433,17 +451,15 @@ def repair(frames, spec, name="idle", gaps=False):
                 best = (dy, dx, trial, _draw(trial, frames[d], mark["pixels"], dy, dx, spec))
             elif (best[0], best[1]) != (dy, dx):
                 placed += f", nudged {best[0] - dy:+d}, {best[1] - dx:+d} to read as the mark"
-            was = [out[t][y][x] for y, x in best[3]]      # the frame as it stood, an earlier repair's pixels too:
-            dy, dx, out[t], drawn = best                  # undone, this one gave the sheet's back over them
+            dy, dx, trial, drawn = best
+            was = _take(out, t, trial, drawn)
             repairs.append({"mark": label, "rule": fault["rule"], "frame": t, "donor": d, "shift": [dy, dx],
                             "placed": placed, "match": None if share is None else round(share, 2), "pixels": drawn,
                             "_was": was, "_key": _key(fault)})
     after = pac.findings({name: out}, spec)
     undone = [r for r in repairs if any(_key(f) == r["_key"] or _near(f, r) for f in after["faults"]
                                         if f["rule"] == r["rule"] and r["frame"] in f["frames"])]
-    for r in reversed(undone):                            # the check still reads it lost: the drawing did not take;
-        for (y, x), v in zip(r["pixels"], r["_was"]):     # last drawn, first undone, as each saved what it drew over
-            out[r["frame"]][y][x] = v
+    _undo(out, undone)                                    # the check still reads it lost: the drawing did not take
     for r in undone:
         repairs.remove(r)
         if r["donor"] == "itself":

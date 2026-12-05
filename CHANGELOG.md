@@ -457,8 +457,9 @@ All notable changes to this project are listed here. The format follows
 - **repair_sheet.py** no longer crashes (IndexError) when a frame lacks two kept features drawn off the drawing:
   their colours join the colour table before it is built. A limb copied from another frame is drawn in that
   frame's colours, not an empty table's. The mark path reads the frame's old pixels before it changes them;
-  undoing several drawings in one frame restores it as it was; the outline is closed after the undo, and the
-  after-check is run again. Reads of the same feature are matched by its colour and size too; `--fps`, `--name`
+  undoing several drawings in one frame restores it as it was (`_take` saves what each drawing covered, `_undo`
+  takes the last first, each with a selftest case); the outline is closed after the undo, and the after-check is
+  run again. Reads of the same feature are matched by its colour and size too; `--fps`, `--name`
   and `--frame` with `--frames` are checked; the before/after picture frames gap closes. On the CI blob the far
   recoloured marks repaired went from 7 of 10 to 10 of 10.
 - **prepare_sheet.py** gives a pose reaching below the drawing's box room at the bottom, as above and to the
@@ -473,7 +474,9 @@ All notable changes to this project are listed here. The format follows
 - **pixel-anim-check** rules: `planted` takes its home from the pose on frame 0, not the first change; `reshape`
   counts the drawing off the frame as air and its poses without effects; `seam` and `gait` count poses without
   effects and shadow; `cadence` lets an action's follow-through through when its wind-up was read as a rest;
-  `orphans` names the frame before a two-frame run;
+  `outline` reads a ground shadow beside the figure as air (it hides none of the edge), while an effect beside it
+  still hides the edge (the audit asked for both as air: on the showcase beast's strike the slash is drawn on from
+  the claw, and its 3 claw pixels became a warning); `orphans` names the frame before a two-frame run;
   `fault_frames` reads `warn:` lines and the frames of `skate`, `split` and `blend`. A tie in the flier's rest
   pose is broken the same way on every run.
 - **pixel-animate** `body_parts.py`: a bone point more than 4 times the drawing's side away is a usage error, edge
