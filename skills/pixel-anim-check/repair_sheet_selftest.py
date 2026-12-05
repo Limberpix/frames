@@ -120,12 +120,51 @@ def run():
     clean, log = rs.repair(truth, spec)
     case("a sound loop is left as it is", clean == truth and not log["repairs"], log["repairs"])
 
+    faceless = [st.face_frame(k, N, mouth=False, eyes=False) for k in range(N)]   # the drawing lends two marks a
+    try:                                                                       # frame, colours no frame shows
+        out, log = rs.repair(faceless, pac.Spec(eye=st.EYE, fps=10, style="redrawn", keep=keep))
+        crashed = None
+    except (IndexError, KeyError) as e:
+        crashed = repr(e)
+    case("two marks no frame shows drawn from the drawing on one frame", crashed is None, crashed)
+
+    g = [[None] * 44 for _ in range(64)]                  # a limb lost on frames whose colours come in another order
+    st._disc(g, 20, 24, 12, 16, st.ROBE)
+    for y in range(38, 61):                               # st.keep_parts()'s figure: two legs and an arm
+        for x in list(range(13, 17)) + list(range(23, 27)):
+            g[y][x] = st.ROBE
+    for y in range(21, 25):
+        for x in range(31, 41):
+            g[y][x] = st.SKIN
+    g[14][22] = st.EYE
+    whole = st._outline(g)
+    pspec = dict(eye=st.EYE, fps=10, style="redrawn")
+    pkeep = pac.features(whole, pac.Spec(**pspec))
+    arm = max((f for f in pkeep["features"] if f["kind"] == "part"), key=lambda f: f["px"])
+    want = [[list(r) for r in whole] for _ in range(12)]
+    for k in (2, 9):
+        want[k][0][0] = st.SKIN                           # read first on these frames, as no other frame reads it
+    lost = [[list(r) for r in f] for f in want]
+    for k in (2, 9):
+        for y, x in arm["cells"]:
+            lost[k][y][x] = None
+    out, log = rs.repair(lost, pac.Spec(**pspec, keep=pkeep))
+    case("a limb is drawn back by the loop's colours, not the frame's order", out == want, [
+        k for k in range(12) if out[k] != want[k]])
+
+    near = {"_key": ("lostmark", None, 10, 10, 3, False)}
+    case("a lost mark beside a repaired one is not taken for it", rs._near(
+        {"rule": "lostmark", "row": 10, "column": 12, "px": 3, "eye": False}, near) and not rs._near(
+        {"rule": "lostmark", "row": 10, "column": 12, "px": 1, "eye": True}, near))
+
     with tempfile.TemporaryDirectory() as d:
         strip = os.path.join(d, "idle.png")
         st._strip(broken, strip)
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             code = rs.main([strip, "--frame", "32", "--fps", "10", "--eye", st.EYE, "--out", d, "--name", "face"])
             usage = rs.main([strip, "--frame", "32", "--out", d, "--name", "idle", "--repaired-name"])
+            bad = [rs.main([strip, "--frame", "32", "--out", d] + extra) for extra in (
+                ["--fps", "0"], ["--fps", "nan"], ["--frames", "10"], ["--name", "a/b"])]
         files = [os.path.join(d, f"face_{t}") for t in ("repaired.png", "repair.json", "repair.png")]
         with open(files[1], encoding="utf-8") as fh:
             logged = json.load(fh)
@@ -133,6 +172,7 @@ def run():
         case("the command line writes the strip, the log and the picture", code == 0 and all(
             os.path.isfile(f) for f in files) and again == truth and len(logged["repairs"]) == 2, code)
         case("an unknown option is a usage error", usage == 2, usage)
+        case("--fps 0 or nan, --frame with --frames, a path as --name: usage errors", bad == [2] * 4, bad)
     print("selftest:", "all hold" if ok else "FAILED")
     return ok
 

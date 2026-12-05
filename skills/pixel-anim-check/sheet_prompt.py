@@ -9,16 +9,18 @@ DRAWING.png is the approved drawing at game size (transparent around the figure)
   --who     the character in one sentence ("a boy swordsman facing the viewer, holding a sword")
   --motion  the motion of the sheet ("an idle: breathing, the body sinks a little and rises back, his hair sways")
   --keep    the marks that must be on every pose ("both eyes, the mouth, the red headband, the sword")
---grid is the sheet's cells (default 4x2: 8 poses), --size the picture the model makes (default 1536x1024, the 3:2
-size image tools return), --key the background (default: the one of magenta, green and blue farthest from every
-colour of the drawing).
+--grid is the sheet's cells (default 4x2: 8 poses; 2 cells at least), --size the picture the model makes (default
+1536x1024, the 3:2 size image tools return), --key the background (default: the one of magenta, green and blue whose
+hue the drawing has least, the one farthest from every colour of the drawing on a tie).
 
 Out, in --out (default "."): sheet_template.png (the first image: the whole sheet, cell 1 holding the drawing
 enlarged by the largest whole number that leaves room in its cell, standing near the cell's foot, the other cells
 empty on the key colour), drawing_big.png (the second image: the drawing enlarged by the same number) and prompt.txt.
+In both images a pixel of the drawing is drawn whole (alpha 128 or more) or not at all. No output may be the drawing.
 Attach the two images in that order, paste the prompt, and run fix_sheet.py on the sheet that comes back
 (--grid CxR when its poses touch).
-Exit code: 0 done, 2 a usage error.
+Exit code: 0 done, 2 a usage error (missing words, a bad option, a drawing that cannot be read or is too big for a
+cell, an --out that cannot be written).
 """
 import os
 import sys
@@ -58,8 +60,12 @@ def key_for(rgba):
 
 
 def crop(rgba):
+    """The figure's box, each pixel drawn whole or not at all (alpha 255 or 0): pasted with its own alpha, a
+    half-transparent edge pixel blends into the key as a fringe of in-between colours the model copies."""
     ys, xs = np.nonzero(rgba[..., 3] >= 128)
-    return rgba[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+    fig = rgba[ys.min():ys.max() + 1, xs.min():xs.max() + 1].copy()
+    fig[..., 3] = np.where(fig[..., 3] >= 128, 255, 0)
+    return fig
 
 
 def template(rgba, grid, size, key):
@@ -108,6 +114,9 @@ def pair(text, what):
     return a, b
 
 
+OUTPUTS = ("sheet_template.png", "drawing_big.png", "prompt.txt")
+
+
 def main(argv):
     if not argv or "--help" in argv or "-h" in argv:
         print(__doc__)
@@ -132,28 +141,37 @@ def main(argv):
             if not got.get(need, "").strip():
                 raise ValueError(f"{need} needs your words")
         grid = pair(got.get("--grid", "4x2"), "--grid")
+        if grid[0] * grid[1] < 2:
+            raise ValueError("--grid needs 2 cells or more: cell 1 holds the drawing, the poses go in the others")
         size = pair(got.get("--size", "1536x1024"), "--size")
+        if "--key" in got and got["--key"] not in KEYS:   # "" too: not a quiet fall back to the chosen key
+            raise ValueError(f"--key is one of {', '.join(KEYS)}, not {got['--key']!r}")
+        out = got.get("--out", ".")
+        if not out.strip():
+            raise ValueError("--out needs a folder")
+        for name in OUTPUTS:                              # never write over the drawing it reads
+            t = os.path.join(out, name)
+            if (os.path.normcase(os.path.realpath(t)) == os.path.normcase(os.path.realpath(src))
+                    or os.path.exists(t) and os.path.samefile(t, src)):
+                raise ValueError(f"{t} would overwrite the drawing; choose a different --out")
         with Image.open(src) as im:
             rgba = np.array(im.convert("RGBA"))
         if not (rgba[..., 3] < 128).any() or not (rgba[..., 3] >= 128).any():
             raise ValueError("the drawing needs a transparent ground around the figure")
         key = got.get("--key") or key_for(rgba)
-        if key not in KEYS:
-            raise ValueError(f"--key is one of {', '.join(KEYS)}")
         sheet, big, f = template(rgba, grid, size, key)
-    except ValueError as e:
+        os.makedirs(out, exist_ok=True)
+        sheet.save(os.path.join(out, OUTPUTS[0]))
+        big.save(os.path.join(out, OUTPUTS[1]))
+        with open(os.path.join(out, OUTPUTS[2]), "w", encoding="utf-8") as fh:
+            fh.write(prompt(got["--who"].strip(), got["--motion"].strip(), got["--keep"].strip(), grid, f, key) + "\n")
+    except (ValueError, OSError, Image.DecompressionBombError) as e:   # an unreadable drawing, an unwritable --out
         print(f"error: {e}  (--help lists the options)", file=sys.stderr)
         return 2
-    out = got.get("--out", ".")
-    os.makedirs(out, exist_ok=True)
-    sheet.save(os.path.join(out, "sheet_template.png"))
-    big.save(os.path.join(out, "drawing_big.png"))
-    with open(os.path.join(out, "prompt.txt"), "w", encoding="utf-8") as fh:
-        fh.write(prompt(got["--who"].strip(), got["--motion"].strip(), got["--keep"].strip(), grid, f, key) + "\n")
     print(f"{grid[0]}x{grid[1]} cells of {size[0] // grid[0]}x{size[1] // grid[1]} on {key}; the drawing at {f}x in "
           f"cell 1")
-    print(f"attach, in this order: {os.path.join(out, 'sheet_template.png')}  {os.path.join(out, 'drawing_big.png')}")
-    print(f"prompt: {os.path.join(out, 'prompt.txt')}")
+    print(f"attach, in this order: {os.path.join(out, OUTPUTS[0])}  {os.path.join(out, OUTPUTS[1])}")
+    print(f"prompt: {os.path.join(out, OUTPUTS[2])}")
     return 0
 
 

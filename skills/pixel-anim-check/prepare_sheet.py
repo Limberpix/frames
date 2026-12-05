@@ -43,6 +43,7 @@ taller, its antennae 2 px over the top) is given room, not cut: the frames grow 
 Exit code: 0 done, 2 a usage error (no grid found, a missing file, a drawing without transparency).
 """
 import json
+import math
 import os
 import sys
 
@@ -155,10 +156,12 @@ def _ground_shadow(rgb, a, key):
     if not len(ys):
         return np.zeros(a.shape, bool)
     key = np.asarray(key, float)
+    if not key.any():                                     # a black ground: no shadow is darker than it
+        return np.zeros(a.shape, bool)
     px = rgb.astype(float)
     k = (px @ key) / float(key @ key)
     off = np.abs(px - k[..., None] * key).sum(-1)
-    like = (off <= SHADOW_OFF) & (k >= SHADOW_DARK[0]) & (k <= SHADOW_DARK[1])
+    like = (off <= SHADOW_OFF) & (k >= SHADOW_DARK[0]) & (k <= SHADOW_DARK[1]) & ~a   # the figure's pixels only
     like[:ys.max() - (ys.max() - ys.min() + 1) // 4] = False
     if like.sum() < SHADOW_LEAST * (~a).sum():           # a green key's dark fringe, not a shadow
         like[:] = False
@@ -231,10 +234,11 @@ def _palette(ref, sheet_px, n):
     mx, mn = px.max(1), px.min(1)
     lum = 0.299 * px[:, 0] + 0.587 * px[:, 1] + 0.114 * px[:, 2]
     vivid = px[(((mx - mn) > 0.45 * np.maximum(mx, 1)) & (mx > 120)) | (lum > 170)]
-    pal = cut(px, n)                                      # a cut over the whole figure merges small vivid areas (a
+    pal = np.unique(cut(px, n), axis=0)                   # a cut over the whole figure merges small vivid areas (a
     if len(vivid) >= ACCENTS:                             # crystal, a glow, gold trim) into their surroundings
         pal = np.unique(np.concatenate([pal, cut(vivid, ACCENTS)]), axis=0)
-    return pal, f"{n} cut from the sheet and {ACCENTS} from its vivid pixels"
+        return pal, f"{n} cut from the sheet and {ACCENTS} from its vivid pixels"
+    return pal, f"{n} cut from the sheet (under {ACCENTS} vivid pixels: none cut from them)"
 
 
 def _snap(rgb, pal):
@@ -253,8 +257,14 @@ def _snap(rgb, pal):
 
 def down(rgb, air, s, oy, ox, pal, size, cover):
     """One cell brought down to size (h, w) by vote: game pixel (Y, X) reads the cell's pixels whose
-    ((y - oy) / s, (x - ox) / s) fall in it; drawn when cover of them is figure, in their commonest palette colour."""
+    ((y - oy) / s, (x - ox) / s) fall in it; drawn when cover of them is figure, in their commonest palette colour.
+    The cell is read with ceil(s) px of air round it: a cell cut tight round its pose counted a game pixel on its
+    edge by the few sheet pixels inside the cut, and a 1-px sliver drew a whole game pixel."""
     h, w = size
+    p = math.ceil(s)
+    rgb = np.pad(rgb, ((p, p), (p, p), (0, 0)))
+    air = np.pad(air, p, constant_values=True)
+    oy, ox = oy + p, ox + p                               # the same game grid on the padded cell
     H, W = air.shape
     yy, xx = np.mgrid[0:H, 0:W]
     Y, X = np.floor((yy + 0.5 - oy) / s).astype(int), np.floor((xx + 0.5 - ox) / s).astype(int)
@@ -288,39 +298,50 @@ def prepare(sheet, ref, grid=None, colours=32, cover=0.42):
     for top, left, bottom, right in boxes:
         cell = air[top:bottom + 1, left:right + 1]
         rgb_cell = sheet[top:bottom + 1, left:right + 1, :3]
-        a = _open_air(cell | _ground_shadow(rgb_cell, cell, key), rgb_cell, key)
-        plain = _open_air(cell | _ground_shadow(rgb_cell, cell, key))   # air without the pockets of ground colour
+        shade = _ground_shadow(rgb_cell, cell, key)
+        if (cell | shade).all():                          # all of it read as shadow (a dark smear alone in a cell):
+            shade[:] = False                              # it is the figure
+        a = _open_air(cell | shade, rgb_cell, key)
+        plain = _open_air(cell | shade)                   # air without the pockets of ground colour
+        if a.all():
+            a = cell.copy()
         y0, y1, x0, x1 = _box(~a)
         parts.append((sheet[top:bottom + 1, left:right + 1, :3], a, (y1 - y0 + 1) / rh, x1 - x0 + 1, plain))
     scales = [p[2] for p in parts]
     s_all = float(np.median(scales))
     w_all = float(np.median([p[3] for p in parts]))
-    pal, which = _palette(ref, np.concatenate([rgb[~a] for rgb, a, _, _, _ in parts]), colours)
-    frames, notes = [], []
+    if s_all < 1:                                         # every game pixel must get a sheet pixel or more
+        raise ValueError(f"the poses on the sheet are smaller than the drawing ({s_all:.2f} sheet px a game px): "
+                         f"give a sheet drawn bigger than game size")
+    frames, notes, laid = [], [], []
     h, w_ref = ref.shape[:2]
     m = max(h, w_ref)                                     # room round the drawing's box, cut back below
     for (top, left, bottom, right), (rgb, a, s, w, plain) in zip(boxes, parts):
         tall, wide = s / s_all - 1, w / w_all - 1         # drawn at another size: wider as it is taller
         own = abs(tall) > OWN_SCALE and abs(wide) > OWN_SCALE / 2 and tall * wide > 0
-        use = s if own else s_all
+        use = max(1.0, s if own else s_all)
         _, y1, _, _ = _box(~a)
         oy = (y1 + 1) - (ry1 + 1 + m) * use
         ox = (_lower_middle(~a) + 0.5) - (rmid + 0.5 + m) * use   # pixel centres on both sides
         if key is not None and not _green(key):          # a green key is never drawn: its pockets are gaps
             a = _drawn_pockets(a, plain, rm, oy, ox, use, m)
-        oy, ox = _on_grid(oy, rgb, a, use, 0), _on_grid(ox, rgb, a, use, 1)
-        frames.append(down(rgb, a, use, oy, ox, pal, (h + m, w_ref + 2 * m), cover))
+        laid.append((rgb, a, use, _on_grid(oy, rgb, a, use, 0), _on_grid(ox, rgb, a, use, 1)))
         notes.append({"box": [top, left, bottom, right], "scale": round(use, 3), "own_scale": own})
+    # the palette after the pockets are given back: a pocket drawn in the ground's tone keeps that tone
+    pal, which = _palette(ref, np.concatenate([rgb[~a] for rgb, a, _, _, _ in laid]), colours)
+    for rgb, a, use, oy, ox in laid:                      # room below too: the grid laid on the sheet's own may
+        frames.append(down(rgb, a, use, oy, ox, pal, (h + 2 * m, w_ref + 2 * m), cover))   # move the feet a row down
     big = np.stack(frames)
     steady = [0] + [_steady(f, big[0]) for f in big[1:]]   # each pose sideways onto the first
     for k, d in enumerate(steady):
         if d:
-            big[k] = np.roll(big[k], d, axis=1)           # the room round the box is wide: nothing wraps
+            big[k] = _slid(big[k], d)
     shown = (big[..., 3] > 0).any(0)
     ys, xs = np.nonzero(shown)
     pad = {"top": int(max(0, m - ys.min())) if len(ys) else 0, "left": int(max(0, m - xs.min())) if len(xs) else 0,
-           "right": int(max(0, xs.max() - (m + w_ref - 1))) if len(xs) else 0}
-    out = big[:, m - pad["top"]:, m - pad["left"]:m + w_ref + pad["right"]]
+           "right": int(max(0, xs.max() - (m + w_ref - 1))) if len(xs) else 0,
+           "bottom": int(max(0, ys.max() - (m + h - 1))) if len(ys) else 0}
+    out = big[:, m - pad["top"]:m + h + pad["bottom"], m - pad["left"]:m + w_ref + pad["right"]]
     log = {"background": background, "cells": notes, "scale": round(s_all, 3),
            "palette": f"{len(pal)} colours, {which}"}
     if any(pad.values()):                                 # a pose reaching past the drawing's box: room, not a cut
@@ -390,14 +411,27 @@ def _steady(f, first):
     sliding with them. The first pose, not the drawing: fitting the poses to the drawing
     swayed a Codex wizard 3 px, the drawing and the frames being drawn apart."""
     here = _misfit(f, first)
-    tried = sorted(((_misfit(np.roll(f, d, axis=1), first), abs(d), d) for d in range(-STEADY, STEADY + 1) if d))
+    tried = sorted(((_misfit(_slid(f, d), first), abs(d), d) for d in range(-STEADY, STEADY + 1) if d))
     cost, _, d = tried[0]
     return d if cost < here * (1 - STEADY_GAIN) else 0
 
 
+def _slid(f, d):
+    """A frame (an RGBA array) moved d px sideways (negative: left), air coming in; nothing wraps round."""
+    out = np.zeros_like(f)
+    if d > 0:
+        out[:, d:] = f[:, :-d]
+    elif d < 0:
+        out[:, :d] = f[:, -d:]
+    else:
+        out[:] = f
+    return out
+
+
 def padded(ref, pad):
-    """The drawing (an RGBA array) with the room prepare() gave the frames ({"top", "left", "right"} px of air)."""
-    return np.pad(ref, ((pad.get("top", 0), 0), (pad.get("left", 0), pad.get("right", 0)), (0, 0)))
+    """The drawing (an RGBA array) with the room prepare() gave the frames ({"top", "left", "right", "bottom"} px of
+    air)."""
+    return np.pad(ref, ((pad.get("top", 0), pad.get("bottom", 0)), (pad.get("left", 0), pad.get("right", 0)), (0, 0)))
 
 
 def main(argv):
@@ -433,6 +467,8 @@ def main(argv):
         if not 2 <= colours <= 256 or not 0 < cover <= 1:
             raise ValueError("--colours is 2 to 256 and --cover over 0 and at most 1")
         name = got.get("--name", os.path.splitext(os.path.basename(src))[0])
+        if not name or name in (".", "..") or any(c in '/\\:<>"|?*' or ord(c) < 32 for c in name):
+            raise ValueError(f"--name must be a file name, not {name!r}")
         folder = got.get("--out", ".")
         os.makedirs(folder, exist_ok=True)
         targets = [os.path.join(folder, f"{name}_{tail}") for tail in ("strip.png", "prepare.json", "ref.png")]
@@ -444,7 +480,7 @@ def main(argv):
         with Image.open(got["--ref"]) as im:
             ref = np.array(im.convert("RGBA"))
         frames, log = prepare(sheet, ref, grid, colours, cover)
-    except (ValueError, OSError) as e:
+    except (ValueError, OSError, Image.DecompressionBombError) as e:
         print(f"error: {e}  (--help lists the options)", file=sys.stderr)
         return 2
     n, h, w = frames.shape[:3]

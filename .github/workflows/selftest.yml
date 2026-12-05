@@ -65,6 +65,9 @@ jobs:
               raise SystemExit(", ".join(found))
           PY
 
+      - name: Skills and plugin manifests pass Codex's validator rules
+        run: python -I -B tests/manifest_test.py
+
       - name: pixel-anim-check selftest
         run: python -I $PYW skills/pixel-anim-check/pixel_anim_selftest.py
 

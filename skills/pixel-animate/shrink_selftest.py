@@ -220,6 +220,18 @@ def run():
     case("and the same reference gives the same palette", (made == sh.make_palette(soft, 6)).all())
     few = sh.make_palette(big, 40)
     case("a reference of few colours keeps its own", {tuple(c) for c in few} == {tuple(c) for c in pal}, len(few))
+    one = sh.make_palette(soft, 1)
+    case("--colours 1 (the API) gives one colour, not a fill and a contour", len(one) == 1, len(one))
+    try:
+        sh.make_palette(soft, 0)
+        none = False
+    except ValueError:
+        none = True
+    case("a palette of no colours is refused", none)
+    many = np.arange(60000)                               # 60000 colours: between one and two samples' worth
+    many = np.stack([many % 256, many // 256 % 256, many // 65536 + 9], 1).astype(np.uint8)
+    read = len(sh._tones(many, 10 ** 6))                  # more tones asked than pixels: the sample comes back whole
+    case(f"k-means reads at most {sh.KMEANS_SAMPLE} pixels", 0 < read <= sh.KMEANS_SAMPLE, read)
 
     for what, call in (("a game size larger than the reference", lambda: sh.shrink(big, pal, (W * 9, H))),
                        ("a rest frame of another size", lambda: sh.shrink(big, pal, (W, H), rest=np.zeros((3, 3), int)))):
@@ -301,6 +313,10 @@ def cli(rgba, pal, truth, big):
                            ("two references", [ref, ref, "--scale", "8", "--colours", "5"])):
             code, text = run_main(args + ["--out", out])
             case(f"{name} is a usage error (exit 2)", code == 2 and text.startswith("error:"), (code, text[:160]))
+        code, text = run_main([ref, "--scale", "99999", "--colours", "5", "--out", out])
+        bound = str(max(big.shape[:2]))
+        case("a --scale over the reference names the bound", code == 2 and f"from 1 to {bound}" in text,
+             (code, text[:160]))
         code, text = run_main(["--help"])
         case("--help prints the help and exits 0", code == 0 and "--size" in text and "--colours" in text)
     return ok

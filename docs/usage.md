@@ -16,6 +16,10 @@ Every command here runs from the repo root, and each is one line, so it pastes i
   - [The showcase creatures](#the-showcase-creatures)
   - [Sample output, explained](#sample-output-explained)
   - [From code](#from-code)
+  - [sheet_prompt.py](#sheet_promptpy)
+  - [fix_sheet.py](#fix_sheetpy)
+  - [prepare_sheet.py](#prepare_sheetpy)
+  - [repair_sheet.py](#repair_sheetpy)
 - [pixel-animate tools](#pixel-animate-tools)
   - [body_parts.py](#body_partspy)
   - [creature_map.py](#creature_mappy)
@@ -110,7 +114,8 @@ The same two skills, read from the same `SKILL.md` files. Ask for the work in wo
 folder carries `agents/openai.yaml` (the name, the one-line description and the starting prompt Codex shows). The
 commands in the skills write the scripts' folder as `${CLAUDE_SKILL_DIR}`, which only Claude Code fills in: in Codex
 it is the folder the skill was installed to, `~/.codex/skills/<skill>`. Both skills pass Codex's own skill validator
-(`quick_validate.py`); their descriptions stay under its 1024 characters.
+(`quick_validate.py`); their descriptions stay under its 1024 characters, which `tests/manifest_test.py` checks in
+CI with the validator's other rules.
 
 ## pixel-anim-check
 
@@ -134,7 +139,7 @@ cut into whole frames).
 | `--eye #rrggbb` | the eye's colour: checked on every frame, its row track printed |
 | `--flier` | it flies: its shadow must not slide, its body height is read for ticks |
 | `--shadow #hex,...` | a flier's ground-shadow colours (required for a flier with a shadow) |
-| `--ink #hex,...` | the outline colours (default: every colour darker than lightness 40) |
+| `--ink #hex,...` | the outline colours (default: every colour darker than lightness 40). `--ink`, `--shadow`, `--effects`, `--glow`, `--squash` and `--mark` may each be given more than once: the colours add up |
 | `--effects #hex,...` | colours of effects drawn apart from the figure on purpose |
 | `--allow LOOP=N` | pieces up to N px may sit apart from the figure in that loop (a thrown coin) |
 | `--glows-eye LOOP` | the eye is recoloured by a glow in that loop, so it is not checked there |
@@ -146,9 +151,9 @@ cut into whole frames).
 | `--out DIR` | preview location (default `.`). If it is also a frame input folder, previews go in `anim-previews` inside it |
 | `--name NAME` | the stem of the written files (default `anim`) |
 | `--no-preview` | run the same checks and print the same diagnostics and tracks without writing a PNG or GIF |
-| `--features` | list what must stay, checking nothing: the marks of the approved drawing (`--ref`, else the first frame: eyes, a mouth, studs; kept) and the small pieces apart from it (sparks, motes; not kept), numbered on `<name>_features.png` and written to `<name>_features.json` in `--out`. Edit the list with the user: names, `keep`, and `transient` boxes for what comes and goes on purpose |
-| `--keep PATH` | that list, confirmed: `keep` names each kept feature in every frame it is missing from (in place of `lostmark`; an eye-coloured one may blink), and a piece wholly inside a transient box is no `apart` fault |
-| `--json PATH` | also write the findings as JSON: each fault and warning with its rule, its loop, the 0-based frames it names and its text; `lostmark` adds the lost mark's place and size, `spots` its group. `findings(loops, Spec(...))` returns the same from Python |
+| `--features` | list what must stay, checking nothing: the marks of the approved drawing (`--ref`, else the first frame: eyes, a mouth, studs; kept) and the small pieces apart from it (sparks, motes; not kept), numbered on `<name>_features.png` and written to `<name>_features.json` in `--out` (in its `anim-previews` folder when `--out` is a frame folder). With `--eye` the list records the eye colour (`"eye"`), so a later `--keep` run reads the kept eyes without `--eye`. With only `--action` loops and no `--eye`, every mark is kept. Edit the list with the user: names, `keep`, and `transient` boxes for what comes and goes on purpose |
+| `--keep PATH` | that list, confirmed: `keep` names each kept feature in every frame it is missing from (in place of `lostmark`). An eye-coloured one may blink: gone in one or two runs of 2 poses at most. A list that keeps the eye but names no eye colour (written without `--eye`, and none given now) is one `keep` fault saying so. With `--ref`, a list read off a drawing of another size is a usage error. A piece wholly inside a transient box is no `apart` fault |
+| `--json PATH` | also write the findings as JSON: each fault and warning with its rule, its loop, the 0-based frames it names and its text; `lostmark` adds the lost mark's place and size, `spots` its group. `findings(loops, Spec(...))` returns the same from Python. It may not be an input, nor `<out>/<name>_check.json`, where the pictures' list goes |
 | `--action NAME[:KIND[:DIR]]` | that loop is an action: up to two keys (a wind-up and a follow-through) may be held, each up to 13 frames. `strike` (with a direction) has its phases judged; `jump` is not asked to keep to the ground |
 | `--spots PATH` | (with `--ref`, the approved drawing at the loops' scale) a JSON file `{"group": [[row, column], ...]}` naming the drawing's small marks by eye (a hat's specks, a mouth): `spots` names every pose of a loop other than an action showing fewer of a group's marks at their place. A mark that changed colour or became a pinhole still counts |
 | `--style pixel\|redrawn` | how the frames were made (default `pixel`: one drawing moved by whole pixels). `redrawn`: every pose a new drawing of the whole figure (frame by frame, or generated). Its faults are the frames that lose the character; how the body moves (`stepped`, which replaces `choppy`, `uneven` and `lurch` and asks the whole body to move 6 times a second, and `frozen`, `stiff`, `snap`, `tick`, `hop`, `shallow`, `still`) only warns; `lostmark` (a mark inside a patch, such as a mouth on a face, that most poses keep and some drop, even one frame: the poses vote, no reference needed; an `--eye`-coloured mark gone once or twice is a blink) and `gaps` (an outline broken in short stretches; give every outline colour with `--ink`) are run; `shimmer` is off; `reshape` and `outline` warn only |
@@ -179,8 +184,10 @@ Every frame of every loop must be the same size, with the figure kept in place r
 ### Faults
 
 `size`, `empty`, `apart`, `eye`, `outline`, `ground`, `jump`, `still`, `shimmer`, `frozen`, `stiff`, `choppy`,
-`uneven`, `lurch`, `snap`, `tick`, `hop`, `vanish`, `shallow`, `reshape`, and with their options `palette` and
-`mark`. Warnings (`warn:` lines) add `skate`, `gait`, `boil`, the action checks, `split` (the torso moved as two
+`uneven`, `lurch`, `snap`, `tick`, `hop`, `vanish`, `shallow`, `reshape`, `planted` (an idle's feet sliding off
+the first frame's place), and with their options `palette`, `mark`, `spots` (`--spots`) and `keep` (`--keep`);
+`--style redrawn` adds `lostmark` (a mark a patch closes in, gone in some poses) and `gaps` (an outline broken in
+short stretches). Warnings (`warn:` lines) add `skate`, `gait`, `boil`, the action checks, `split` (the torso moved as two
 bands with a 1-px step between them), `hitch` (the head or a part stepping 1 px alone after a long hold), `seam`
 (the first pose repeated at the loop's end), `ground` in a legged walker's move (the lowest drawn row moving: a
 whole-figure lift) and more; `--help` lists them all.
@@ -401,7 +408,10 @@ python skills/pixel-anim-check/sheet_prompt.py drawing.png --who "WHO" --motion 
 Writes `sheet_template.png` (the whole sheet on a key colour, cell 1 holding the drawing enlarged by the largest
 whole number that leaves room), `drawing_big.png` (the same enlargement) and `prompt.txt`. Attach the two pictures in
 that order. The key is the one of the three whose hue the figure has least, unless `--key` names one. Exit 0, or 2 on
-a usage error (missing words, a drawing too big for a cell, no transparency round the figure).
+a usage error (missing words, a drawing too big for a cell, no transparency round the figure, a file that is no
+image, a `--grid` of fewer than 2 cells, an empty `--key` or `--out`, an `--out` that cannot be written, outputs
+that would write over the drawing). Both pictures are hard-edged: a half-transparent pixel of the drawing is drawn
+whole or keyed, never blended into the key.
 
 ### fix_sheet.py
 
@@ -412,11 +422,15 @@ python skills/pixel-anim-check/fix_sheet.py sheet.png --ref drawing.png --featur
 python skills/pixel-anim-check/fix_sheet.py sheet.png --ref drawing.png --keep out/idle_features.json --fps 8 --out out --name idle
 ```
 
-`--features` prepares the sheet and writes the keep list's candidates (off the drawing when it is pixel art with 64
-colours or fewer, else off the first frame), and stops. With `--keep` (or neither) it prepares the sheet
-(`<name>_strip.png`), repairs it (`<name>_fixed.png`, `<name>_repair.json`, `<name>_repair.png`) and runs the check
-on the fixed strip in `--style redrawn`, with its contact sheet and GIF. `--grid`, `--gaps`, `--eye`, `--ink`,
-`--effects`, `--shadow` and `--fps` are passed on. The exit code is the check's.
+`--features` prepares the sheet and writes the keep list's candidates off the drawing, and stops. A painted drawing
+(over 64 colours) is first brought onto the strip's palette (`<name>_drawing.png`), so its face reads as patches as
+the frames' does. With `--eye` the face's marks are kept and the list records the eye colour, so the second run
+needs no `--eye`. With `--keep` (or neither) it prepares the sheet (`<name>_strip.png`), repairs it
+(`<name>_fixed.png`, `<name>_repair.json`, `<name>_repair.png`) and runs the check on the fixed strip in `--style
+redrawn`, with its contact sheet and GIF. `--grid`, `--gaps`, `--move`, `--eye`, `--eye-at`, `--ink`, `--effects`,
+`--shadow` and `--fps` are passed on; with a painted drawing the colours are brought onto the strip's palette first
+(a line says so). Every option is checked before anything is written, and an output that would write over the
+sheet, the drawing or the keep list is a usage error. The exit code is the check's.
 
 ### prepare_sheet.py
 
@@ -427,18 +441,22 @@ drawing's pixel grid.
 python skills/pixel-anim-check/prepare_sheet.py sheet.png --ref drawing.png [--grid CxR] [--colours N] [--cover 0.42] --out out --name idle
 ```
 
-1. **Background:** transparency, or the corners' colour within 90 (summed over the channels), and a green key's
-   greenish fringe.
+1. **Background:** transparency, or the corners' colour within six times the corners' own spread of it (summed
+   over the channels; 24 at least, 90 at most), a green key's greenish fringe, and a ground shadow under the feet.
 2. **Cells:** `--grid CxR`, or found from the empty rows and columns between poses (gaps of 0.5 % of the sheet; a
    spark alone in a gap joins its nearest pose).
 3. **One scale** from the poses' heights against the drawing's; a pose more than 8 % off keeps its own.
 4. **One anchor:** the lowest row and the middle of the lowest quarter on the drawing's.
 5. **By vote** onto the drawing's grid: every pixel snapped to one palette first (the drawing's colours when it has
    64 or fewer, else `--colours` tones cut from the sheet and 16 from its vivid pixels), a game pixel drawn when
-   `--cover` of its cell is figure, in the colour with the most area.
+   `--cover` of its cell is figure, in the colour with the most area. A pose cut tight is read with air round it,
+   so a 1-px sliver at its edge does not fill a whole game pixel.
 
 Out: `<name>_strip.png` and `<name>_prepare.json` (background, cells, scales, palette); the check command is
-printed. Exit 0 done, 2 a usage error.
+printed. A pose reaching past the drawing's box, above, below or to a side, is given room, not cut ("pad" in the
+log), and `<name>_ref.png` is the drawing with the same room: check with it as `--ref`. Exit 0 done, 2 a usage error
+(no grid found, a missing file, a drawing without transparency, poses drawn smaller than the drawing, a `--name`
+that is not a file name).
 
 ### repair_sheet.py
 
@@ -446,16 +464,26 @@ Draws back a mark (a mouth, an eye, a stud) that `lostmark` or `keep` finds miss
 sheet, from the nearest frame that has it, and leaves every other frame as it is.
 
 ```sh
-python skills/pixel-anim-check/repair_sheet.py idle.png --frame 64 [--keep LIST.json] [--eye "#rrggbb"] [--ink C,...] [--effects C,...] [--shadow C,...] [--key "#rrggbb"] [--fps N] --out out --name idle
+python skills/pixel-anim-check/repair_sheet.py idle.png --frame 64 [--frames N] [--keep LIST.json] [--gaps] [--move] [--eye "#rrggbb"] [--ink C,...] [--effects C,...] [--shadow C,...] [--key "#rrggbb"] [--fps N] --out out --name idle
 ```
+
+`--move` reads the strip as a travel loop in place (a walk); `--frames N` cuts the strip by its frame count
+instead of `--frame`.
 
 - **Where it goes:** the donor's other marks beside it (the eyes beside a mouth), found again in the frame, give
   the shift; with none, the pixels around the mark are matched over every shift within reach of the figure's move.
   It is drawn only over the patch's own pixels, never over air or an outline.
-- **What it will not do:** draw a mark that moved within its patch (it is a few pixels off, not lost), or keep a
-  drawing the check still reads as lost (it is undone).
+- **What else it draws:** a kept mark the check names drawn off its place is moved back (its old place painted
+  with its patch's colour); a kept limb (a part) is copied from the nearest frame that shows it; a kept feature no
+  frame shows is drawn from the approved drawing's own pixels, which the keep list holds.
+- **What it will not do:** draw a mark that moved within its patch (it is a few pixels off, not lost), draw a limb
+  into a walk (`--move`: a limb posed otherwise reads as lost, and drawing it in would double it), or keep a
+  drawing the check still reads as lost (it is undone). Each frame it could not mend gets a prompt to redraw that
+  frame alone (`"redraw"` in the log).
 - **Out:** `<name>_repaired.png`, `<name>_repair.json` (repairs, skips, the faults before and after) and
-  `<name>_repair.png` (before and after). Exit 0 nothing left to repair, 1 a mark still missing, 2 a usage error.
+  `<name>_repair.png` (before and after, the frames it changed framed in green). Exit 0 nothing left to repair, 1
+  a mark still missing, 2 a usage error (a bad `--fps`, `--frame` with `--frames`, a `--name` that is not a file
+  name, no frames).
 - **`--gaps`** also closes the outline's gaps on every frame, as `gaps` reads them, in the colour of the ink beside
   them. It is asked for, not done by default: it touches every frame, and a trim colour reaching the silhouette's
   edge between ink pixels turns to ink as well.
@@ -483,7 +511,7 @@ python skills/pixel-animate/body_parts.py --selftest
 ```
 
 - `--grid` writes `<name>_grid.png`, a copy of the drawing with a labelled grid. Use it to read coordinates for the
-  landmarks.
+  landmarks. `--out ""` means the current folder.
 - With a landmarks file it cuts the drawing into parts. Each part has a rough *bone* down its middle, placed by eye.
   A bone is 1 to 4 points. A `null` in a bone starts a new piece: use it for a part seen in pieces (a staff above
   and below the hand, a cape on both sides of the legs). Each piece is 1 to 4 points. `examples/marks.json` is a
@@ -508,7 +536,8 @@ python skills/pixel-animate/body_parts.py --selftest
   `null`-broken bones are not judged), a bone that ended up in a neighbour, a part mostly of colours not under its
   bone, an `eye` point outside every head part, and figure pixels no part reached. A `moved:` line names a thin strip
   a part reached round a gap, along another part's edge, and gave back to it.
-- Exit code: 0 a clean cut (or the grid written), 1 a cut with `CHECK:` lines, 2 a usage error.
+- Exit code: 0 a clean cut (or the grid written), 1 a cut with `CHECK:` lines, 2 a usage error (a landmark point
+  more than 4 times the drawing's side away from it is one: a typo, not a point off the figure).
 
 Example, on the figure in `examples/` (a person with a staff and a cape):
 
@@ -526,8 +555,9 @@ python skills/pixel-animate/creature_map.py --selftest
 ```
 
 - It guesses a body plan from the silhouette alone: spine, head end, limbs and pivots. It is a **first look only**
-  (see [Limitations](#limitations)). It takes one drawing, not a strip of frames.
-- Exit code: 0 done, 1 no body found in the drawing, 2 a usage error.
+  (see [Limitations](#limitations)). It takes one drawing, not a strip of frames. A drawing in several pieces is
+  outlined by its largest.
+- Exit code: 0 done, 1 no body found in the drawing, 2 a usage error (an empty `--eye-at` is one).
 
 Run on the example figure, `python skills/pixel-animate/creature_map.py examples/figure.png --out out`, it reads the
 person with a staff and a cape as `serpent or worm`: a wrong plan, which is the limitation below.
@@ -570,7 +600,9 @@ the palette's order.
 - **Out:** `<name>_shrunk.png` (game size, palette colours only) and, with `--colours`, `<name>_palette.png` (one
   pixel a colour, dark to light).
 - **Exit code:** 0 done, 2 a usage error (a bad option, a missing file, an image with no transparency and no
-  `--key`, a rest frame of another size).
+  `--key`, a rest frame of another size, a `--scale` that would leave no game pixel: the error names the bound).
+  `--colours` reads at most 40,000 of REF's pixels, evenly spread, so a large reference is cut as fast as a small
+  one.
 - **Limits:**
   - Small moves: see Limitations below.
   - It takes one frame at a time: a strip cannot be cut safely when a cell is fractional.
@@ -657,6 +689,7 @@ the palette's order.
 | `TypeError` from the module | Your pixels are not `"#rrggbb"` keys. Pass `lum` and `rgb` to `Spec` (see [From code](#from-code)). |
 | `No module named 'numpy'` (or `'PIL'`) though both are installed | The skills run the scripts with `python -I`, isolated mode: it leaves the script's own folder, `PYTHON*` variables (such as a `PYTHONPATH` into the project) and the user's site-packages off the import path, so a stray file named like a standard module (`json.py`) cannot shadow it. Packages from `pip install --user` (where pip also falls back when it cannot write elsewhere) are not seen then. Install numpy and Pillow in a virtual environment or for the whole system, or run the command without `-I`. |
 | `--selftest` says its test file is missing | Copy the matching `*_selftest.py` beside the script. |
+| A `keep` fault: the keep list keeps the eye but names no eye colour | The list was written without `--eye` (or by an older version), and no `--eye` was given now. Give `--eye`, or write the list again with `--features --eye` so it records the colour. |
 | `creature_map.py` names the parts wrong | Expected on real art. Use `body_parts.py` with bones placed by eye. |
 | `body_parts.py` prints `CHECK:` lines | Each names a bone or part to fix. Make a `--grid`, move the bone, and run again. |
 
@@ -664,9 +697,17 @@ the palette's order.
 
 ```
 python skills/pixel-anim-check/pixel_anim_selftest.py
+python skills/pixel-anim-check/prepare_sheet.py --selftest
+python skills/pixel-anim-check/repair_sheet.py --selftest
+python skills/pixel-anim-check/fix_sheet.py --selftest
+python skills/pixel-anim-check/sheet_prompt.py --selftest
 python skills/pixel-animate/body_parts_selftest.py
 python skills/pixel-animate/creature_map_selftest.py
+python skills/pixel-animate/shrink_selftest.py
+python tests/standalone_selftest.py
+python tests/drawing_publication_test.py
 python tests/ci_cases.py
+python tests/manifest_test.py
 python examples/make_examples.py --verify
 ```
 

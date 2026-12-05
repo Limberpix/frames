@@ -82,6 +82,33 @@ def run():
         case("a painted drawing is read on the strip's palette", listed == 0 and os.path.isfile(
             os.path.join(d, "face_drawing.png")) and kinds == [("mark", False, True)] + [("mark", True, True)] * 2,
             (listed, kinds))
+
+        with Image.open(os.path.join(d, "face_strip.png")) as im:
+            px = np.array(im.convert("RGBA"))
+        pal = {"#%02x%02x%02x" % tuple(int(v) for v in c) for c in px[px[..., 3] >= 128][:, :3]}
+        dark = "#%02x%02x%02x" % tuple(int(v) for v in painted[painted[..., 3] > 0][:, :3].min(0))
+        got = {"--ink": dark, "--eye": st.EYE}
+        with contextlib.redirect_stdout(io.StringIO()):
+            fs._snapped(got, os.path.join(d, "face_strip.png"))
+        case("a painted drawing's --ink is brought onto the strip's palette", got["--ink"] in pal and got["--eye"]
+             in pal, got)
+
+        mine = os.path.join(d, "hero_drawing.png")           # the user's drawing named as the step's output
+        Image.fromarray(painted.astype(np.uint8), "RGBA").save(mine)
+        with open(mine, "rb") as fh:
+            before = fh.read()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            over = fs.main([sheet, "--ref", mine, "--features", "--eye", st.EYE, "--out", d, "--name", "hero"])
+        with open(mine, "rb") as fh:
+            kept = fh.read() == before
+        case("an input named as an output is refused, and left as it was", over == 2 and kept, over)
+
+        empty = os.path.join(d, "empty")
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            late = [fs.main([sheet, "--ref", drawing, "--out", empty, "--name", "x"] + extra) for extra in (
+                ["--fps", "abc"], ["--eye", "zz"], ["--keep", os.path.join(d, "none.json")], ["--eye-at", "3,4"])]
+        case("a bad option is refused before anything is written", late == [2] * 4 and not os.path.exists(empty)
+             or not os.listdir(empty), (late, os.listdir(empty) if os.path.exists(empty) else None))
     print("selftest:", "all hold" if ok else "FAILED")
     return ok
 

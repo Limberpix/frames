@@ -445,6 +445,48 @@ All notable changes to this project are listed here. The format follows
 - **pixel-anim-check** an empty frame no longer hides the loop's other poses from `--spots`: they are still read,
   and a mark outside the approved drawing is still refused. Selftest cases for all three.
 
+**From an audit of the sheet tools and the check.** Each fix below has a selftest case that fails without it.
+
+- **fix_sheet.py** `--features --eye` then `--keep` without `--eye`, the route the docs give, no longer drops the
+  eyes: the keep list records the eye colour (`"eye"`) and the check and the repair read it from there. A list that
+  keeps the eye but names no colour, and no `--eye` given, is one `keep` fault saying so, not a blink allowance
+  spent on every frame.
+- **fix_sheet.py** checks every option (fps, colours, `--eye-at`, the keep list) before anything is written,
+  refuses an output that would write over the sheet, the drawing or the keep list, and with a painted drawing
+  brings `--eye`, `--ink`, `--effects` and `--shadow` onto the strip's palette as it does the drawing.
+- **repair_sheet.py** no longer crashes (IndexError) when a frame lacks two kept features drawn off the drawing:
+  their colours join the colour table before it is built. A limb copied from another frame is drawn in that
+  frame's colours, not an empty table's. The mark path reads the frame's old pixels before it changes them;
+  undoing several drawings in one frame restores it as it was; the outline is closed after the undo, and the
+  after-check is run again. Reads of the same feature are matched by its colour and size too; `--fps`, `--name`
+  and `--frame` with `--frames` are checked; the before/after picture frames gap closes. On the CI blob the far
+  recoloured marks repaired went from 7 of 10 to 10 of 10.
+- **prepare_sheet.py** gives a pose reaching below the drawing's box room at the bottom, as above and to the
+  sides, not a cut; a pose cut tight is read with air round it, so a 1-px sliver no longer fills a game pixel; a
+  cell holding only a ground shadow, a black ground, and steadying near the frame's edge (no wrap round) are
+  handled; poses drawn smaller than the drawing are refused, not enlarged.
+- **pixel-anim-check** `--keep`: an eye gone more than 2 poses running is no blink; a list read off a drawing of
+  another size than `--ref` is a usage error; colours in a hand-edited list are read in any case. `--features`
+  keeps every mark when only action loops are given; with a frame folder it writes into `anim-previews`.
+  Repeated `--ink`, `--shadow`, `--effects`, `--glow`, `--squash` and `--mark` add up; an empty `--eye` or
+  `--eye-at` and a `--json` on the pictures' own list are usage errors.
+- **pixel-anim-check** rules: `planted` takes its home from the pose on frame 0, not the first change; `reshape`
+  counts the drawing off the frame as air and its poses without effects; `seam` and `gait` count poses without
+  effects and shadow; `cadence` lets an action's follow-through through when its wind-up was read as a rest;
+  `outline` reads an effect or shadow neighbour as air; `orphans` names the frame before a two-frame run;
+  `fault_frames` reads `warn:` lines and the frames of `skate`, `split` and `blend`. A tie in the flier's rest
+  pose is broken the same way on every run.
+- **pixel-animate** `body_parts.py`: a bone point more than 4 times the drawing's side away is a usage error, edge
+  strips reach a neighbour, and `--grid --out ""` writes to the current folder. `creature_map.py` outlines the
+  largest piece, and an empty `--eye-at` is a usage error. `shrink.py` reads at most 40,000 pixels for its palette,
+  `--colours 1` gives one colour, and a `--scale` error names its bound.
+- **sheet_prompt.py**: clean usage errors for a file that is no image, a grid of one cell, an empty `--key` or
+  `--out`, and outputs over the drawing; the template is hard-edged.
+- **Docs and CI.** The pixel-anim-check description was 1194 characters, over Codex's 1024, while the docs said it
+  was under; it is 975, and `tests/manifest_test.py` now checks every skill's frontmatter and the plugin's files in
+  CI. docs/usage.md lists the sheet tools, the faults `planted`, `keep`, `lostmark`, `gaps` and `spots`, and every
+  selftest.
+
 ## [0.1.0] - 2026-11-21
 
 First public release.

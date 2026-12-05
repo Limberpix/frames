@@ -303,6 +303,27 @@ def run():
     hidden = int((hidden_aux["labels_full"] >= 0).sum())
     print("fully transparent RGB has no visible labels:", "ok" if not hidden else f"WRONG {hidden}")
     ok &= hidden == 0
+
+    def edge_strip(margin):                               # a tail's strip down the rump's side, along the background
+        h, w = 30 + 2 * margin, 20 + 2 * margin
+        label = np.full((h, w), -1)
+        m = margin
+        label[m:m + 10, m:m + 20] = 0                     # the tail's bulk
+        label[m + 10:m + 30, m:m + 2] = 0                 # its strip, 2 px wide
+        label[m + 10:m + 30, m + 2:m + 20] = 1            # the rump
+        bp.slivers(label, ["tail", "rump"], np.zeros((h, w, 3)), np.zeros((h, w), bool))
+        return label[m:h - m, m:w - m]
+    framed, bare = edge_strip(3), edge_strip(0)
+    edge = np.array_equal(framed, bare) and (bare[10:30, 0:2] == 1).all()
+    print("a strip on the canvas's edge is handed over as one with a margin:", "ok" if edge else "WRONG")
+    ok &= bool(edge)
+    peak = np.zeros((4, 7), bool)                         # an inverted V of single pixels: the trace starts at its peak
+    for x in range(7):
+        peak[abs(x - 3), x] = True
+    traced = bp._moore(peak)
+    both = set(traced) == set(zip(*np.nonzero(peak.T))) and len(traced) == 12
+    print("a 1-px peak is traced down both arms:", "ok" if both else f"WRONG {traced}")
+    ok &= both
     ok &= creatures()
     ok &= cli()
     print("selftest:", "all hold" if ok else "FAILED")
@@ -395,6 +416,12 @@ def cli():
         out = os.path.join(tmp, "new", "dir")
         code, text = run_main([src, "--grid", "--step", "25", "--out", out, "--name", "g"])
         case("--grid --out makes a new folder", code == 0 and os.path.isfile(os.path.join(out, "g_grid.png")), text)
+        here = os.path.join(tmp, "here")
+        os.makedirs(here)
+        with contextlib.chdir(here):                      # --out "" is the current folder, for --grid as for a cut
+            code, text = run_main([src, "--grid", "--out", "", "--name", "g"])
+        case('--grid --out "" writes in the current folder',
+             code == 0 and os.path.isfile(os.path.join(here, "g_grid.png")), text)
         full, good, stray = os.path.join(tmp, "full.png"), os.path.join(tmp, "good.json"), os.path.join(tmp, "s.json")
         figure()[0].save(full)
         with open(good, "w") as fh:
@@ -433,6 +460,7 @@ def cli():
             "a parent that is itself": {child: dict(MARKS["parts"][child], parent=child)},
             "a kind that is not text": {child: dict(MARKS["parts"][child], kind=5)},
         }
+        broken["a point far off the drawing"] = {child: dict(MARKS["parts"][child], bone=[[1e12, 0], [4, 5]])}
         files = {k: {"parts": dict(MARKS["parts"], **v)} for k, v in broken.items()}
         files["an eye of one number"] = dict(MARKS, points={"eye": [1]})
         files["points not an object"] = dict(MARKS, points=[1, 2])
@@ -446,6 +474,12 @@ def cli():
                 code, text = None, repr(e)
             named = repr(child) in text if what in broken else '"points"' in text   # the error names the part
             case(f"a landmarks file with {what} exits 2", code == 2 and "error:" in text and named, text[-200:])
+    try:                                                  # the library refuses it too, rather than walk to it
+        bp.analyse(Image.new("RGBA", (20, 20), (90, 60, 40, 255)), {"parts": {"a": {"bone": [[2, 2], [1e12, 0]]}}})
+        refused = False
+    except ValueError as e:
+        refused = "far off" in str(e)
+    case("analyse refuses a bone point far off the drawing", refused)
     if "size" in inspect.signature(ImageFont.load_default).parameters:
         bb = bp._font(40, names=()).getbbox("Ag")
         case("the fallback font is drawn at the size asked", bb[3] - bb[1] >= 20, bb)

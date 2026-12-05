@@ -27,6 +27,7 @@ loop, whose feet step on purpose (an idle's feet must stay on their pixels: plan
 Exit code: the check's (0 no fault, 1 faults), 2 a usage error.
 """
 import json
+import math
 import os
 import sys
 
@@ -44,6 +45,8 @@ def on_palette(ref, strip):
     """(the drawing, an RGBA array, with each shown pixel in its nearest colour of the strip's, the number of those
     colours): a painted drawing's face then reads as patches as the frames' does."""
     pal = np.unique(strip[strip[..., 3] >= 128][:, :3], axis=0)
+    if not len(pal):
+        raise ValueError("the strip shows no pixel to bring the drawing onto")
     out = np.zeros_like(ref)
     shown = ref[..., 3] >= 128
     out[shown, :3] = pal[ps._snap(ref[..., :3], pal)][shown]
@@ -80,11 +83,19 @@ def main(argv):
         if "--features" in flags and "--keep" in got:
             raise ValueError("--features writes the keep list; --keep reads it: run them one after the other")
         name = got.get("--name", os.path.splitext(os.path.basename(src))[0])
+        if not name or name in (".", "..") or any(c in '/\\:<>"|?*' or ord(c) < 32 for c in name):
+            raise ValueError(f"--name must be a file name, not {name!r}")
         loop = "move" if "--move" in flags else "idle"     # the check's name for it: the travel loop or the rest
         folder = got.get("--out", ".")
         args = [src, "--ref", got["--ref"], "--out", folder, "--name", name]
         if "--grid" in got:
             args += ["--grid", got["--grid"]]
+        _validate(got)                                    # before prepare writes anything
+        inputs = [src, got["--ref"]] + ([got["--keep"]] if "--keep" in got else [])
+        for tail in WRITES:                               # the steps guard their own inputs, not the user's: a
+            t = os.path.join(folder, name + tail)         # painted hero_drawing.png given as --ref was written over
+            if any(os.path.exists(t) and os.path.exists(s) and os.path.samefile(t, s) for s in inputs):
+                raise ValueError(f"would write over an input: {t} (choose another --out or --name)")
     except ValueError as e:
         print(f"error: {e}  (--help lists the options)", file=sys.stderr)
         return 2
@@ -92,6 +103,72 @@ def main(argv):
     code = ps.main(args)
     if code:
         return code
+    try:
+        return _after_prepare(got, flags, folder, name, loop)
+    except ValueError as e:
+        print(f"error: {e}  (--help lists the options)", file=sys.stderr)
+        return 2
+
+
+def _validate(got):
+    """ValueError for an option the later steps would refuse, so that nothing is written first."""
+    if "--eye-at" in got:
+        try:
+            x, y = (int(v) for v in got["--eye-at"].split(","))
+        except ValueError:
+            raise ValueError("--eye-at is X,Y (the eye's column and row on the drawing)") from None
+        if "--eye" not in got:
+            raise ValueError("--eye-at needs --eye: it says which piece of the eye colour is the eye")
+    for opt in ("--eye", "--ink", "--effects", "--shadow"):
+        if opt in got:
+            cs = [c for c in got[opt].split(",") if c.strip()]
+            if not cs or (opt == "--eye" and len(cs) != 1):
+                raise ValueError(f"{opt} needs {'a colour' if opt == '--eye' else 'colours'} #rrggbb, "
+                                 f"not {got[opt]!r}")
+            for c in cs:
+                pac.hexcol(c)
+    if "--fps" in got:
+        try:
+            fps = float(got["--fps"])
+        except ValueError:
+            raise ValueError(f"--fps must be a number, not {got['--fps']!r}") from None
+        if not math.isfinite(fps) or fps <= 0:
+            raise ValueError(f"--fps must be a finite number over 0, not {got['--fps']!r}")
+    if "--keep" in got:
+        if not os.path.isfile(got["--keep"]):
+            raise ValueError(f"no such keep list: {got['--keep']}")
+        try:
+            with open(got["--keep"], encoding="utf-8") as fh:
+                pac.read_keep(json.load(fh))
+        except json.JSONDecodeError:
+            raise ValueError(f"--keep {got['--keep']} is not JSON") from None
+
+
+WRITES = ("_strip.png", "_ref.png", "_prepare.json", "_drawing.png", "_features.json", "_features.png",
+          "_repaired.png", "_fixed.png", "_repair.json", "_repair.png", "_check.png", "_check.gif", "_check.json")
+
+
+def _snapped(got, strip):
+    """The colour options (--eye, --ink, --effects, --shadow) brought onto the strip's palette, as a painted drawing's
+    strip has a palette of its own: an --ink of the drawing that no frame drew made every pixel read as not ink."""
+    with Image.open(strip) as im:
+        px = np.array(im.convert("RGBA"))
+    pal = np.unique(px[px[..., 3] >= 128][:, :3], axis=0)
+    if not len(pal):
+        return
+    for opt in ("--eye", "--ink", "--effects", "--shadow"):
+        if opt not in got:
+            continue
+        given = [pac.hexcol(c) for c in got[opt].split(",") if c.strip()]
+        rgb = np.array([pac.hexrgb(c) for c in given], np.int64).reshape(1, -1, 3)
+        snapped = ["#%02x%02x%02x" % tuple(int(v) for v in pal[i]) for i in ps._snap(rgb, pal)[0]]
+        snapped = list(dict.fromkeys(snapped))           # two near inks may fall on one colour
+        if snapped != given:
+            print(f"   {opt} {got[opt]} is {','.join(snapped)} on the strip's palette")
+            got[opt] = ",".join(snapped)
+
+
+def _after_prepare(got, flags, folder, name, loop):
     strip = os.path.join(folder, f"{name}_strip.png")
     roomy = os.path.join(folder, f"{name}_ref.png")       # the drawing with the room prepare gave a tall pose
     with open(os.path.join(folder, f"{name}_prepare.json"), encoding="utf-8") as fh:
@@ -101,31 +178,15 @@ def main(argv):
         ref = np.array(im.convert("RGBA"))
     width = ref.shape[1]
     painted = len(np.unique(ref[ref[..., 3] >= 128][:, :3], axis=0)) > ps.REF_COLOURS
-    if "--eye" in got and painted:                        # the strip has its own palette: the eye colour as it came
-        with Image.open(strip) as im:
-            px = np.array(im.convert("RGBA"))
-        pal = np.unique(px[px[..., 3] >= 128][:, :3], axis=0)
-        try:
-            given = np.array(pac.hexrgb(pac.hexcol(got["--eye"])), np.int64).reshape(1, 1, 3)
-        except ValueError as e:
-            print(f"error: --eye: {e}  (--help lists the options)", file=sys.stderr)
-            return 2
-        snapped = "#%02x%02x%02x" % tuple(int(v) for v in pal[ps._snap(given, pal)[0, 0]])
-        if snapped != pac.hexcol(got["--eye"]):
-            print(f"   the eye colour {got['--eye']} is {snapped} on the strip's palette")
-            got["--eye"] = snapped
+    if painted:                                           # the strip has its own palette: the colours as they came
+        _snapped(got, strip)
     common = []
     for opt in ("--eye", "--ink", "--effects", "--shadow", "--fps"):
         if opt in got:
             common += [opt, got[opt]]
     eye_at = []                                           # the check's, not the repair's: on the drawing as given,
     if "--eye-at" in got:                                 # moved by the room prepare gave the frames
-        try:
-            x, y = (int(v) for v in got["--eye-at"].split(","))
-        except ValueError:
-            print("error: --eye-at is X,Y (the eye's column and row on the drawing)  (--help lists the options)",
-                  file=sys.stderr)
-            return 2
+        x, y = (int(v) for v in got["--eye-at"].split(","))
         eye_at = ["--eye-at", f"{x + pad.get('left', 0)},{y + pad.get('top', 0)}"]
     if "--features" in flags:
         print("2. the keep list's candidates")

@@ -96,7 +96,7 @@ def _tones(px, n):
     """n colours the pixels px (m x 3) hold: k-means in Lab, started from their lightness steps, on at most
     KMEANS_SAMPLE of them taken at an even stride; each tone is the pixel nearest its cluster's centre. Nothing
     random. Fewer than n come back when px holds fewer colours."""
-    px = px[::max(1, len(px) // KMEANS_SAMPLE)]
+    px = px[::-(-len(px) // KMEANS_SAMPLE) or 1]           # the stride rounded up: never over KMEANS_SAMPLE
     uniq = np.unique(px, axis=0)
     if len(uniq) <= n:
         return [tuple(c) for c in uniq]
@@ -115,12 +115,15 @@ def _tones(px, n):
 
 def make_palette(ref, n, contour=CONTOUR):
     """A palette of at most n colours from a reference (H x W x 4): n - 1 tones of its fill and one of its contour
-    (the pixels with red + green + blue under contour; None or 0: no contour, n tones of the whole figure)."""
+    (the pixels with red + green + blue under contour; None or 0: no contour, n tones of the whole figure). n of 1
+    is one tone of the whole figure: there is no room for a contour beside a fill."""
+    if n < 1:
+        raise ValueError(f"a palette holds 1 colour or more, not {n!r}")
     fig = ref[..., 3] >= 128
     if not fig.any():
         raise ValueError("nothing drawn in the reference")
     rgb = ref[..., :3]
-    dark = fig & (rgb.astype(int).sum(-1) < contour) if contour else np.zeros(fig.shape, bool)
+    dark = fig & (rgb.astype(int).sum(-1) < contour) if contour and n > 1 else np.zeros(fig.shape, bool)
     if dark.any() and (fig & ~dark).any():
         return ordered(_tones(rgb[dark], 1) + _tones(rgb[fig & ~dark], max(1, n - 1)))
     return ordered(_tones(rgb[fig], n))
@@ -330,7 +333,8 @@ def main(argv):
                 raise ValueError(f"--size takes W,H in game px, not {opts['--size']!r}")
             size = (int(parts[0]), int(parts[1]))
         else:
-            s = number("--scale", 1.0, float(max(W, H)), "1 or more reference px to a game px")
+            s = number("--scale", 1.0, float(max(W, H)), f"from 1 to {max(W, H)} (the reference's longer side) "
+                       "reference px to a game px")
             size = (max(1, round(W / s)), max(1, round(H / s)))
         if size[0] > W or size[1] > H:
             raise ValueError(f"the game size {size[0]}x{size[1]} is larger than the {W}x{H} reference")

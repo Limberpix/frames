@@ -64,17 +64,13 @@ def locate(frame, feature, anchor, spec):
 
 
 def erase(frame, mark):
-    """Paint the mark's pixels with the commonest colour of the pixels around it; a part's, and the pixels a pixel
-    off them that are no other part of the figure's (the limb redrawn a little otherwise), with air."""
+    """Paint the mark's pixels with the commonest colour of the pixels around it; a part's own pixels (where the
+    check puts it) with air, and nothing round them: a ring a pixel wide would also take what the part touches (the
+    body it hangs from), more than the part lost."""
     if mark.get("part"):
-        own = set(mark["pixels"])
-        for y, x in own:
-            for dy in (-1, 0, 1):
-                for dx in (-1, 0, 1):
-                    if (dy or dx) and (y + dy, x + dx) not in own:
-                        continue
-                    if 0 <= y + dy < len(frame) and 0 <= x + dx < len(frame[0]):
-                        frame[y + dy][x + dx] = None
+        for y, x in mark["pixels"]:
+            if 0 <= y < len(frame) and 0 <= x < len(frame[0]):
+                frame[y][x] = None
         return
     own = set(mark["pixels"])
     ring = [frame[y + dy][x + dx] for y, x in mark["pixels"] for dy in (-1, 0, 1) for dx in (-1, 0, 1)

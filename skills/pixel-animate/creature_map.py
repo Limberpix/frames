@@ -395,8 +395,37 @@ def regions(mask, sk, spine_pts):
 
 
 # ---- outlines ----------------------------------------------------------------------------------------------------
+def _largest(m):
+    """The mask's largest 8-connected piece (the first found on a tie), the piece a Moore trace follows."""
+    h, w = m.shape
+    seen = np.zeros(m.shape, bool)
+    best = []
+    for y, x in zip(*np.nonzero(m)):
+        if seen[y, x]:
+            continue
+        seen[y, x] = True
+        q, comp = deque([(x, y)]), []
+        while q:
+            a, b = q.popleft()
+            comp.append((a, b))
+            for dx, dy in N8:
+                X, Y = a + dx, b + dy
+                if 0 <= X < w and 0 <= Y < h and m[Y, X] and not seen[Y, X]:
+                    seen[Y, X] = True
+                    q.append((X, Y))
+        if len(comp) > len(best):
+            best = comp
+    out = np.zeros(m.shape, bool)
+    for x, y in best:
+        out[y, x] = True
+    return out
+
+
 def outline(m):
-    """The boundary of a mask's largest piece, traced (Moore neighbourhood), as a closed list of points."""
+    """The boundary of a mask's largest piece, traced (Moore neighbourhood), as a closed list of points. A limb's
+    region can come in pieces (a crumb cut off where regions meet); its shape is the largest, not whichever piece
+    holds the top-left pixel. A pixel on a 1-px line is listed once for each side passed."""
+    m = _largest(m)
     ys, xs = np.nonzero(m)
     if not len(xs):
         return []
@@ -405,7 +434,7 @@ def outline(m):
     dirs = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1)]
     h, w = m.shape
     inside = lambda p: 0 <= p[0] < w and 0 <= p[1] < h and m[p[1], p[0]]   # noqa: E731
-    pts, cur, d = [start], start, 0
+    pts, cur, d, first = [start], start, 0, None
     for _ in range(8 * m.size):
         for k in range(8):
             nd = (d + 6 + k) % 8
@@ -415,7 +444,12 @@ def outline(m):
                 break
         else:
             break
-        if cur == start:
+        # Jacob's stop: done when the first step is taken again. Stopping on the start pixel alone ends a 1-px
+        # peak (an inverted V of single pixels) after one arm, as the trace passes the start between the two arms.
+        if first is None:
+            first = (cur, d)
+        elif (cur, d) == first:
+            pts.pop()                                     # the start again, which the list holds first
             break
         pts.append(cur)
     return pts
@@ -737,7 +771,7 @@ def main(argv):
                 raise ValueError(f"--eye takes a colour #rrggbb, not {eye!r}")
         at = opts.get("--eye-at")
         try:
-            at = tuple(int(round(float(v))) for v in at.split(",")) if at else None
+            at = tuple(int(round(float(v))) for v in at.split(",")) if at is not None else None   # "" is no place
         except (ValueError, OverflowError):
             at = ()
         if at is not None and len(at) != 2:

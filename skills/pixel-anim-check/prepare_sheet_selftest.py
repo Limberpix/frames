@@ -150,6 +150,65 @@ def run():
         case("--grid 5x2 on the command line writes the strip and the log", code == 0 and strip == frames
              and len(logged["cells"]) == 10, code)
         case("no --ref is a usage error", no_ref == 2, no_ref)
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            bad_name = ps.main([sheet, "--ref", drawing, "--grid", "5x2", "--out", d, "--name", "a/b"])
+        case("a path as --name is a usage error", bad_name == 2, bad_name)
+
+    h, w, s = 10, 8, 6                                    # a clean sheet whose lowest row is drawn 3 px of 6:
+    rng = np.random.default_rng(1)                        # laid on its own grid, the feet fall a row lower
+    flat = np.zeros((h, w, 4), np.uint8)
+    flat[..., :3] = rng.integers(0, 200, (h, w, 3))
+    flat[..., 2] = (np.arange(h)[:, None] * 50 + np.arange(w)[None] * 90) % 200
+    flat[..., 3] = 255
+    flat[:, 0, 3] = flat[:, -1, 3] = flat[0, :, 3] = 0
+    heights = [s] * h
+    heights[1] += s - 3
+    heights[-1] = 3
+    big = np.repeat(flat[np.concatenate([np.full(k, r) for r, k in enumerate(heights)])], s, 1)
+    cell = np.zeros((big.shape[0] + 40, big.shape[1] + 40, 4), np.uint8)
+    cell[...] = (255, 0, 255, 255)
+    cell[10:10 + big.shape[0], 20:20 + big.shape[1]][big[..., 3] > 0] = big[big[..., 3] > 0]
+    out, log = ps.prepare(np.concatenate([cell, cell], 1), flat, grid=(2, 1))
+    case("a lowest row laid a row lower gets room, not a cut", log.get("pad", {}).get("bottom") == 1 and (
+        out[0, -1, 1:-1, :3] == flat[-1, 1:-1, :3]).all(), log.get("pad"))
+
+    smear = np.zeros((40, 80, 4), np.uint8)               # a cell holding one dark row of the ground's shadow tone
+    smear[...] = (47, 54, 73, 255)
+    smear[20, 5:12, :3] = (33, 38, 51)
+    smear[10:30, 50:60, :3] = (200, 120, 60)
+    try:
+        ps.prepare(smear, flat, grid=(2, 1))
+        crashed = None
+    except ValueError as e:
+        crashed = str(e)
+    case("a cell whose figure reads as shadow alone does not crash", crashed is None
+         or "zero-size" not in crashed, crashed)
+    import warnings
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        quiet = not ps._ground_shadow(smear[..., :3], np.zeros((40, 80), bool), np.array([0.0, 0.0, 0.0])).any()
+    case("a black ground has no shadow, and no warning", quiet)
+
+    tiny = np.zeros((20, 40, 4), np.uint8)                # poses drawn smaller than the drawing
+    tiny[...] = (255, 0, 255, 255)
+    tiny[5:9, 4:8, :3] = tiny[5:9, 24:28, :3] = (200, 120, 60)
+    try:
+        ps.prepare(tiny, flat, grid=(2, 1))
+        said = ""
+    except ValueError as e:
+        said = str(e)
+    case("poses smaller than the drawing are refused, not drawn with holes", "smaller than the drawing" in said, said)
+
+    sliver = np.ones((40, 40), bool)                      # a pose cut tight, a 1-px sliver at its top: the game
+    sliver[10:30, 10:30] = False                          # pixel it falls in is a tenth figure, under --cover
+    sliver[9, 10:30] = False
+    rgb = np.zeros((40, 40, 3), np.uint8)
+    rgb[~sliver] = (200, 120, 60)
+    t, l, b, r = 9, 10, 29, 29
+    pal = np.array([[200, 120, 60]], np.uint8)
+    got = ps.down(rgb[t:b + 1, l:r + 1], sliver[t:b + 1, l:r + 1], 10, -9, 0, pal, (3, 2), 0.42)
+    case("a 1-px sliver at a tight cut's edge draws no game pixel", (got[..., 3] > 0).any(1).tolist()
+         == [False, True, True], (got[..., 3] > 0).any(1).tolist())
     print("selftest:", "all hold" if ok else "FAILED")
     return ok
 

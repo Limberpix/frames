@@ -36,6 +36,7 @@ python skills/pixel-anim-check/repair_sheet.py --selftest
 python skills/pixel-anim-check/fix_sheet.py --selftest
 python skills/pixel-anim-check/sheet_prompt.py --selftest
 python tests/ci_cases.py
+python tests/manifest_test.py
 python examples/make_examples.py --verify
 ```
 

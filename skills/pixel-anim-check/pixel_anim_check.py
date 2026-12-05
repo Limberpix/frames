@@ -124,8 +124,9 @@ Faults (each a line "kind: ..."):
            redrawing the head in every cell)
   palette  (with --palette) a frame holds a colour outside the approved drawing's, --effects, --shadow and --glow
   mark     (with --mark) a mark missing on a frame, or jumping 2+ px in one frame, in the idle or the move
-  stepped  (--style redrawn) a loop other than an action whose whole body moves (a new pose changing 40 % of the
-           figure's tiles) fewer than 6 times a second: it reads slow and stepped
+  stepped  (--style redrawn, printed as a warning, as every motion rule is in that style) a loop other than an
+           action whose whole body moves (a new pose changing 40 % of the figure's tiles) fewer than 6 times a
+           second: it reads slow and stepped
   lostmark (--style redrawn) the marks a patch of one colour closes in (a mouth on a face, a stud on a coat), there
            in most poses, gone in 3 or more separate runs of poses (a blink, once or twice a loop, passes)
   gaps     (--style redrawn) the outline broken in short stretches: over 5 runs per 100 edge px of 1-4 coloured
@@ -239,6 +240,8 @@ SPOT_PX, SPOT_HUE, SPOT_SAT, SPOT_INK = 3, 1 / 8, 0.15, 45   # spots: a mark's m
 SPOT_PAD, SPOT_REACH, SPOT_TOL, SPOT_DROP = 8, 12, 1, 0.4    # the circle), least saturation; ink's lightness; the
                                                              # window round a group, its search, a mark's slack in
                                                              # px, the share of a tone mark's lightness step
+BLINK_POSES = 2                                          # kept(): an eye gone this many poses running at most is a
+                                                         # blink (lids closing, then shut); a first guess
 MAX_INPUT_FRAMES = 2048
 MAX_INPUT_PIXELS = 8_000_000
 MAX_CLIP_SECONDS = 120
@@ -565,7 +568,7 @@ def _check(loops, spec, warns=None):
         h, w = len(f), len(f[0])
         open_edge = sum(1 for x, y in drawn if not spec.is_ink(f[y][x])
                         and any(not (0 <= x + dx < w and 0 <= y + dy < h)
-                                                      or f[y + dy][x + dx] is None
+                                                      or f[y + dy][x + dx] is None or f[y + dy][x + dx] in skip
                                                       for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))))
         if open_edge > 2:                                 # a redrawn style may line its edges in colour (selout)
             line = f"outline: {a}[{i}] {open_edge} coloured edge pixel(s) with no ink"
@@ -871,9 +874,9 @@ def cadence(loops, spec):
             if not rests and max(hs) <= key:              # an action's held keys (up to ACTION_KEY frames
                 js.remove(max(hs))                        # each): the longest, and a second when it is held too
                 jn = n - max(hs)                          # (the wind-up and the follow-through, Slynyrd 56)
-                if len(js) > 3 and max(js) <= key and max(js) >= 2 * statistics.median(sorted(js)[:-1]):
-                    jn -= max(js)
-                    js.remove(max(js))
+            if (not rests and max(hs) <= key or key and rests) and len(js) > 3 and max(js) <= key                     and max(js) >= 2 * statistics.median(sorted(js)[:-1]):   # an action's wind-up held a third of
+                jn -= max(js)                             # it is the rest left out: its follow-through still passes
+                js.remove(max(js))
             body = a == spec.idle and _body_moves(figs)   # an idle moving its body on every pose: longer
             if spec.min_rate is not None and a in (spec.idle, spec.move):   # holds read smooth
                 floor = spec.min_rate                     # the user's own style
@@ -1099,7 +1102,8 @@ def tick(loops, spec, warns):
             ys, closes = _lift_track(figs)
             R = _runs(ys) if closes else []
             if len(R) >= 2:
-                rest = max({v for v, _ in R}, key=lambda v: sum(ln for w, ln in R if w == v))
+                rest = max(sorted({v for v, _ in R}), key=lambda v: sum(ln for w, ln in R if w == v))   # a tie: the
+                                                                                                     # topmost row
                 ex = [ln for v, ln in R if v != rest]
                 duty = min(ex) / (n / len(ex))
                 if duty < TICK_DUTY:
@@ -1140,17 +1144,21 @@ def planted(loops, spec):
             continue
         figs, _ = _arrays(frames, spec)
         runs = _same_runs(figs)
-        _, home, _ = _feet(figs[runs[0][0]])
+        n = len(frames)                                   # the pose holding frame 0: runs start at a change, so a
+        first = next(i for i, (k, hold) in enumerate(runs)   # loop whose last frame repeats its first starts at 1
+                     if any((k + j) % n == 0 for j in range(hold)))
+        _, home, _ = _feet(figs[runs[first][0]])
         if not home:
             continue
         bad = []
-        for i, (k, _) in enumerate(runs[1:], 1):
+        for i, (k, _) in enumerate(runs):
+            if i == first:
+                continue
             _, _, there = _feet(figs[k])
             off = max((min((abs(x - h) for x in there), default=math.inf) for h in home), default=0)
             if off > PLANT_SLIDE:
                 bad.append((i, off))
         if bad:
-            n = len(frames)
             worst = ", ".join(f"{_pose_ref(a, runs, i, n)} ({'no foot near' if off == math.inf else f'{off:.1f} px'})"
                               for i, off in bad)
             out.append(_PoseFault(f"planted: {a} the feet slide on the ground: a foot is off its place in {worst} "
@@ -1341,10 +1349,10 @@ def reshape(loops, spec, warns):
     and 0.13, the highest accepted 0.065."""
     out = []
     for a, frames in loops.items():
-        poses = _distinct(frames)
+        fx = spec.effects | spec.shadow
+        poses = _distinct(_without(frames, fx))           # a spark moving on a held pose is no new pose
         if len(poses) < 2:
             continue
-        fx = spec.effects | spec.shadow
         cls = [np.array([[0 if v is None or v in fx else 1 if spec.is_ink(v) else 2 for v in r] for r in f])
                for f in poses]
         c0, f0 = cls[0], poses[0]
@@ -1388,8 +1396,8 @@ def reshape(loops, spec, warns):
             drawn = int((W0 > 0).sum())
             if not drawn:
                 continue
-            best = min(int(((W0 != (W1 := win(pads[k], dx, dy))) & (W0 >= 0) & (W1 >= 0)).sum())
-                       for dx in range(-R, R + 1) for dy in range(-R, R + 1))
+            best = min(int(((W0 != np.maximum(win(pads[k], dx, dy), 0)) & (W0 >= 0)).sum())   # off the frame is
+                       for dx in range(-R, R + 1) for dy in range(-R, R + 1))                    # air: it cost 0
             res.append(best / drawn)
         if not res:
             continue
@@ -1886,7 +1894,8 @@ def _followed(F, M, ctx, dy, dx, search, wide=0):
     R, S = ctx["rgb"], ctx["shown"]
     care = ctx.get("care")                                # the pixels that count (a part's own do not)
     h, w = S.shape
-    pad = max(search, wide) + max(h, w) + int(abs(dy) + abs(dx)) + 2
+    pad = max(search, wide) + max(h, w) + int(abs(dy) + abs(dx)) + 2 + max(   # a list read off a bigger drawing
+        0, -t, -l, t + h - M.shape[0], l + w - M.shape[1])                     # than the frames: its box falls off
     Fp = np.pad(F, ((pad, pad), (pad, pad), (0, 0)))
     Mp = np.pad(M, pad)
     by, bx = round(dy), round(dx)
@@ -1944,10 +1953,13 @@ def _flood(m, y, x):
 def _eye_tones(spec, keys):
     """The codes of the eye colour and its near tones (under MARK_CONTRAST in every channel): a model redraws the
     eye in another dark (a Codex fighter's pupil, #3a1a14 on the drawing, is in no frame of its sheets), so a frame's
-    eye on the hair line is read by its tone, not its exact colour."""
-    if spec.eye is None:
+    eye on the hair line is read by its tone, not its exact colour. With no --eye, the eye colour the keep list was
+    written with (features() records it): the second run of a generated sheet's two runs names only the list, and
+    every kept eye was read lost in every frame of a Gemini boy's sheet."""
+    eye = spec.eye if spec.eye is not None else (spec.keep or {}).get("eye")
+    if eye is None:
         return set()
-    want = spec.rgb(spec.eye)
+    want = spec.rgb(eye)
     return {code for colour, code in keys.items() if _contrast(spec.rgb(colour)[:3], want[:3]) < MARK_CONTRAST}
 
 
@@ -2137,7 +2149,8 @@ def _held(loops, spec, found):
     total = sum(poses.values())
     gone = {f["id"]: 0 for f in marks}
     for line in kept({a: loops[a] for a in poses}, judge):
-        gone[line.detail["feature"]] += len(line.runs)
+        if getattr(line, "detail", None):
+            gone[line.detail["feature"]] += len(line.runs)
     return {k: 1 - v / total for k, v in gone.items()} if total else {}
 
 
@@ -2219,9 +2232,9 @@ def features(ref, spec, loops=None):
     feats = [{"id": i + 1, "name": "", "keep": k, **{n: v for n, v in f.items() if n not in ("patches", "seen")}}
              for i, (f, k) in enumerate(zip(found, keep))]
     out = {"size": [int(a.shape[1]), int(a.shape[0])], "anchor": [round(v, 2) for v in _anchor(a)],
-           "features": feats, "transient": [], "ticked": ticked}
-    if eye is None and loops:
-        held = _held(loops, spec, out)
+           "features": feats, "transient": [], "ticked": ticked, **({"eye": spec.eye} if spec.eye else {})}
+    if eye is None and loops and any(a not in spec.actions for a in loops):   # actions alone: no rest to vote,
+        held = _held(loops, spec, out)                                          # and every mark stays kept
         for f in feats:
             if f["kind"] == "mark":                       # a part keeps its own: seen when lost, or not judged
                 f["keep"] = held.get(f["id"], 0) >= LOST_HAVE
@@ -2239,9 +2252,10 @@ def read_keep(raw):
             box = [int(v) for v in f["box"]]
             if len(box) != 4 or box[2] < box[0] or box[3] < box[1] or f["kind"] not in ("mark", "piece", "part"):
                 raise ValueError
+            colour = f.get("colour")                      # normalised: "ffcc33" read raw was another colour
             feats.append({"id": f.get("id"), "name": str(f.get("name") or ""), "keep": bool(f.get("keep")),
-                          "kind": f["kind"], "box": box, "px": max(1, int(f["px"])), "colour": f.get("colour"),
-                          "blink": bool(f.get("blink"))})
+                          "kind": f["kind"], "box": box, "px": max(1, int(f["px"])),
+                          "colour": None if colour is None else hexcol(colour), "blink": bool(f.get("blink"))})
             if f["kind"] == "part":                       # a limb: its pixels on the drawing
                 cells = f["cells"] if isinstance(f["cells"], np.ndarray) else np.array(
                     [[int(y), int(x)] for y, x in f["cells"]], int).reshape(-1, 2)
@@ -2250,16 +2264,16 @@ def read_keep(raw):
                 feats[-1]["cells"] = cells
             if f.get("part"):                             # a joined mark's biggest part (_merged)
                 feats[-1]["part"] = max(1, int(f["part"]))
-            if f.get("context") and "rgb" in f["context"]:   # read already
+            if f.get("context") and isinstance(f["context"].get("rgb"), np.ndarray):   # read already
                 feats[-1]["context"] = f["context"]
             elif f.get("context"):                        # the surroundings it is followed by (features() writes it)
                 cbox = [int(v) for v in f["context"]["box"]]
                 rows = f["context"]["pixels"]
-                if len(cbox) != 4 or len(rows) != cbox[2] - cbox[0] + 1 or any(
-                        len(r) != cbox[3] - cbox[1] + 1 for r in rows):
+                if len(cbox) != 4 or cbox[2] < cbox[0] or cbox[3] < cbox[1] or len(rows) != cbox[2] - cbox[0] + 1                         or any(len(r) != cbox[3] - cbox[1] + 1 for r in rows):
                     raise ValueError
                 shown = np.array([[v is not None for v in r] for r in rows], bool)
-                rgb = np.array([[hexrgb(hexcol(v)) if v else (0, 0, 0) for v in r] for r in rows], int)
+                rgb = np.array([[hexrgb(hexcol(v)) if v else (0, 0, 0) for v in r] for r in rows], int).reshape(
+                    len(rows), cbox[3] - cbox[1] + 1, 3)
                 feats[-1]["context"] = {"box": cbox, "rgb": rgb, "shown": shown}
             if f["kind"] == "part":                       # each pixel's colour on the drawing, from its surroundings
                 ctx = feats[-1].get("context")
@@ -2288,7 +2302,20 @@ def read_keep(raw):
                          '[{"name", "box"}]}, as --features writes it') from None
     if len(anchor) != 2:
         raise ValueError("a keep list's anchor is [row, column]")
-    return {"anchor": anchor, "features": feats, "transient": transient}
+    out = {"anchor": anchor, "features": feats, "transient": transient}
+    if raw.get("size") is not None:                       # the drawing's [width, height] it was read off
+        try:
+            size = [int(v) for v in raw["size"]]
+        except (TypeError, ValueError):
+            size = []
+        if len(size) != 2 or min(size) <= 0:
+            raise ValueError("a keep list's size is [width, height] of the drawing it was read off")
+        out["size"] = size
+    if raw.get("eye"):                                    # the eye colour it was written with (features())
+        if not isinstance(raw["eye"], str):
+            raise ValueError(f"a keep list's eye is a colour #rrggbb, not {raw['eye']!r}")
+        out["eye"] = hexcol(raw["eye"])
+    return out
 
 
 def _transient_mask(a, keep, reach):
@@ -2330,13 +2357,24 @@ def kept(loops, spec):
     put it (_part_shows); a "piece" as a third of its px in its colour. Fault for each feature missing, naming the
     frames; a mark not at its place with a like mark up to KEEP_MOVED reaches off that the drawing does not draw
     there itself (_drawn_there) is named drawn off its place, and the fault holds "moved" (its frames) and "moves"
-    (each frame's mark pixels and the shift that puts it back) for the repair. A feature marked blink may be gone in one or two runs of poses (a blink). Unlike lostmark, no majority
-    is asked: the user said it stays."""
+    (each frame's mark pixels and the shift that puts it back) for the repair. A feature marked blink may be gone in
+    one or two runs of poses of BLINK_POSES poses at most each (a blink: lids closing, then shut); an eye gone 7 poses
+    of 8 in one run was let pass as a blink before. Unlike lostmark, no majority is asked: the user said it stays. A
+    kept eye needs the eye colour (--eye, or the keep list's "eye"): without it no mark reads as the eye, and one
+    fault says so in place of the eye named lost in every frame."""
     keep = spec.keep
     feats = [f for f in (keep or {}).get("features", []) if f["keep"]]
     out = []
     if not feats:
         return out
+    if spec.eye is None and not keep.get("eye") and any(f["blink"] for f in feats):
+        blind = [f for f in feats if f["blink"]]
+        feats = [f for f in feats if not f["blink"]]
+        out.append(f"keep: the keep list keeps the eye ({_and([f['name'] or 'feature ' + str(f['id']) for f in blind])})"
+                   f" but names no eye colour, so it cannot be looked for: give --eye, or write the list again with "
+                   f"--features --eye")
+        if not feats:
+            return out
     ar, ac = keep["anchor"]
     for a, frames in loops.items():
         if a in spec.actions:
@@ -2435,7 +2473,8 @@ def kept(loops, spec):
         for fi, gone in missing.items():
             f = feats[fi]
             times = sum(1 for i in gone if (i - 1) % len(runs) not in gone)
-            if not gone or (f["blink"] and times < LOST_RUNS and len(gone) < len(runs)):
+            if not gone or (f["blink"] and times < LOST_RUNS and len(gone) < len(runs)
+                            and _longest_run(gone, len(runs)) <= BLINK_POSES):
                 continue
             name = f["name"] or f"feature {f['id']}"
             off = [i for i in gone if i in moved[fi]]
@@ -2459,6 +2498,21 @@ def kept(loops, spec):
                                   kind=f["kind"], box=f["box"], moved=[v["frame"] for v in moves], moves=moves,
                                   **({"posed": True} if posed else {})))
     return out
+
+
+def _longest_run(idx, n):
+    """The most of idx (pose indices of a loop of n) that follow each other, round the loop's seam too."""
+    idx = set(idx)
+    if len(idx) >= n:
+        return n
+    best = 0
+    for i in idx:
+        if (i - 1) % n not in idx:                        # a run starts here
+            k = 0
+            while (i + k) % n in idx:
+                k += 1
+            best = max(best, k)
+    return best
 
 
 def _gap_runs(p, ink):
@@ -2873,6 +2927,13 @@ def _eq(p, q):
     return np.array_equal(p, q) if isinstance(p, np.ndarray) else p == q
 
 
+def _without(frames, colours):
+    """frames (rows of colours) with the given colours (effects, shadow) made air; the frames themselves when none."""
+    if not colours:
+        return frames
+    return [[[None if v in colours else v for v in r] for r in f] for f in frames]
+
+
 def _same_runs(frames):
     """Cyclic runs of identical frames: [(first frame, length)], starting at a change; [(0, n)] when all alike."""
     n = len(frames)
@@ -3173,7 +3234,7 @@ def seam(loops, spec, warns):
     A warning only."""
     for a, frames in loops.items():
         n = len(frames)
-        runs = _same_runs(frames)
+        runs = _same_runs(_without(frames, spec.effects | spec.shadow))   # a spark is no new pose
         inner = [ln for k0, ln in runs if k0 + ln <= n]
         cross = [ln for k0, ln in runs if k0 + ln > n]
         if len(inner) >= 3 and cross and len(set(inner)) == 1 and cross[0] > inner[0]:
@@ -3321,7 +3382,7 @@ def gait(loops, spec, warns):
         if k != 2 and max((v for i, v in enumerate(s) if i != k - 1), default=0.0) < GAIT_CLEAR * s[k - 1]:
             warns.append(f"warn: gait: {a} the body bobs {k} time(s) a loop: a two-step walk rises and sinks twice, "
                          f"once a step")
-    poses = len(_same_runs(frames))
+    poses = len(_same_runs(_without(frames, spec.effects | spec.shadow)))   # a spark is no new pose
     if poses > 1 and poses % 2:
         warns.append(f"warn: gait: {a} has {poses} poses, an odd number: the two steps cannot mirror each other")
     return []
@@ -3518,7 +3579,8 @@ def orphans(loops, spec, warns):
             if base_v in sk or any(seq[k] in sk for k in off) or not all(om[k][y, x] for k in off):
                 continue
             ring = [(y + dy, x + dx) for dy, dx in _N8 if 0 <= y + dy < h and 0 <= x + dx < w]
-            before = (off[0] - 1) % n
+            first = off[1] if len(off) == 2 and (off[0] - off[1]) % n == 1 else off[0]   # [0, n-1] starts at n-1
+            before = (first - 1) % n
             if any(A[k][q] != A[before][q] for k in off for q in ring):
                 continue                                  # something moves past it: a resample, not a speck
             L = spec.lum(inv[int(seq[off[0]])])
@@ -4048,7 +4110,8 @@ def _img(f, rgb, Z, bg=(74, 66, 84)):
 def features_png(ref, found, path, rgb=hexrgb):
     """The keep list's candidates on the approved drawing, numbered: kept ones boxed green, the others orange."""
     w, h = _frame_size(ref)
-    Z = max(4, min(16, 640 // max(w, h)))
+    Z = max(1, min(max(4, min(16, 640 // max(w, h))), MAX_PREVIEW_SIDE // max(w, h)))
+    _preview_size(w * Z, h * Z)
     im = _img(ref, rgb, Z).convert("RGB")
     d, font = ImageDraw.Draw(im), _preview_font()
     for f in found["features"]:
@@ -4097,8 +4160,16 @@ def fault_frames(lines, loops):
             for k in map(int, re.findall(r"\bframe (\d+)", tail)):
                 if k < n:
                     ks.add(k)
-                    if line.lstrip().startswith(("jump:", "snap:")):
+                    if line.lstrip().removeprefix("warn: ").startswith(("jump:", "snap:")):
                         ks.add((k + 1) % n)
+            for k, k1 in ((int(u), int(v)) for u, v in re.findall(r"\bframes (\d+)-(\d+)", tail)):   # skate
+                if k < n and k1 < n:
+                    ks.update((k + i) % n for i in range((k1 - k) % n + 1))
+            for k in map(int, re.findall(r"->\[(\d+)\]", tail)):   # split: a pose change's second pose
+                if k < n:
+                    ks.add(k)
+            for group in re.findall(r"\bin frames \[([\d, ]+)\]", tail):   # blend: a colour's frames
+                ks.update(k for k in map(int, re.findall(r"\d+", group)) if k < n)
     return out
 
 
@@ -4529,8 +4600,9 @@ def main(argv):
             vals = got.get(name, [])
             return vals if many else (vals[-1] if vals else default)
 
-        def cols(s):
-            return {hexcol(c) for c in s.split(",") if c.strip()} if s else set()
+        def cols(name):                                   # every value given, repeated or comma-joined: a second
+            return {hexcol(c) for v in opt(name, many=True) for c in v.split(",") if c.strip()}   # --ink added to
+                                                                                                  # the first
 
         def count(name):
             v = opt(name)
@@ -4650,7 +4722,14 @@ def main(argv):
                     keep = read_keep(json.load(fh))
             except json.JSONDecodeError:
                 raise ValueError(f"--keep {opt('--keep')} is not JSON") from None
+            if ref is not None and keep.get("size") and keep["size"] != [len(ref[0]), len(ref)]:
+                raise ValueError(f"--keep {opt('--keep')} was read off a drawing of {keep['size'][0]}x"
+                                 f"{keep['size'][1]}, and --ref is {len(ref[0])}x{len(ref)}: write the list again "
+                                 f"with --features off this drawing")
         eye = opt("--eye")
+        for o in ("--eye", "--eye-at"):
+            if opt(o) is not None and not opt(o).strip():
+                raise ValueError(f"{o} needs a value, not an empty one")
         eye_at = None
         if opt("--eye-at"):
             try:
@@ -4661,13 +4740,13 @@ def main(argv):
             if not eye:
                 raise ValueError("--eye-at needs --eye: it says which piece of the eye colour is the eye")
             eye_at = (ex, ey)
-        spec = Spec(ink=cols(opt("--ink")) or None, shadow=cols(opt("--shadow")), effects=cols(opt("--effects")),
+        spec = Spec(ink=cols("--ink") or None, shadow=cols("--shadow"), effects=cols("--effects"),
                     eye=hexcol(eye) if eye else None, flier="--flier" in got, idle=opt("--idle", "idle"),
                     move=opt("--move", "move"), allow=allow, glows_eye=opt("--glows-eye", many=True),
                     gait="--legless" not in got, fps=fps, facing=facing, actions=actions, speed=speed,
-                    parts=part_strips, squash=cols(opt("--squash")),
+                    parts=part_strips, squash=cols("--squash"),
                     palette={v for r in pal for v in r if v is not None} if pal else None,
-                    glow=cols(opt("--glow")), ref=ref, marks=sorted(cols(opt("--mark"))),
+                    glow=cols("--glow"), ref=ref, marks=sorted(cols("--mark")),
                     sheets=opt("--sheet", many=True), min_rate=min_rate, style=style, spots=spot_groups,
                     eye_at=eye_at, keep=keep)
         name = opt("--name", "anim")
@@ -4680,8 +4759,9 @@ def main(argv):
         if json_path is not None and any(os.path.exists(src) and os.path.samefile(json_path, src) for src in sources
                                          if os.path.exists(json_path)):
             raise ValueError(f"--json {json_path} is one of the inputs")
-        if "--features" in got:
-            folder = opt("--out", ".")
+        if "--features" in got:                           # into anim-previews when --out is a frame folder, as the
+            os.makedirs(opt("--out", "."), exist_ok=True)   # check's pictures: a picture among the frames was read
+            folder = _preview_folder(opt("--out", "."), name, sources)   # as a frame next run
             os.makedirs(folder, exist_ok=True)
             targets = [os.path.join(folder, f"{name}_features.{ext}") for ext in ("json", "png")]
             for t in targets:
@@ -4702,6 +4782,9 @@ def main(argv):
             print(f"list: {targets[0]}  picture: {targets[1]}")
             return 0
         out = None if "--no-preview" in got else _preview_folder(opt("--out", "."), name, sources)
+        if out is not None and json_path is not None and os.path.normcase(os.path.realpath(json_path)) ==                 os.path.normcase(os.path.realpath(os.path.join(out, f"{name}_check.json"))):
+            raise ValueError(f"--json {json_path} is where the pictures' list goes: name it otherwise "
+                             f"(for example {name}_findings.json)")
         square = not frame and not frames and any(_wide_strip(src) for src in srcs.values())
     except (ValueError, OSError, Image.DecompressionBombError) as e:
         print(f"error: {e}  (--help lists the options)", file=sys.stderr)

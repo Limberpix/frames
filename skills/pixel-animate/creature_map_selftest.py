@@ -14,6 +14,7 @@ from pathlib import Path
 import sys
 import tempfile
 
+import numpy as np
 from PIL import Image, ImageChops, ImageDraw
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -198,6 +199,18 @@ def run():
             case(f"pixel walker x{scale}: runs (its plan is not judged)", bool(res["plan"]), res["plan"])
         except Exception as e:                            # noqa: BLE001 (any crash is the failure)
             case(f"pixel walker x{scale}: runs (its plan is not judged)", False, repr(e))
+    peak = np.zeros((4, 7), bool)                         # an inverted V of single pixels: the start is its peak
+    for x in range(7):
+        peak[abs(x - 3), x] = True
+    traced = cm.outline(peak)
+    case("outline: a 1-px peak is traced down both arms", set(traced) == set(zip(*np.nonzero(peak.T)))
+         and len(traced) == 12, traced)
+    crumb = np.zeros((12, 12), bool)                      # a crumb at the top left, the piece below it larger
+    crumb[0, 0] = True
+    crumb[4:10, 3:11] = True
+    traced = cm.outline(crumb)
+    case("outline: traces the largest piece, not the top-left one", (0, 0) not in traced and len(traced) == 24,
+         traced[:4])
     cli(case)
     print("selftest:", "all hold" if ok else "FAILED")
     return ok
@@ -220,6 +233,8 @@ def cli(case):
         bad = [run_main([src, "--eye", "#ffc82"])[0], run_main([src, "--eye-at", "3"])[0],
                run_main([src, "--bogus"])[0], run_main([os.path.join(tmp, "none.png")])[0]]
         case("cli: bad --eye, --eye-at, option, file exit 2", bad == [2, 2, 2, 2], bad)
+        empty = [run_main([src, "--eye-at", v, "--out", out])[0] for v in ("", " ")]
+        case("cli: an empty --eye-at exits 2, not ignored", empty == [2, 2], empty)
         lo = run_main([src, "--eye", EYEHEX, "--out", out, "--name", "lo"])
         up = run_main([src, "--eye", EYEHEX.upper().lstrip("#"), "--out", out, "--name", "lo"])
         same = lo[0] == up[0] == 0 and lo[1].split("map:")[0] == up[1].split("map:")[0]

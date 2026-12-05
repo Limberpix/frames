@@ -55,8 +55,8 @@ whose bone ended up in another part's ground (the bone strays over a neighbour),
 its bone, an eye point (points.eye) that falls outside every head part (kind head, face or skull: the head's bone
 may miss the skull), and figure pixels no part reached. Fix those bones and run again.
 Exit code: 0 a clean cut (or the grid written), 1 a cut with CHECK lines, 2 a usage error (a landmarks file not in
-the form above, its part named: a bone missing or empty, a point that is not two numbers, a parent naming no
-other part, an eye that is not two numbers or null)."""
+the form above, its part named: a bone missing or empty, a point that is not two numbers or lies far off the
+drawing, a parent naming no other part, an eye that is not two numbers or null)."""
 import heapq
 import json
 import math
@@ -96,6 +96,9 @@ JOINT_COST = 200.0                                        # a part's cost of a p
 JOINT_SLACK = 1.5                                         # working px of give either side of a joint's line
 SNAP = 8                                                  # a bone point off the figure moves to it, within this many
                                                           # working pixels (a rough point at the edge of a thin bow)
+REACH = 4                                                 # a bone point farther off the drawing than this many times
+                                                          # its longer side is a typo (1e12), and walking a bone to it
+                                                          # would take hours: refused
 PALETTE = [(255, 99, 132), (54, 162, 235), (255, 206, 86), (75, 192, 120), (153, 102, 255), (255, 159, 64),
            (0, 200, 200), (240, 80, 220), (160, 220, 60), (230, 120, 90), (120, 160, 255), (250, 240, 120),
            (90, 230, 170), (200, 140, 255), (255, 140, 180), (140, 200, 220), (220, 180, 100), (100, 120, 220)]
@@ -507,9 +510,10 @@ def adopt(label, mask):
 
 
 def _grow(m, n, shrink=False):
-    """m eroded (shrink) or dilated n times by its 8 neighbours."""
+    """m eroded (shrink) or dilated n times by its 8 neighbours. Off the canvas is background either way: padded
+    with true, a dilation would make every pixel by the canvas's edge bulk, and a strip there never moved."""
     for _ in range(n):
-        p = np.pad(m, 1, constant_values=not shrink)
+        p = np.pad(m, 1, constant_values=False)
         nb = [p[1 + dy:p.shape[0] - 1 + dy, 1 + dx:p.shape[1] - 1 + dx] for dy in (-1, 0, 1) for dx in (-1, 0, 1)]
         m = np.logical_and.reduce(nb) if shrink else np.logical_or.reduce(nb)
     return m
@@ -592,11 +596,17 @@ def outline(sel):
     m = np.zeros(sel.shape, bool)
     for x, y in ps[0]:
         m[y, x] = True
+    return _moore(m)
+
+
+def _moore(m):
+    """The boundary of the 8-connected piece holding m's top pixel (the leftmost of the top row), traced (Moore
+    neighbourhood), as a closed list of (x, y): a pixel on a 1-px line is listed once for each side passed."""
     m = np.pad(m, 1)
     ys, xs = np.nonzero(m)
     start = (xs[np.argmin(ys * 10 ** 6 + xs)], ys.min())
     dirs = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1)]
-    out, cur, back = [start], start, 4
+    out, cur, back, first = [start], start, 4, None
     for _ in range(8 * m.sum() + 8):
         for i in range(8):
             d = (back + 1 + i) % 8
@@ -606,7 +616,12 @@ def outline(sel):
                 break
         else:
             break
-        if cur == start:
+        # Jacob's stop: done when the first step is taken again. Stopping on the start pixel alone ends a 1-px
+        # peak (an inverted V of single pixels) after one arm, as the trace passes the start between the two arms.
+        if first is None:
+            first = (cur, back)
+        elif (cur, back) == first:
+            out.pop()                                     # the start again, which the list holds first
             break
         out.append(cur)
     return [(x - 1, y - 1) for x, y in out]
@@ -626,6 +641,9 @@ def simplify(pts, eps):
 
 
 def analyse(im, marks):
+    far = _far_point(marks, im.size)
+    if far is not None:
+        raise ValueError(far)
     k, mask, lab, full = load(im)
     original = marks["parts"]
     oriented = {}
@@ -842,11 +860,25 @@ def _xy(p):
             and all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in p))
 
 
-def check_marks(marks):
+def _far_point(marks, size):
+    """The message for the first bone point more than REACH times the drawing's longer side off it, or None."""
+    W, H = size
+    lim = REACH * max(W, H, 1)
+    for n, spec in marks["parts"].items():
+        for q in spec["bone"]:
+            if q is not None and not (-lim <= q[0] <= W + lim and -lim <= q[1] <= H + lim):
+                return (f"part {n!r}: the bone point {q!r} lies far off the {W}x{H} drawing (more than {REACH} times "
+                        "its size): a typo?")
+    return None
+
+
+def check_marks(marks, size=None):
     """ValueError, naming the part, for a landmarks file the cut would crash on or read wrong: a part that is not an
     object, a bone that is not a list or holds no point once its nulls are left out, a point that is not two
     numbers, a kind that is not text, a parent that names no other part (a typo would silently drop its joint
-    fence), and a points.eye that is not two numbers or null. A part of more than 4 points is allowed."""
+    fence), and a points.eye that is not two numbers or null. Given the drawing's size (W, H), also a bone point
+    far off the drawing (_far_point), which the cut would spend hours walking to. A part of more than 4 points is
+    allowed."""
     parts = marks["parts"]
     for n, spec in parts.items():
         if not isinstance(spec, dict):
@@ -879,6 +911,9 @@ def check_marks(marks):
         raise ValueError('"points" must be an object')
     if points.get("eye") is not None and not _xy(points["eye"]):
         raise ValueError(f'"points": the eye {points["eye"]!r} is not two numbers or null')
+    far = _far_point(marks, size) if size is not None else None
+    if far is not None:
+        raise ValueError(far)
 
 
 def _replace_manifest(pending, target):
@@ -965,11 +1000,11 @@ def main(argv):
     except (ValueError, OSError, Image.DecompressionBombError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
-    if grid_only:
-        p = os.path.join(out, f"{name}_grid.png")
+    if grid_only:                                         # the same folder as a cut's (--out "" is this folder)
+        p = os.path.join(folder, f"{name}_grid.png")
         try:
-            os.makedirs(out, exist_ok=True)
-            with tempfile.TemporaryDirectory(dir=out) as stage:
+            os.makedirs(folder, exist_ok=True)
+            with tempfile.TemporaryDirectory(dir=folder) as stage:
                 ready = os.path.join(stage, os.path.basename(p))
                 grid(im, ready, int(step))
                 os.replace(ready, p)
@@ -983,7 +1018,7 @@ def main(argv):
             marks = json.load(fh)
         if not isinstance(marks, dict) or not isinstance(marks.get("parts"), dict) or not marks["parts"]:
             raise ValueError('no "parts" in it')
-        check_marks(marks)
+        check_marks(marks, im.size)
     except (ValueError, OSError) as e:
         print(f"error: {pos[1]}: not a landmarks file ({e})", file=sys.stderr)
         return 2

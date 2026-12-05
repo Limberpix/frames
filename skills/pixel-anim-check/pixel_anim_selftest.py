@@ -396,6 +396,7 @@ def run(verbose=False):
     ok &= edge_band()
     ok &= redrawn_cases()
     ok &= audit_structure(walker, flier)
+    ok &= repaired_audit(walker)
     ok &= audit_readouts(walker)
     ok &= open_ends()
     cases += later_cases()
@@ -2143,6 +2144,159 @@ def cli(walker):
     case("a held pose's fault names every frame of it", held == {"move": {6, 7}, "idle": {22, 23, 0, 1}}, held)
     return ok
 
+
+
+def repaired_audit(walker):
+    """Faults an outside audit found, each held: a keep list carries the eye colour it was written with, so a run
+    naming only the list reads the eyes; a list naming none says so once; an eye shut for most of the loop is no
+    blink; a list's surroundings lying past the frames' edge do not crash; planted's home is the pose holding frame
+    0; reshape counts a face pushed off the frame; a spark moving on held poses is no new pose; an action's held
+    wind-up keeps its follow-through; fault_frames reads skate's, snap's, split's and blend's frames; a speck across
+    the seam is judged against the frame before it; --features into a frame folder and --json onto the pictures'
+    list are kept apart."""
+    ok = True
+
+    def case(name, cond, got):
+        nonlocal ok
+        print(f"audit    {name:56s} {'ok' if cond else 'WRONG'}" + ("" if cond else f"  ({got})"))
+        ok &= bool(cond)
+
+    n = 10
+    found = pac.features(face_frame(0, n), pac.Spec(eye=EYE, fps=10, style="redrawn"))
+    case("a keep list records the eye colour", found.get("eye") == EYE, found.get("eye"))
+    blind = pac.Spec(fps=10, style="redrawn", keep=found)          # no --eye: the list's own is used
+    clean = [face_frame(k, n) for k in range(n)]
+    lines = [x for x in pac.check({"idle": clean}, blind) if x.startswith("keep:")]
+    case("with no --eye the kept eyes are read by the list's colour", not lines, lines)
+    old = {k: v for k, v in found.items() if k != "eye"}
+    lines = [x for x in pac.check({"idle": clean}, pac.Spec(fps=10, style="redrawn", keep=old))
+             if x.startswith("keep:")]
+    case("a list without it says so once, not lost in every frame", len(lines) == 1 and "names no eye colour"
+         in lines[0], lines)
+
+    def kept_lines(frames):
+        got = pac.check({"idle": frames}, pac.Spec(eye=EYE, fps=10, style="redrawn", keep=found, glows_eye={"idle"}))
+        return pac.fault_frames([x for x in got if x.startswith("keep:")], {"idle": frames}).get("idle", set())
+    where = kept_lines([face_frame(k, n, eyes=k not in range(2, 8)) for k in range(n)])
+    case("eyes shut 6 poses running are named, not a blink", where == set(range(2, 8)), sorted(where))
+    where = kept_lines([face_frame(k, n, eyes=k not in (4, 5)) for k in range(n)])
+    case("eyes shut 2 poses running pass as a blink", not where, sorted(where))
+
+    raw = json.loads(json.dumps(found, default=lambda v: v.tolist()))
+    raw["features"][0]["colour"] = raw["features"][0]["colour"].lstrip("#").upper()
+    got = pac.read_keep(raw)
+    case("a list's colour without its # is read as that colour", got["features"][0]["colour"]
+         == found["features"][0]["colour"] and got["eye"] == EYE and got["size"] == found["size"], got["features"][0])
+    bad = copy.deepcopy(raw)
+    ctx = next(f for f in bad["features"] if f.get("context"))["context"]
+    ctx["box"] = [ctx["box"][2], ctx["box"][1], ctx["box"][0], ctx["box"][3]]
+    try:
+        pac.read_keep(bad)
+        refused = False
+    except ValueError:
+        refused = True
+    case("a list with a context box upside down is refused", refused, bad["features"][0])
+    far = copy.deepcopy(raw)                              # read off a drawing far taller than the frames
+    for f in far["features"]:
+        f["box"][0] += 80
+        f["box"][2] += 80
+        if f.get("context"):
+            f["context"]["box"][0] += 80
+            f["context"]["box"][2] += 80
+    far["anchor"] = [0, far["anchor"][1]]
+    try:
+        pac.check({"idle": clean}, pac.Spec(eye=EYE, fps=10, style="redrawn", keep=far))
+        crashed = None
+    except ValueError as e:
+        crashed = str(e)
+    case("a list whose surroundings lie past the frames does not crash", crashed is None, crashed)
+
+    rest = walker["idle"][0]                              # planted: frame 0 repeated at the end
+    nod = copy.deepcopy(rest)
+    y, x = next((y, x) for y, r in enumerate(nod) for x, v in enumerate(r) if v == FUR)
+    nod[y][x] = BELLY
+    loop = [rest, _sx(rest, 3), nod, rest]
+    lines = [x for x in pac.planted({"idle": loop}, pac.Spec(eye=EYE)) if x.startswith("planted:")]
+    where = pac.fault_frames(lines, {"idle": loop}).get("idle", set())
+    case("planted holds frame 0's feet when the last frame repeats it", where == {1}, (sorted(where), lines))
+
+    def face(scramble, top):                              # reshape: a face redrawn at the frame's top
+        rnd = random.Random(1)
+        g = [[None] * 20 for _ in range(24)]
+        for y in range(top, top + 14):
+            for x in range(2, 18):
+                g[y][x] = INK if y in (top, top + 13) or x in (2, 17) else FUR
+        if scramble:
+            for y in range(top, top + 6):
+                for x in range(10, 18):
+                    g[y][x] = rnd.choice([None, INK, FUR, BELLY])
+        g[top + 1][14] = EYE
+        return g
+    warns = []
+    with patch.object(pac, "RESHAPE", -1):
+        pac.reshape({"attack": [face(False, 0), face(True, 0)]}, pac.Spec(eye=EYE), warns)
+    case("reshape reads a face redrawn at the frame's top", warns and "mean 0.000" not in warns[0], warns)
+
+    A, B = face(False, 4), face(True, 4)
+    spark = lambda g: [[SPARK if (y, x) == (1, 1) else v for x, v in enumerate(r)] for y, r in enumerate(g)]   # noqa
+    plain, sparked = [], []
+    for frames, into in (([A, A, B, B], plain), ([A, spark(A), B, spark(B)], sparked)):
+        with patch.object(pac, "RESHAPE", -1):
+            into.extend(pac.reshape({"idle": frames}, pac.Spec(eye=EYE, effects={SPARK}), []))
+    case("a spark moving on held poses is no new pose (reshape)", plain and sparked and plain[0].split("(mean")[1][:6]
+         == sparked[0].split("(mean")[1][:6], (plain, sparked))
+
+    def box(k):
+        g = [[None] * 60 for _ in range(20)]
+        for y in range(4, 16):
+            for x in range(2 + 3 * k, 12 + 3 * k):
+                g[y][x] = INK if y in (4, 15) or x in (2 + 3 * k, 11 + 3 * k) else FUR
+        return g
+    act = [box(k) for k, hold in enumerate([3, 2, 1, 1, 1]) for _ in range(hold)]
+    lines = [x for x in pac.cadence({"atk": act}, pac.Spec(fps=12, actions={"atk": ("other", "up")}))
+             if x.startswith("choppy")]
+    case("an action's wind-up held a third of it keeps its follow-through", not lines, lines)
+
+    loops = {"idle": [rest] * 8}
+    named = [pac.fault_frames([line], loops).get("idle", set()) for line in (
+        "warn: skate: idle a planted foot slides 2 px forward (frames 4-5; 1 slide(s)): a planted foot",
+        "warn: snap: idle stands dead still 3 frames, then changes 40% of the figure at once (frame 3, score 1.2)",
+        "warn: split: idle 2 pose change(s) move the torso (first idle[0]->idle[2], the topline at column 5: +1 px "
+        "behind it, +0 px from it on; idle[0]->[2] col 5, idle[4]->[6] col 5): the torso",
+        "warn: blend: idle 1 rare colour(s) lie between the tones round them (#abcdef in frames [1, 2]): a")]
+    case("fault_frames reads skate's, snap's, split's and blend's frames", named == [{4, 5}, {3, 4}, {0, 2, 4, 6},
+                                                                                       {1, 2}], named)
+
+    def speck_loop(at):
+        out = []
+        for k in range(6):
+            g = [[None] * 16 for _ in range(16)]
+            for y in range(2, 14):
+                for x in range(2, 14):
+                    g[y][x] = "#202020" if y in (2, 13) or x in (2, 13) else "#c87830"
+            if k in at:                                   # a white pixel, and a neighbour changing with it:
+                g[7][7], g[6][7] = "#ffffff", "#a05a20"   # something moving past, no speck
+            out.append(g)
+        return out
+    w = []
+    pac.orphans({"idle": speck_loop((5, 0))}, pac.Spec(), w)
+    case("a speck across the seam is judged against the frame before it", not [x for x in w if "speck" in x], w)
+
+    with tempfile.TemporaryDirectory() as d:
+        frames_dir = os.path.join(d, "frames")
+        os.makedirs(frames_dir)
+        for k, f in enumerate(clean[:3]):
+            _strip([f], os.path.join(frames_dir, f"{k}.png"))
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            code = pac.main(["--loop", f"idle={frames_dir}", "--features", "--eye", EYE, "--out", frames_dir,
+                             "--name", "x"])
+            json_code = pac.main(["--loop", f"idle={frames_dir}", "--out", d, "--name", "x", "--json",
+                                  os.path.join(d, "x_check.json")])
+        moved = os.path.isfile(os.path.join(frames_dir, "anim-previews", "x_features.png"))
+        case("--features into a frame folder goes to anim-previews", code == 0 and moved and not os.path.exists(
+            os.path.join(frames_dir, "x_features.png")), (code, os.listdir(frames_dir)))
+        case("--json onto the pictures' list is a usage error", json_code == 2, json_code)
+    return ok
 
 if __name__ == "__main__":
     out = sys.argv[sys.argv.index("--sheets") + 1] if "--sheets" in sys.argv else None

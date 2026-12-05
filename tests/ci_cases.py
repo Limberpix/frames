@@ -89,13 +89,15 @@ def recoloured_near(frame, mark):
 
 
 def lower(frame, mark):
-    """The mark drawn a pixel lower, its old place painted over with its patch's colour."""
+    """The mark drawn a pixel lower, its old place painted over with its patch's colour. A row of it on the frame's
+    foot has no row below: it is painted over only."""
     own = [tuple(q) for q in mark["pixels"]]
     fill, colours = _fill(frame, set(own)), {q: frame[q[0]][q[1]] for q in own}
     for y, x in own:
         frame[y][x] = fill
     for (y, x), c in colours.items():
-        frame[y + 1][x] = c
+        if y + 1 < len(frame):
+            frame[y + 1][x] = c
 
 
 def wider(frame, mark):
