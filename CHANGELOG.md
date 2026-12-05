@@ -87,6 +87,9 @@ All notable changes to this project are listed here. The format follows
 
 ### Changed
 
+- README: the two skills are shown one under the other, each picture at the page's full width. Side by side in a
+  table GitHub drew `faults.png` at 391 of its 1352 px, and its words at 4 px. `make_gallery.py` draws the faults'
+  words a size larger (`T=3`), so they read at the about 800 px a README shows it.
 - docs/usage.md: the showcase table had frame counts and a frame height the strips no longer have (beast 60/32/40 at
   93x52, bird 72/32/54, lizard 60/32/34); the "not yet published" note is gone.
 

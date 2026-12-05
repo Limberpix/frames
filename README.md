@@ -80,28 +80,29 @@ the marks lost before the repair went from 68 to 14, and the design held on ever
 
 ## 🧩 Two skills
 
-<table>
-  <tr>
-    <th width="50%"><a href="skills/pixel-anim-check/SKILL.md">pixel-anim-check</a></th>
-    <th width="50%"><a href="skills/pixel-animate/SKILL.md">pixel-animate</a></th>
-  </tr>
-  <tr>
-    <td><img src="docs/img/gallery/faults.png" alt="Four faults pixel-anim-check names, each shown as the pose as drawn and broken, with the line the check printed"></td>
-    <td><img src="docs/img/gallery/workflow.gif" alt="The wolf's drawing and rig at rest, then the same rig moving in sync with the finished walk"></td>
-  </tr>
-  <tr>
-    <td>Find and repair what a generated sheet loses, and check any sprite loop: specks, a lost eye, open outlines, pops, shimmer, sliding feet. A contact sheet and a GIF with every run.</td>
-    <td>Animate a side-view creature from one approved drawing: cut it into parts along its own edges and pose them over an idle, a move and an attack.</td>
-  </tr>
-  <tr>
-    <td><code>sheet_prompt.py</code> · <code>fix_sheet.py</code> · <code>prepare_sheet.py</code> · <code>repair_sheet.py</code> · <code>pixel_anim_check.py</code></td>
-    <td><code>body_parts.py</code> · <code>shrink.py</code> · <code>creature_map.py</code></td>
-  </tr>
-  <tr>
-    <td><i>"Fix this idle sheet ChatGPT drew"</i></td>
-    <td><i>"Animate this fox's idle and walk from fox.png"</i></td>
-  </tr>
-</table>
+### [pixel-anim-check](skills/pixel-anim-check/SKILL.md)
+
+Find and repair what a generated sheet loses, and check any sprite loop: specks, a lost eye, open outlines, pops,
+shimmer, sliding feet. A contact sheet and a GIF with every run.
+
+<p align="center">
+  <img src="docs/img/gallery/faults.png" width="100%" alt="Four faults pixel-anim-check names, each shown as the pose as drawn and broken, with the line the check printed">
+</p>
+
+**Scripts:** `sheet_prompt.py` · `fix_sheet.py` · `prepare_sheet.py` · `repair_sheet.py` · `pixel_anim_check.py`<br>
+**Ask:** *"Fix this idle sheet ChatGPT drew"*
+
+### [pixel-animate](skills/pixel-animate/SKILL.md)
+
+Animate a side-view creature from one approved drawing: cut it into parts along its own edges and pose them over an
+idle, a move and an attack.
+
+<p align="center">
+  <img src="docs/img/gallery/workflow.gif" width="100%" alt="The wolf's drawing and rig at rest, then the same rig moving in sync with the finished walk, then a walk frame shifted sideways and the check naming it">
+</p>
+
+**Scripts:** `body_parts.py` · `shrink.py` · `creature_map.py`<br>
+**Ask:** *"Animate this fox's idle and walk from fox.png"*
 
 <details>
 <summary><b>Everything the check looks for</b></summary>

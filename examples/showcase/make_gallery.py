@@ -230,7 +230,8 @@ def wrap(text, n):
     return out + [line]
 
 
-def faults_png(path, S=3):
+def faults_png(path, S=3, T=3):
+    """T is the words' scale: 3 reads at the width a README shows the picture (about 800 px, half its own)."""
     key, c = "beast", ms.CREATURES["beast"]
     clean = ms.loops(key)
     sp = ms.spec(key)
@@ -243,7 +244,8 @@ def faults_png(path, S=3):
     tw, th = (x1 - x0 + 2 * pad) * S, (y1 - y0 + 2 * pad) * S
     M, gap, col_gap = 48, 16, 48
     cw = 2 * tw + gap                                       # a case's width: the pose as drawn, the pose broken
-    chars = (cw - 36) // (pixfont.CELL_W * 2)
+    pad_t, pitch = 22, 12 * T                             # the terminal panel's inset and line pitch
+    chars = (cw - 2 * pad_t) // (pixfont.CELL_W * T)
     built = []
     for title, kind, breaker in CASES:
         L = _copy(clean)
@@ -259,8 +261,10 @@ def faults_png(path, S=3):
         if len(rest) > 2:
             lines[-1] = lines[-1][:chars - 8].rstrip() + " ..."
         built.append((title, kind, loop, k, L, lines, len(faults)))
-    term_h = max(st.terminal([[("x", st.TEXT)]] * (1 + len(b[5])), 10, scale=2, pad=18, pitch=24).height for b in built)
-    row_h = 54 + th + 40 + term_h + 44
+    pill = 7 * T + 20
+    term_h = max(st.terminal([[("x", st.TEXT)]] * (1 + len(b[5])), 10, scale=T, pad=pad_t, pitch=pitch).height
+                 for b in built)
+    row_h = pill + 20 + th + 14 + 9 * T + 14 + term_h + 44
     W = 2 * M + 2 * cw + col_gap
     H = st.TOP + 2 * row_h
     im = st.card(W, H)
@@ -268,16 +272,16 @@ def faults_png(path, S=3):
     d = ImageDraw.Draw(im)
     for i, (title, kind, loop, k, L, lines, n_faults) in enumerate(built):
         x, y = M + (i % 2) * (cw + col_gap), st.TOP + (i // 2) * row_h
-        pw = pixfont.width(title, 2) + 28
-        d.rounded_rectangle((x, y, x + pw, y + 34), 17, fill=st.RED)
-        st.put(im, x + pw / 2, y + 17, title, st.BG, 2, centre=True)
-        y += 54
+        pw = pixfont.width(title, T) + 28
+        d.rounded_rectangle((x, y, x + pw, y + pill), pill // 2, fill=st.RED)
+        st.put(im, x + pw / 2, y + pill / 2, title, st.BG, T, centre=True)
+        y += pill + 20
         a, b = ms.rgba(clean[loop][k]), ms.rgba(L[loop][k])
         for j, (arr, label, colr) in enumerate(((a, f"{loop} {k}, as drawn", st.MUTED), (b, "broken", st.RED))):
             t = rounded(ms.up(tile(arr[y0:y1, x0:x1], pad), S))
             tx = x + j * (tw + gap)
             im.alpha_composite(t, (tx, y))
-            st.put(im, tx + tw / 2, y + th + 20, label, colr, 2, centre=True)
+            st.put(im, tx + tw / 2, y + th + 14 + 9 * T / 2, label, colr, T, centre=True)
             if j == 1:
                 d.rounded_rectangle((tx - 5, y - 5, tx + tw + 4, y + th + 4), 18, outline=st.RED, width=3)
                 ch = (a != b).any(-1)[y0:y1, x0:x1]
@@ -287,11 +291,11 @@ def faults_png(path, S=3):
                     ey = y + (pad + (cy.min() + cy.max() + 1) / 2) * S
                     r = (max(cx.max() - cx.min(), cy.max() - cy.min()) / 2 + 4) * S
                     d.ellipse((ex - r, ey - r, ex + r, ey + r), outline=st.RED, width=3)
-        y += th + 40
+        y += th + 14 + 9 * T + 14
         runs = [[(f"{key}: {n_faults} fault(s)", st.TEXT), (">exit 1", st.RED)], [("  " + kind + ":", st.RED)]]
         runs[1].append((" " + lines[0], st.TEXT))
         runs += [[("    " + ln, st.TEXT)] for ln in lines[1:]]
-        term = st.terminal(runs, cw, scale=2, pad=18, pitch=24)
+        term = st.terminal(runs, cw, scale=T, pad=pad_t, pitch=pitch)
         im.alpha_composite(term, (x, y))
     im.save(path, optimize=True)
     return im.size, [(b[0], b[1], b[5]) for b in built]
