@@ -8,6 +8,18 @@ All notable changes to this project are listed here. The format follows
 
 ### Added
 
+- **pixel-anim-check** `sheet_prompt.py` and `PROMPTS.md`: the request to an image model for a sheet of an approved
+  drawing, written before the sheet is drawn. Out come the whole sheet with the drawing enlarged by a whole number in
+  cell 1 (the other cells empty on a key colour), the drawing at the same size, and a prompt with the user's own words
+  for who it is, the motion and the marks to keep, eyes and mouth of whole pixels, and a key whose hue the figure has
+  least. On 12 Codex idles of three characters (two asked plainly, two through the page) the kept marks lost or moved
+  before the repair went from 68 to 14 and the frames left for a redraw prompt from 21 to 8. Asked plainly the design
+  was redrawn on every pose, and through the page it held. A painted wizard's 2 px mouth was lost as often either way.
+  The key was first the one farthest from the figure's colours: that took magenta for the purple wizard, which came
+  back with a fringe the check read as `gaps`. On green, two more sheets came back clean. SKILL.md has a step 0 for
+  it, with a selftest, a CI step and a docs/usage.md section. The roadmap item is checked, and a new one is open: a
+  design redrawn on every pose loses nothing between frames, so it checks with 0 faults.
+
 - **Codex.** Both skills now carry `agents/openai.yaml` (name, one-line description, starting prompt) and say how
   Codex reads the scripts' folder; they pass Codex's skill validator as they are. The README and docs/usage.md give
   the install line for Codex's skill installer and the folder for a plain copy.
