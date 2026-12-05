@@ -1,5 +1,5 @@
-"""Known losses on the two Gemini sheets in examples/gemini, run by CI: what the tools find and repair on frames an
-image model drew, pinned so that a change that finds less, names a frame it should not, or repairs less fails. Each
+"""Known losses on the two generated sheets in examples/generated, run by CI: what the tools find and repair on frames
+an image model drew, pinned so that a change that finds less, names a frame it should not, or repairs less fails. Each
 kept feature is changed in chosen frames the ways a model redraws one: lost (erased, or recoloured far off its
 colour), which must be found and repaired, and only redrawn (a near tone, a pixel lower, twice as wide), which must
 pass.
@@ -112,8 +112,8 @@ REDRAWN = {"recoloured near": recoloured_near, "a pixel lower": lower, "twice as
 
 
 def run_sheet(name, eye, eye_at, clean_pin, pins, folder):
-    sheet = os.path.join(ROOT, "examples", "gemini", f"{name}_sheet.png")
-    drawing = os.path.join(ROOT, "examples", "gemini", f"{name}_drawing.png")
+    sheet = os.path.join(ROOT, "examples", "generated", f"{name}_sheet.png")
+    drawing = os.path.join(ROOT, "examples", "generated", f"{name}_drawing.png")
     with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
         code = fs.main([sheet, "--ref", drawing, "--features", "--eye", eye, "--eye-at", eye_at, "--out", folder,
                         "--name", name])

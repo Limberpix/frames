@@ -22,8 +22,9 @@ A pose is a dict (every offset in whole game px, y down):
 
 Nothing is redrawn. A part moved by whole pixels is the drawing's own pixels; the wing keys, the open bill and the
 head's turns (the nods and the dive's keys) are drawn keys. Only the body, neck, tail, wings and feet are ever turned (the dive and its recoil): scaled
-up 8x with Scale2x (three passes, so the diagonals stay smooth), turned there and sampled back once at each game
-pixel's centre, the RotSprite way. The outline is drawn last by creature.compose, round whatever the parts cover.
+up 8x by three passes of an edge-keeping doubling (each pixel becomes four, a corner taking a neighbour's colour
+where two neighbours agree, so the diagonals stay smooth), turned there and sampled back once at each game pixel's
+centre. The outline is drawn last by creature.compose, round whatever the parts cover.
 """
 import math
 import os
@@ -155,7 +156,7 @@ def place(p):
             ("bill_up", C.layer_pixels("bill_up", hx, hy))]
 
 
-# ---- turning parts (RotSprite: Scale2x three times, turn, sample once) ----------------------------------------
+# ---- turning parts (an edge-keeping doubling three times, turn, sample once) ----------------------------------
 def scale2x(a):
     p = np.pad(a, 1, mode="edge")
     A, B, Cc, D, P = p[:-2, 1:-1], p[1:-1, 2:], p[1:-1, :-2], p[2:, 1:-1], a   # up, right, left, down, centre
@@ -168,7 +169,7 @@ def scale2x(a):
 
 
 def turn(px, deg, pivot):
-    """A part's pixels turned deg about pivot (frame coordinates), RotSprite style."""
+    """A part's pixels turned deg about pivot (frame coordinates): doubled three times, turned, sampled once."""
     if not px or not deg:
         return dict(px)
     xs, ys = [x for x, _ in px], [y for _, y in px]

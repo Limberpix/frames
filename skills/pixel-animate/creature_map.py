@@ -15,15 +15,15 @@ How it reads the silhouette:
 1. Silhouette: the drawing's alpha, or every pixel unlike the border's colour. Worked on a copy about 320 px across.
 2. Thickness: a chamfer distance transform (3-4 weights): each pixel's distance to the nearest edge. Twice it is
    the body's width there.
-3. Skeleton: Zhang-Suen thinning of the silhouette, its spurs shorter than the local width pruned.
+3. Skeleton: the silhouette thinned to a one-pixel line, its spurs shorter than the local width pruned.
 4. Spine: the skeleton through the trunk's thick core (width at least 70 % of the widest), out to the eye at the
    front and, at the back, to the skeleton end lying straightest on and heaviest (a tail trails on; a leg drops
    away). Twin forks (two legs under an upright body, a forked tail) are cut back so both are limbs.
 5. Head and tail: the spine's end nearer the eye (if one is given) is the head; else the end that is thicker over
    its last fifth. The neck is the narrowest point of the front third, the tail's root where the spine thins under
    half the trunk's width in the back half.
-6. Limbs: every skeleton end off the spine is a limb, with the pixels nearest it (a geodesic Voronoi over the
-   silhouette). Each is named by where it joins and which way it goes: on the head ears, horns, jaws or tentacles;
+6. Limbs: every skeleton end off the spine is a limb, with the pixels nearest it along paths inside the
+   silhouette. Each is named by where it joins and which way it goes: on the head ears, horns, jaws or tentacles;
    on the tail fins; on the trunk legs (hanging to the ground), wings or sails (long, raised), arms (long, hanging
    free), crests and fins (short). The plan follows from the legs and wings counted.
 7. Pivots: a limb's joint is where its branch leaves the spine; its root, where it leaves the trunk's outline
@@ -87,7 +87,7 @@ def distance(mask):
 
 
 def skeleton(mask):
-    """Zhang-Suen thinning."""
+    """Thinning to a one-pixel skeleton: the boundary peeled in two alternating sub-passes until nothing changes."""
     s = np.pad(mask.astype(np.uint8), 1)
     while True:
         changed = False
@@ -320,8 +320,8 @@ def fork_trim(sp, sk, dist, trunk):
 
 
 def regions(mask, sk, spine_pts):
-    """The limbs and the silhouette's pixels nearest each (a geodesic Voronoi grown over the silhouette): label 0 is
-    the trunk. Every skeleton end off the spine is its own limb, traced back to where it leaves its parent: the
+    """The limbs and the silhouette's pixels nearest each (along paths inside the silhouette): label 0 is the
+    trunk. Every skeleton end off the spine is its own limb, traced back to where it leaves its parent: the
     spine, or a fork shared with a sibling (two legs from one hip, the two prongs of an antler); a shared stem
     belongs to the trunk."""
     on = set(spine_pts)
@@ -396,7 +396,7 @@ def regions(mask, sk, spine_pts):
 
 # ---- outlines ----------------------------------------------------------------------------------------------------
 def _largest(m):
-    """The mask's largest 8-connected piece (the first found on a tie), the piece a Moore trace follows."""
+    """The mask's largest 8-connected piece (the first found on a tie), the piece a boundary trace follows."""
     h, w = m.shape
     seen = np.zeros(m.shape, bool)
     best = []
@@ -422,9 +422,9 @@ def _largest(m):
 
 
 def outline(m):
-    """The boundary of a mask's largest piece, traced (Moore neighbourhood), as a closed list of points. A limb's
-    region can come in pieces (a crumb cut off where regions meet); its shape is the largest, not whichever piece
-    holds the top-left pixel. A pixel on a 1-px line is listed once for each side passed."""
+    """The boundary of a mask's largest piece, traced through each pixel's 8 neighbours, as a closed list of points.
+    A limb's region can come in pieces (a crumb cut off where regions meet); its shape is the largest, not whichever
+    piece holds the top-left pixel. A pixel on a 1-px line is listed once for each side passed."""
     m = _largest(m)
     ys, xs = np.nonzero(m)
     if not len(xs):
@@ -444,7 +444,7 @@ def outline(m):
                 break
         else:
             break
-        # Jacob's stop: done when the first step is taken again. Stopping on the start pixel alone ends a 1-px
+        # Stop when the trace takes its first step again. Stopping on the start pixel alone ends a 1-px
         # peak (an inverted V of single pixels) after one arm, as the trace passes the start between the two arms.
         if first is None:
             first = (cur, d)

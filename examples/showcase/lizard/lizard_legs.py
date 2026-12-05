@@ -3,7 +3,8 @@ kinematics and drawn by turning the drawing's own pixels, never by shearing rows
 
 Why not shear: a thin shin sheared sideways keeps its width per row, so it thins across its length into a 1-2 px
 noodle with stair-step edges, and its ink lines land inside the limb. Turned instead, a limb keeps its width, its
-shading bands and its outline. The turn is RotSprite-like: the layer is drawn 8x larger by Scale2x (three times),
+shading bands and its outline. The turn: the layer is drawn 8x larger by three passes of an
+edge-keeping doubling (each pixel becomes four, a corner taking a neighbour's colour where two neighbours agree), and
 each game pixel of the turned limb takes the colour under its centre, mapped back into that big copy. A limb at its
 drawn angle is copied pixel for pixel, so the rest pose is exactly the drawing.
 
@@ -24,7 +25,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import creature as C  # noqa: E402
 
-UP = 8                      # the big copy the turn samples from: Scale2x three times
+UP = 8                      # the big copy the turn samples from: doubled three times
 OVERLAP = 2.0               # px of a bone kept past its joint (the drawn knee disc shared by both layers)
 LEGS = {   # leg: (upper layer, lower layer, near?)
     "near_hind": ("near_hind_thigh", "near_hind_shin", True),
@@ -39,7 +40,7 @@ def _pt(p):
 
 
 def _scale2x(rows):
-    """One Scale2x (EPX) pass over a grid of characters (None for air)."""
+    """One edge-keeping doubling pass over a grid of characters (None for air)."""
     h, w = len(rows), len(rows[0])
     out = [[None] * (2 * w) for _ in range(2 * h)]
     for y in range(h):

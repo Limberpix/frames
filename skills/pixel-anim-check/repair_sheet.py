@@ -181,7 +181,7 @@ def _drawing_pixels(feature):
 def _from_drawing(feature, label, rule, t, out, spec, keys, lut, anchor, repairs):
     """Draw a kept feature no frame shows from the approved drawing: its own pixels (_drawing_pixels) where the check
     looks for it on frame t (pac._kept_place). True when drawn; the check after the repair undoes it if it still
-    reads it lost. A Codex wizard sheet drew its mouth faint on every frame: no frame could lend it."""
+    reads it lost. A generated wizard sheet drew its mouth faint on every frame: no frame could lend it."""
     pixels = _drawing_pixels(feature)
     if not pixels:
         return False
@@ -369,7 +369,7 @@ def repair(frames, spec, name="idle", gaps=False):
                 skipped.append({"mark": label, "frames": fault["frames"], "why": "a travel loop's limb not found as "
                                 "the drawing has it: lost, or posed otherwise; not drawn in, as that would double a "
                                 "limb drawn otherwise (look at the frame, or have it redrawn)"})
-                continue                                  # drawing's in doubled a Codex fighter's arm and leg
+                continue                                  # drawing's in doubled a generated fighter's arm and leg
             _repair_part(fault, label, spec, frames, out, arrs, lut, repairs, skipped, keys)
             continue
         if fault.get("kind", "mark") != "mark":

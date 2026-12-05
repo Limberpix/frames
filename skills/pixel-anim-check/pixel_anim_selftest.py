@@ -484,7 +484,7 @@ def _labels(n, **kw):
     return [walker_frame(k / n, "move", labels=True, **kw) for k in range(n)]
 
 
-BREATH = [0, 1, 1, 1, 0, -1, -1, -1]                     # the Pixelblog 52 idle: up a pixel, held over the top,
+BREATH = [0, 1, 1, 1, 0, -1, -1, -1]                     # a breathing idle: up a pixel, held over the top,
 BREATH_HOLDS = [3, 3, 3, 3, 2, 2, 2, 2]                  # down a pixel, slow over the top and quick on the drop
 
 
@@ -517,13 +517,13 @@ def later_quiet(walker, flier):
         ("walker with a patch, read as a sheet", {a: _with_patch(v) for a, v in walker.items()},
          dict(ws, sheets={"idle", "move"})),
         ("flier read as a sheet", flier, dict(fs, sheets={"idle", "move"})),
-        ("walker breathing whole on 200 ms poses (Pixelblog 55's hold)",
+        ("walker breathing whole on 200 ms poses",
          dict(walker, idle=[walker_frame(P / 4, "idle", rise=r, nods=False) for P, r in enumerate((0, 1, 0, -1))
                             for _ in range(6)]), ws),
-        ("walker breathing whole on 200, 200, 400 ms poses (Pixelblog 55's rhythm)",
+        ("walker breathing whole on 200, 200, 400 ms poses",
          dict(walker, idle=[walker_frame(P / 6, "idle", rise=r, nods=False) for P, (r, h) in
                             enumerate(((0, 6), (1, 6), (0, 12), (-1, 6), (0, 6), (1, 12))) for _ in range(h)]), ws),
-        ("walker breathing the Pixelblog way (head riding the body, eased holds)", dict(walker, idle=breathing()),
+        ("walker breathing whole (head riding the body, eased holds)", dict(walker, idle=breathing()),
          dict(ws, parts={"idle": breathing(labels=True)}, squash={LEG_L})),   # the legs stretch on purpose
     ]
     lines = pac.check(dict(walker, idle=_on(sway, 2)), pac.Spec(**ws))
@@ -629,11 +629,12 @@ def jump_short(walker):
 
 
 def walk_tempo():
-    """choppy on a move whose every pose change is big (each a new drawing of the stride): Slynyrd's walks and runs
-    hold a pose 80-200 ms, so such a move may update CHOPPY_WALK (5.2) times a second. The walker's 8-pose walk at
-    120 ms, held 4 frames at 30 fps, a 6-pose run at 100 ms, a 4-pose walk at 160 ms and his 6-pose walk at 200, 180,
-    180 ms pass; four drawings held 6 frames (5 a second, the private set's reject) and a 4-pose walk at 280 ms still
-    fail; --min-rate 3 lets those two pass. Only the move loop is given, so an idle drawn for 30 fps does not mix in."""
+    """choppy on a move whose every pose change is big (each a new drawing of the stride): published pixel-art walks
+    and runs hold a pose 80-200 ms, so such a move may update CHOPPY_WALK (5.2) times a second. The walker's 8-pose
+    walk at 120 ms, held 4 frames at 30 fps, a 6-pose run at 100 ms, a 4-pose walk at 160 ms and a 6-pose walk at
+    200, 180, 180 ms pass; four drawings held 6 frames (5 a second, the private set's reject) and a 4-pose walk at
+    280 ms still fail; --min-rate 3 lets those two pass. Only the move loop is given, so an idle drawn for 30 fps
+    does not mix in."""
     ok = True
 
     def walk(n):
@@ -664,9 +665,9 @@ BLOG_STRIKE = [(-1, -1), (1, 0), (2, 0), (3, 1), (4, 1), (1, 0)]   # wind-up, tw
 
 
 def blog_attacks():
-    """Slynyrd's attack pattern (56, text: a sword, a spear and a hammer in 6 frames of 100, 50, 50, 50, 100, 50 / 200,
-    50, 50, 50, 150, 50 / 250, 50, 50, 50, 300, 100 ms), declared a strike at 20 fps: the wind-up held, the hit,
-    the follow-through held, one frame back, then the overshoot (the rest pose a pixel back, one frame) and the rest.
+    """A common attack pattern (a sword, a spear and a hammer in 6 frames of 100, 50, 50, 50, 100, 50 / 200, 50, 50,
+    50, 150, 50 / 250, 50, 50, 50, 300, 100 ms), declared a strike at 20 fps: the wind-up held, the hit, the
+    follow-through held, one frame back, then the overshoot (the rest pose a pixel back, one frame) and the rest.
     No fault: an action may hold two keys (the wind-up and the follow-through), and the overshoot's whole-figure pixel
     is forgiven in jump. The strike warnings (counter, strike, recover, stage) may still show: they ask for the
     other, multi-pose pattern (MOTION.md 3.13)."""
@@ -676,7 +677,7 @@ def blog_attacks():
         frames = [walker_frame(0, "idle", lunge=p) for p, h in zip(BLOG_STRIKE, holds) for _ in range(h)]
         frames += [_sx(rest, -1)] + [copy.deepcopy(rest) for _ in range(6)]
         f = pac.check({"atk": frames}, pac.Spec(eye=EYE, fps=20, actions={"atk": "strike:right"}), [])
-        print(f"clean blog attack ({name}, {', '.join(str(50 * h) for h in holds)} ms) has no fault"
+        print(f"clean held-key attack ({name}, {', '.join(str(50 * h) for h in holds)} ms) has no fault"
               + ("" if not f else ": NO, FALSE ALARM: " + "; ".join(x[:90] for x in f)))
         ok &= not f
     return ok
@@ -1238,7 +1239,7 @@ def keep_list():
 
 
 def keep_parts():
-    """Limbs: a 60 px figure with two legs and an arm (a Gemini boy's size) gives them as parts thinner than its
+    """Limbs: a 60 px figure with two legs and an arm (a generated boy's size) gives them as parts thinner than its
     body, kept; a loop that holds them all is clean; a part erased in frames 2 and 9 is named there, and the repair
     draws it back from the nearest frame, the other frames untouched."""
     ok = True

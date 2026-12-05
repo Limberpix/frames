@@ -6,9 +6,9 @@ An image model draws a pixel character's sprite sheet, say a 10-frame idle, and 
 from frame to frame: in frames 2 and 9 the mouth is gone, in another a hat speck, an eye or a stretch of outline.
 Limberpix finds those losses and repairs them, so the sheet can go into a game.
 
-It is a quality and repair layer on top of any generator (ChatGPT image generation, SpriteCook, PixelLab,
-Autosprite, a video model). It runs locally, gives the same answer for the same input, spends no credits, and says
-which frame lost what and what it changed.
+It is a quality and repair layer on top of any generator: an image model, a sprite tool, a video model. It runs
+locally, gives the same answer for the same input, spends no credits, and says which frame lost what and what it
+changed.
 
 A rule is kept because it helps find or repair such a loss, not because it is already there.
 
@@ -18,7 +18,7 @@ A rule is kept because it helps find or repair such a loss, not because it is al
 |---|---|---|
 | **Finding** | `pixel-anim-check --style redrawn`: `lostmark` (a mark inside a patch, such as a mouth, gone in some poses), `spots` (marks placed on the approved drawing), `gaps`, `apart`, `eye`, `palette`, `mark`, `vanish`. On a generated wizard idle it names the mouthless poses (9, 10, 13, 15) and the hat's lost specks exactly as the viewer did. Motion checks only warn in this style | Finding a loss without a reference or hand-placed marks; scale, colour and anchor drift as faults; a part changing sides; machine-readable output; a quieter report (one `outline` warning a frame today) |
 | **Repairing** | `repair_sheet.py`: a lost mark drawn back from the nearest frame that has it, every other frame left as it is, a log and a before-and-after picture. `prepare_sheet.py`: a generated sheet keyed out, split, scaled, anchored and brought onto the drawing's grid | Lost pieces, outline gaps and colour drift repaired |
-| **Measuring** | One labelled sample (the generated wizard idle, 32 per-frame judgements). `tests/known_losses.py`: marks erased in chosen frames of real generated frames; on six Codex sheets of two characters `keep` found 170 of 171 with no extra frame, the repair 141 of 171 | Losses labelled by a person on real sheets |
+| **Measuring** | One labelled sample (the generated wizard idle, 32 per-frame judgements). `tests/known_losses.py`: marks erased in chosen frames of real generated frames; on six generated sheets of two characters `keep` found 170 of 171 with no extra frame, the repair 141 of 171 | Losses labelled by a person on real sheets |
 
 ## 1. Purpose and rules
 
@@ -57,8 +57,8 @@ A rule is kept because it helps find or repair such a loss, not because it is al
   surroundings sit, it is turned round where it meets the figure, up to 35 degrees and a pixel either way, and
   taken when 80 % of it shows in near colours with its outside edge in the air, and not on another kept part's
   pixels. A walk whose feet swing 8 px is clean, and each limb erased is named there alone, the legs one colour.
-  Slid freely instead, a Gemini boy's erased hands and legs were found on the body's edge.
-- [x] A limb redrawn otherwise than turned, measured on a Codex walk of the fighter (`fix_sheet.py --move`): its
+  Slid freely instead, the generated boy's erased hands and legs were found on the body's edge.
+- [x] A limb redrawn otherwise than turned, measured on a generated walk of the fighter (`fix_sheet.py --move`): its
   legs bend at the knee and its arms swing low against a drawing in a fighting stance, so in one frame of 8 an arm
   and a leg are not found as drawn. Neither a part's colour mass round it nor the share of it falling on air tells
   that from a limb erased (real 0.65-0.81, erased 0.77-1.0), so in a travel loop such a limb is named "lost, or
@@ -66,7 +66,7 @@ A rule is kept because it helps find or repair such a loss, not because it is al
   prompt. In an idle, posed as the drawing, it is still named missing and repaired.
 - [ ] Tell a walk's lost limb from one posed otherwise: by the frames' own vote, or a drawing in the walk's key pose.
   Tried and dropped: the limb as the nearest pose that shows it draws it (its pixels there, turned round where they
-  meet that pose's figure). On the Codex walk of 8 frames the next pose draws an arm and a leg too otherwise: frame
+  meet that pose's figure). On the generated walk of 8 frames the next pose draws an arm and a leg too otherwise: frame
   2's showed 0.20-0.31 (arm) and 0.67-0.71 (leg) of them, against 0.8 needed and the arm no better than erased.
   Tried too: the walk's own frame 0 (a contact pose) as the approved drawing. Its opposite phases (frames 2 and 6)
   still do not show its arm and back leg as drawn, so a drawing in one walk pose does not settle it either. What
@@ -74,25 +74,25 @@ A rule is kept because it helps find or repair such a loss, not because it is al
 - [x] The `eye` rule named a lost eye on two frames of that walk that draw it in another dark. A keep list keeping
   the eye now judges it alone (at its place, by its near tones, a blink allowed), and an eye colour on no frame of
   a loop is one fault saying so, not one a frame (the fighter's drawn pupil, `#3a1a14`, is on no frame of its
-  Codex sheets: 8 faults a sheet before).
+  generated sheets: 8 faults a sheet before).
 - [x] Read marks on a painted drawing (thousands of colours, no one-colour patch), and propose fewer shading and
   texture marks. `fix_sheet.py` brings a painted drawing onto the strip's palette; a patch is a colour and its near
   tones, so a face painted in several skins closes in its mouth; with `--eye` the face's marks are kept and the
   rest (robe stars, shading) listed unkept, without it the marks most frames hold. On the three wizard sheets the
   face (nose and mouth, one feature) is proposed and kept, and nothing else.
-- [x] A mark against its patch's edge: an eye under the hair line (a Codex fighter's) is read on the face's edge
+- [x] A mark against its patch's edge: an eye under the hair line (a generated fighter's) is read on the face's edge
   with the eye colour, and matched in the frames by its colour's near tones however drawn.
 - [x] Follow the face on its own: a kept mark's surroundings on the drawing are found on each frame before the mark
-  is looked for (a Gemini boy's eyes, named missing in two frames that show them, are found).
+  is looked for (the generated boy's eyes, named missing in two frames that show them, are found).
 - [x] Tell a face's close marks apart: a followed mark is looked for within 1.6 % of the figure's height (2.6 px on
   a 160 px wizard, not 6.4), so the wizard's eye, 5 px from its mouth, is its own feature and a lost mouth is not
   hidden by the eye's blink allowance (the mouth's erasures named 3 of 3 on one sheet, 1 of 4 before). Its nose and
   mouth, 2.5 px apart, stay one: the frames draw one mark there on most poses.
 - [x] Feet that must stay put: `planted` names a foot 2 px or more off its place in a loop that stays in place.
-- [x] A gap and a part drawn in the ground's own colour (a Gemini boy's trousers) are told apart: neither colour
+- [x] A gap and a part drawn in the ground's own colour (the generated boy's trousers) are told apart: neither colour
   (the trousers 2-20 off the ground, 30-61 off the drawing's nearest colour), texture nor the outline round them
   tells, but the drawing does: laid as the frame is laid, a pocket mostly on its figure is the figure, one on its
-  air a gap. Not on a green key, never drawn on (a Codex wizard's staff gaps fell on its swaying robe).
+  air a gap. Not on a green key, never drawn on (a generated wizard's staff gaps fell on its swaying robe).
 - [x] `--json` and `findings()`: each finding with its rule, loop, frames and text; a lost mark's place and size.
 - [ ] A region (a mask or a box) for every rule, not only `lostmark` and `spots`.
 
@@ -114,7 +114,7 @@ reference.
 - [x] A pose reaching past the drawing's box gets room, not a cut (a stretch's antennae, a scarf's tail).
 - [x] Poses a model placed its own way are set onto the first (up to 4 px sideways): the loop no longer slides.
 - [x] The game grid laid on a crisp sheet's own pixel edges: no game pixel straddles two of the sheet's.
-- [ ] Name a big step a loop takes in one frame (a Gemini idle crouching 7 px over 4 frames and rising in one):
+- [ ] Name a big step a loop takes in one frame (a generated idle crouching 7 px over 4 frames and rising in one):
   motion, judged by playing it, so a warning at most.
 - [x] Close the outline's gaps (`--gaps`, on every frame, asked for).
 - [x] A mark that moved onto its patch's edge (a mouth drawn onto the chin's outline) is read there in its own
@@ -137,7 +137,7 @@ pixel-identical.
   over a GIF to play.
 - [x] A prompt guide for image models that keeps the losses down from the start: `sheet_prompt.py` and
   `PROMPTS.md`. The drawing enlarged in cell 1 of the sheet asked for, the marks named, eyes and mouth of whole
-  pixels, a key colour the figure does not lean to. On 12 Codex idles of three characters the kept marks lost before
+  pixels, a key colour the figure does not lean to. On 12 generated idles of three characters the kept marks lost before
   the repair went from 68 to 14 and the design held on every pose (asked plainly, it was redrawn on all of them);
   a painted wizard's 2 px mouth is lost as often either way.
 - [ ] A design redrawn on every pose loses nothing between frames, so `keep` is silent (two plain fighter sheets
@@ -146,7 +146,7 @@ pixel-identical.
 
 ## 5. Measuring
 
-- [x] Built cases in CI (`tests/ci_cases.py`): the two Gemini sheets in the repo, each kept feature erased in chosen
+- [x] Built cases in CI (`tests/ci_cases.py`): the two generated sheets in the repo, each kept feature erased in chosen
   frames, found there and nowhere else, and repaired, against pinned shares.
 - [x] The same with features recoloured, moved or scaled, not only erased: a kept mark recoloured far is lost (found
   and repaired), one recoloured a near tone, drawn a pixel lower or twice as wide is only redrawn (passes). The
@@ -154,7 +154,7 @@ pixel-identical.
   in 3 of 4 frames.
 - [ ] A mark shrunk to a pixel or grown past three times its size: whether it is lost is for a person to say first.
 - [x] Known losses on real generated frames (`tests/known_losses.py`): a mark erased in chosen frames of a sheet an
-  image model drew, so the model's noise is real and the answer known. Six Codex sheets (a painted 160 px wizard,
+  image model drew, so the model's noise is real and the answer known. Six generated sheets (a painted 160 px wizard,
   a 48x64 fighter): `keep` 170 of 171 with no extra frame; the repair 141 of 171 (a mark the check names drawn off
   its place is moved back, so a 2 px robe speck the model draws 5-11 px off on every frame comes back too; each
   mark of frame 0; before

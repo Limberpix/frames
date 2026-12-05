@@ -20,7 +20,7 @@ The far legs are the near ones a value step darker, set 3 px ahead of them (crea
 behind its near twin, and the walk carries it out from behind half a stride later, so the lizard reads as four legs,
 two a side, not four in a row.
 
-  idle    60 frames: one breath of 8 poses three times, the Pixelblog 52 idle, held 3 frames over the rise and the top
+  idle    60 frames: one breath of 8 poses three times, held 3 frames over the rise and the top
           and 2 on the drop. The whole torso rises a pixel, holds, comes back and sinks a pixel below rest, the neck
           and the head with it and the legs stretching and bending under it, the feet planted; the coil loosens after
           the rise and curls back in after the fall, a link a pose from the root (the whorl moving whole, so its shape
@@ -104,7 +104,7 @@ def chain(level, t, lags):
 
 # ---- idle -----------------------------------------------------------------------------------------------------------
 # One breath of 8 poses, three a loop, timed slow over the rise and the top (3 frames a pose) and quick on the drop (2
-# frames): the Pixelblog 52 idle. The whole torso rises a pixel and sinks a pixel below rest, the legs stretching and
+# frames). The whole torso rises a pixel and sinks a pixel below rest, the legs stretching and
 # bending under it with the feet planted, and the neck and the head go with it on the same pose: one piece, so no seam
 # opens where the neck lies over the torso's front (a back lifted alone over a still belly, with the neck and head
 # carried whole, split the torso there) and the head never steps on its own. The follow-through is the tail's, a free

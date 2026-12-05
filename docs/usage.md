@@ -300,7 +300,7 @@ and `examples/showcase/make_gallery.py` draws the gallery's loop GIFs, the anima
 and four faults the check names. [examples/README.md](../examples/README.md) shows every example with its pictures.
 
 [`examples/fighter/`](../examples/fighter) holds a fighter in a stance, drawn at game size (48x64) from a skeleton by
-`fighter.py`, and its idle built the Pixelblog 52 way: one bounce of 8 poses held 3 frames over the rise and the top
+`fighter.py`, and its idle built as one bounce of 8 poses held 3 frames over the rise and the top
 and 2 on the drop, the torso moving on every pose, the limbs further from the body moving more, the head holding at
 the turns and the headband's tails a pose behind it. `python examples/fighter/fighter.py OUT_DIR` writes the
 drawing, the strip, its part strip and a GIF; the check command in its docstring (the lit-side ink declared with
@@ -608,8 +608,7 @@ the palette's order.
   - It takes one frame at a time: a strip cannot be cut safely when a cell is fractional.
   - Putting back the eye and small marks, dropping a pixel left with no neighbour, and drawing the outline are not
     its job (pixel-animate's step 5 does them after it).
-  - Its numbers were measured by one person, and one person looked at the pictures (sources and measurements in
-    [`skills/pixel-animate/REFERENCES.md`](../skills/pixel-animate/REFERENCES.md)).
+  - Its numbers were measured by one person, and one person looked at the pictures.
   - CI runs the check on Python 3.11 with the pinned minimums and on Python 3.12 with current compatible dependencies.
 
 ## Limitations

@@ -26,7 +26,7 @@ go. The second prepares the sheet (1a), draws back the kept marks the frames dro
 A walk or a run in place takes `--move` on both runs: it is then checked as the travel loop, whose feet step on
 purpose (an idle's must stay on their pixels), and a kept limb not found as the drawing has it is named "lost, or
 posed otherwise" and never drawn in (a walk poses its limbs otherwise than a standing drawing, and drawing one in
-doubled a Codex fighter's arm and leg): that frame gets a redraw prompt.
+doubled a generated fighter's arm and leg): that frame gets a redraw prompt.
 Show the user `out/idle_repair.png` and the GIF; report what was repaired, what was skipped and why, and what the
 check still names. Do not call the sheet fixed from the exit code alone.
 
@@ -107,7 +107,7 @@ python -I ${CLAUDE_SKILL_DIR}/pixel_anim_check.py --loop idle=idle.png --loop mo
   for each missing name, naming the checks that apply to that body; a name given with `--idle` or `--move` that
   matches no loop is a usage error.
 - `--action NAME[:KIND[:DIR]]` declares an action loop. Every declared action may hold up to two keys (a wind-up
-  and a follow-through, as Slynyrd's attacks do), each up to 13 frames at 30 fps, outside `choppy` and `uneven`; the
+  and a follow-through, as a common attack pattern does), each up to 13 frames at 30 fps, outside `choppy` and `uneven`; the
   second must be at least twice the median of the other holds. Its other frames keep every rule. KIND
   `strike` judges its phases (DIR the way it strikes: right, left, up or down; default the facing). KIND `jump` may
   leave the ground (`ground` is not asked). Any other word (`breath`, `spit`, `bell`) is a gesture: no phase checks,
@@ -203,10 +203,10 @@ python -I ${CLAUDE_SKILL_DIR}/pixel_anim_check.py --loop idle=idle.png --loop mo
   - Its limits: a mark followed by its surroundings is looked for within 1.6 % of the figure's height of where they
     put it (2.6 px on a 160 px wizard; 2 px at least), and marks closer than that are one feature. The wizard's eye,
     5 px from its mouth, is its own; its nose and mouth, 2.5 px apart and drawn as one mark on most frames, are one
-    (a nose kept apart would be named missing wherever the model drew the one mark). On a 17 px Gemini blob the eye merges with the body's dark shading
-    in a few frames and is named missing where it shows: on a figure that small, look at the frames named. On a
-    small painted face the model often redraws the mouth in another colour and 2-3 px off: `lostmark` alone then
-    misses it (2 of 12 on the wizard sheets) and the keep list finds it.
+    (a nose kept apart would be named missing wherever the model drew the one mark). On a 17 px generated blob the
+    eye merges with the body's dark shading in a few frames and is named missing where it shows: on a figure that
+    small, look at the frames named. On a small painted face the model often redraws the mouth in another colour
+    and 2-3 px off: `lostmark` alone then misses it (2 of 12 on the wizard sheets) and the keep list finds it.
 - `--json PATH` also writes the findings as data: each fault and warning with its rule, its loop, the 0-based
   frames it names and its text; a `lostmark` finding adds the mark's place (top-left row and column) and size, a
   `spots` finding its group and marks. A repair step reads this instead of the printed lines.
@@ -238,7 +238,7 @@ change from frame k to the next. Open the folder printed after `sheets:` for bot
 ## 0. Before a sheet is drawn: the request
 
 When the user is about to ask an image model for a sheet of an approved drawing, write the request with
-`sheet_prompt.py` (what it gives the model and why, and what it changed on 14 Codex sheets: [PROMPTS.md](PROMPTS.md)):
+`sheet_prompt.py` (what it gives the model and why, and what it changed on 14 generated sheets: [PROMPTS.md](PROMPTS.md)):
 
 ```sh
 python -I ${CLAUDE_SKILL_DIR}/sheet_prompt.py drawing.png --who "WHO, one sentence"     --motion "THE MOTION, in the user's words" --keep "THE MARKS THAT MUST STAY" --out ask
@@ -276,7 +276,7 @@ by what it needs, and `<name>_ref.png` is the drawing with the same room (`fix_s
 `--style redrawn` and the rate the game plays at.
 - Look at the strip first: a pose cut by its cell, two poses in one cell (give `--grid`), a background colour left
   on the figure.
-- On a 2048 px GPT Image sheet of a 160 px wizard (4x4, a green key, sparks beside the staff) it found the 16 poses
+- On a 2048 px generated sheet of a 160 px wizard (4x4, a green key, sparks beside the staff) it found the 16 poses
   and matched the trial pipeline's silhouette on 99.6 % of the pixels.
 
 ## 1b. Repair what a generated sheet dropped
@@ -310,7 +310,7 @@ repair gets a prompt to redraw that frame alone with an image model (printed as 
   frame, and a trim colour reaching the silhouette's edge between ink pixels turns to ink too: ask the user first,
   and show the before-and-after picture. On the generated wizard idle it closed 1431 px over its 16 poses and the
   check's `gaps` fault went away.
-- On a Codex wizard sheet whose every frame draws the mouth faint, the drawing lent it to 4 of 8 frames; the
+- On a generated wizard sheet whose every frame draws the mouth faint, the drawing lent it to 4 of 8 frames; the
   other 4 shade the face so that a mouth drawn there does not read as one, and got a prompt each.
 - Not repaired yet: a lost piece apart from the figure, colour, scale and anchor drift.
 
@@ -325,9 +325,9 @@ repair gets a prompt to redraw that frame alone with an image model (printed as 
 | `ground` | a walker's feet leave the ground line outside the move; a flier's shadow slides. In a legged walker's move the lowest drawn row moving is a warning, not a fault: a run, a gallop or a hopping gait leaves the ground on purpose (not asked of a move declared `--action ...:jump`) | a lift applied to the whole figure (in the walk: raise the body, not the feet); a limb turned about its hip pushes the toes through the floor: shift it back up, or shear instead of turning |
 | `jump` | one change over 3.6 times the loop's usual step, or one pose knocked 2+ px sideways out of step. The usual step is the mean of the moving steps with the two biggest left out: a pose out of order makes two big steps (into it and out of it), and with them in the mean a loop of 6 moving steps or fewer could never fire, and one of 8 only on a step 12 times the others. A declared strike's own step and a declared jump's launch and landing are left out first, as big on purpose. With under 4 usual steps (a sparse idle) the change must also reach a quarter of the figure, so one ear flick among small blinks is not a jump; with under 2 (3 moving steps or fewer) only the sideways test runs. A pose held on twos or threes is one pose: it is compared with the distinct poses either side of the hold, and every frame of it is named (`move[6-7] (a held pose)`) | a pose out of order, a stray offset, a part stepping two levels at once, a sheet cell placed off its anchor |
 | `still` | the move changes under 1.5 % of the figure a frame | amplitudes too small for the sprite's size |
-| `shimmer` | pixels taking another tone for 0.1 s at most (3 frames at 30 fps, scaled with `--fps`) and going back to the tone before, often: on a sixth of the frames and at least three times a loop (a two-step walk passes a leg over a pixel twice, so two flips are not counted). Each pixel is read by its own runs of one tone, so a texture redrawn on drawings held on twos or threes is seen too. It is what Slynyrd 58 calls noise: flickering interior pixels that pull the eye from the motion, seen when the loop plays at full speed; his cure is fewer colours and simpler clusters (MOTION.md 3.0) | texture redrawn each frame (AI frames), or a part scaled or turned a fraction every frame and resampled: hold small motions two frames a step and in whole steps (whole pixels, 1.5° turns). A sub-pixel in-between (an edge's mid tone stepping monotonically into a 1-px move) is not counted; switching a few pixels on and off is |
+| `shimmer` | pixels taking another tone for 0.1 s at most (3 frames at 30 fps, scaled with `--fps`) and going back to the tone before, often: on a sixth of the frames and at least three times a loop (a two-step walk passes a leg over a pixel twice, so two flips are not counted). Each pixel is read by its own runs of one tone, so a texture redrawn on drawings held on twos or threes is seen too. It is noise: flickering interior pixels that pull the eye from the motion, seen when the loop plays at full speed; the cure is fewer colours and simpler clusters (MOTION.md 3.0) | texture redrawn each frame (AI frames), or a part scaled or turned a fraction every frame and resampled: hold small motions two frames a step and in whole steps (whole pixels, 1.5° turns). A sub-pixel in-between (an edge's mid tone stepping monotonically into a 1-px move) is not counted; switching a few pixels on and off is |
 | `stiff` | a walker's body never rises or falls in the move (not asked of a `--legless` crawler) | legs stepping under a board: raise the body (not the feet) a whole pixel as the legs pass under it, twice a stride; fill the hips with an overlap |
-| `choppy` | a loop (4+ moves) updating under 10 times a second however small its steps, or dropping one update (median hold 3+ and one hold twice it); give `--fps`. An idle whose every pose change moves the body (the top of 80 %+ of its columns shifts, a body rising or swaying whole) may update 2.5 times a second (a pose held up to 0.4 s, as Slynyrd's idles do) and hold one pose twice the others. A move whose every pose change is big (8 %+ of the figure, a new drawing of the stride) may update 5.2 times a second (Slynyrd's walks hold 100-280 ms a pose); `--min-rate R` sets the idle's and the move's floor outright, for a style held longer. A rest (a hold of a third of the loop or more) is left out and the frames left must still update at 10/s; a rest with under 3 other holds (a blink) is a gesture. A declared `--action` leaves out its longest hold, and a second one twice the others' median (each up to 13 frames): the rest must still update at 10/s. A lost update among twos is not seen (section 2b, the end) | a few drawings each held long (a big animal's idle stepping one part every 6 frames: 5/s), or two quantised ticks running on one pose (a 3-frame cadence with one 6-frame hold). Give a new pose at least every 0.1 s: at 30 fps hold every pose 2 frames (15/s; 3 is the floor), at 12 fps 1 frame. What fails is the tempo: a usual hold of 4+ frames (under 10 updates a second) reads as a low frame rate. One longer hold belongs only where the motion stops: a sway's turn (a 1-2 frame base doubled, 4 at most), an idle's rest, an action's held keys; in a running motion it is a lost update; put all parts on one clock (`k // 2 * 2`) with phases staggered 0.4-1.2 rad so something changes on every tick; or draw in-betweens. Never lower the pose rate to silence `uneven` |
+| `choppy` | a loop (4+ moves) updating under 10 times a second however small its steps, or dropping one update (median hold 3+ and one hold twice it); give `--fps`. An idle whose every pose change moves the body (the top of 80 %+ of its columns shifts, a body rising or swaying whole) may update 2.5 times a second (a pose held up to 0.4 s, as published pixel-art idles do) and hold one pose twice the others. A move whose every pose change is big (8 %+ of the figure, a new drawing of the stride) may update 5.2 times a second (published pixel-art walks hold 100-280 ms a pose); `--min-rate R` sets the idle's and the move's floor outright, for a style held longer. A rest (a hold of a third of the loop or more) is left out and the frames left must still update at 10/s; a rest with under 3 other holds (a blink) is a gesture. A declared `--action` leaves out its longest hold, and a second one twice the others' median (each up to 13 frames): the rest must still update at 10/s. A lost update among twos is not seen (section 2b, the end) | a few drawings each held long (a big animal's idle stepping one part every 6 frames: 5/s), or two quantised ticks running on one pose (a 3-frame cadence with one 6-frame hold). Give a new pose at least every 0.1 s: at 30 fps hold every pose 2 frames (15/s; 3 is the floor), at 12 fps 1 frame. What fails is the tempo: a usual hold of 4+ frames (under 10 updates a second) reads as a low frame rate. One longer hold belongs only where the motion stops: a sway's turn (a 1-2 frame base doubled, 4 at most), an idle's rest, an action's held keys; in a running motion it is a lost update; put all parts on one clock (`k // 2 * 2`) with phases staggered 0.4-1.2 rad so something changes on every tick; or draw in-betweens. Never lower the pose rate to silence `uneven` |
 | `uneven` | the holds between moves jump in turn (1, 3, 1, 3) in a cycle of 4+ moves; an idle that breathes (its body moving whole, its other pose changes small) is not judged, since a breath is eased on purpose (slow over the top, quick on the drop), but an idle whose body stands while parts step at uneven holds is. A declared action's two held keys are left out | parts rounded on their own (each part's turn rounded separately lands on different frames), or a sequence of mixed holds: put every part on one beat (`k // 3 * 3`) and hold every pose alike. Ease doubling the hold at a sway's turns is fine |
 | `lurch` | a held cycle (6+ moves) whose moves alternate big and small, in any loop but the idle (there a whole-body step between a free tip's small steps is the breath) | a whole-body bob on its own step between small leg steps, with frames held between: give the legs a new pose every frame and let the bob ride them; or a sine sampled so two poses running fall on one angle (sin 60 = sin 120): sample it half a step off |
 | `frozen` | the head (round the eye) hardly changes in the idle or the move, read as drawn: a head carried whole on the body's rise and fall moves, and passes | a head pasted in place while the body moves under it: carry it on the body's breath and bob (at 1-px steps carry it whole, never a pixel off its neck), let it look about in the idle |
@@ -347,20 +347,19 @@ the check, not the art (step 4).
 
 ## 2b. The later checks (warnings until fitted)
 
-These were added from a review of animation guides (see [REFERENCES.md](REFERENCES.md)). Most margins are first
-guesses from those sources; those of `orphans`, `speck`, `doubles` and `blend` were widened after a run on a set of
-accepted textured creatures, whose own variation they had flagged. So they print `warn:` lines and never fail a
-run. Rerun them on your accepted set, and raise a margin rather than redraw an accepted loop for one of them.
+These were added from a review of common animation practice. Most margins are first guesses; those of `orphans`,
+`speck`, `doubles` and `blend` were widened after a run on a set of accepted textured creatures, whose own variation
+they had flagged. So they print `warn:` lines and never fail a run. Rerun them on your accepted set, and raise a margin rather than redraw an accepted loop for one of them.
 
 | Warning | Meaning | Usual cause, fix |
 |---|---|---|
 | `boil` | 2+ steps change only the outline (80 %+ inside the 1-px edge band, under a quarter of the median step) and come back a pose or two later, and they are a quarter of the updates or hide a real-pose rate under 10/s | AI or sheet frames redrawing every edge: a frame that changes only the outline is not a pose. Drop it, or thin a generated clip evenly (every 2nd or 3rd frame). A sub-pixel lead is small and edge-only too, but it settles into the move and never reverts, so it is not counted |
 | `seam` | the pose at the loop's seam (the run crossing from the last frame to the first) held longer than every other pose, while all the others are held alike | the first pose copied to the end: a repeated last pose doubles a hold where the loop closes. Drop the last frame. A loop whose holds differ is not judged (an idle's rest may fall on the seam) |
 | `skate` | in the move, a planted foot (a run of cells on the lowest row, matched pose to pose by overlap) slides 1+ px forward, or one foot's steps while planted differ by over 2 px | drawn walking in place, a planted foot goes back the same amount every pose until it lifts: the road's speed: the distance it goes back while planted divided by the frames it is planted, which equals the stride's length divided by the loop's frames. A foot drawn at a sine of the phase goes back, then forward again while planted. Near and far feet merge on small sprites: a contact with another within 2 px in either pose (feet splitting apart or merging) is not judged; judge per foot with `--parts` |
-| `gait` | the move's body-top track does not bob twice a loop, or the move has an odd number of poses | a two-step walk rises and sinks once a step; an odd pose count cannot mirror its two halves. The bob's size is printed as a share of the height (sources give 3-8 %; a whole pixel is enough on a small sprite). Only a clear wave count is judged (every other count under 0.7 of it): a top row shifting a pixel at uneven times, as on a many-legged crawler, has none |
-| `counter` | a declared strike: nothing (the eye or the leading edge) moves 1+ px against the strike before it | a still anticipation has no force: wind up the other way over 2-5 small poses. In Slynyrd's pattern (one held anticipation frame, MOTION.md 3.13) it can show when the overshoot (the rest pose a pixel back for a frame) moves the whole figure more than the hit and is taken for the strike: then the frames judged as the anticipation are the follow-through's. Check which frame the warning names; a jab has no anticipation at all (Slynyrd 53) |
-| `strike` | the strike step (the biggest step carrying the lead forward; a second forward step over half of it joined) is under 3 times the anticipation's median step | the strike spread over even steps: strike in 1-2 frames, after small eased ones. In Slynyrd's pattern the same overshoot can be taken for the strike (a whole-figure shift changes much of it), and the hit's own frames, a smear, a follow-through, are then read as the anticipation |
-| `recover` | after a strike, or after a jump's landing, under 2 steps back to rest, or one over half the strike (the loop's biggest step for a jump) | snapping back: follow through, then return over 2-5 poses, steps growing then shrinking; a small overshoot is fine. Slynyrd's pattern recovers in one frame on purpose (a quick player attack, MOTION.md 3.13): there this warning is expected and the choice is the pattern's |
+| `gait` | the move's body-top track does not bob twice a loop, or the move has an odd number of poses | a two-step walk rises and sinks once a step; an odd pose count cannot mirror its two halves. The bob's size is printed as a share of the height (3-8 % is usual; a whole pixel is enough on a small sprite). Only a clear wave count is judged (every other count under 0.7 of it): a top row shifting a pixel at uneven times, as on a many-legged crawler, has none |
+| `counter` | a declared strike: nothing (the eye or the leading edge) moves 1+ px against the strike before it | a still anticipation has no force: wind up the other way over 2-5 small poses. In a common attack pattern (one held anticipation frame, MOTION.md 3.13) it can show when the overshoot (the rest pose a pixel back for a frame) moves the whole figure more than the hit and is taken for the strike: then the frames judged as the anticipation are the follow-through's. Check which frame the warning names; a jab has no anticipation at all |
+| `strike` | the strike step (the biggest step carrying the lead forward; a second forward step over half of it joined) is under 3 times the anticipation's median step | the strike spread over even steps: strike in 1-2 frames, after small eased ones. In that pattern the same overshoot can be taken for the strike (a whole-figure shift changes much of it), and the hit's own frames, a smear, a follow-through, are then read as the anticipation |
+| `recover` | after a strike, or after a jump's landing, under 2 steps back to rest, or one over half the strike (the loop's biggest step for a jump) | snapping back: follow through, then return over 2-5 poses, steps growing then shrinking; a small overshoot is fine. That pattern recovers in one frame on purpose (a quick player attack, MOTION.md 3.13): there this warning is expected and the choice is the pattern's |
 | `stage` | the strike's contact pose keeps 90 %+ of the rest pose's filled silhouette (effects included) | the key does not read: push it (a longer reach, a lower crouch). Every action prints its most changed pose's share as a read-out. When the overshoot is taken for the strike (see `counter`), the pose judged is the frame after it |
 | `piston` | from the rest pose to the contact, the eye (or with `--parts` the farthest-travelling part's tip) strays under 1 px from a straight chord of 4+ px, over 3+ poses | a straight A-to-B slide: move the lead on an arc (the head rises, then drops into the bite) |
 | `gravity` | an action whose figure's bottom rises 2+ px: airborne steps (px a frame) speeding up toward the apex, or a fall at an even pace | a jump spaced evenly: steps shrink on the way up, two drawings near the apex, steps grow on the fall |
@@ -458,22 +457,21 @@ Run `python -I ${CLAUDE_SKILL_DIR}/pixel_anim_check.py --selftest`.
   at the bottom of its stroke, a wing squeezed from its top only, a snout cut on every other pose, uneven holds, a
   lurching bob, a narrowed frame. Each must be caught by its own fault.
 - For the later checks it passes, with no fault and no warning of theirs: the walker on twos and on threes, its idle
-  swaying 2 px over 12 poses, a bite (a strike on threes with one 9-frame key) and a leap (a jump with one 6-frame
-  key) declared as actions, the walker with its part strip, against its palette and its drawing, with a gem, and with
-  a patch read as a sheet, the flier read as a sheet, and the walker breathing the Pixelblog 52 way (its body, neck
-  and head rising whole in an 8-pose breath held 3 frames over the top and 2 on the drop, the legs stretching under
-  it). It then breaks them: a held pose knocked 3 px on twos and 2 px on threes, a planted foot nudged forward, the
-  bite left undeclared (`choppy`), a bite with no wind-up, one spread over even steps, one snapping back, one barely
-  changing shape, one on a straight line, a leap falling evenly, one narrowing as it lands, one landing straight to
-  rest, a boiled sheet, one bob a loop, an odd pose count, a head riding a body that bobs 2 px with no lag, a part
-  shrinking a row, a torso cut into two bands, a head stepping alone after a long hold, a stray colour, a blend, a
-  blinking speck, scattered lone pixels, a doubled outline, a drawing with its snout cut, a gem lost and a gem
-  jumping, a patch dropped for a cell. Each must be reported as its own fault or warning.
+  swaying 2 px over 12 poses, a bite (a strike on threes with one 9-frame key) and a leap (a jump with one 6-frame key)
+  declared as actions, the walker with its part strip, against its palette and its drawing, with a gem, and with a patch
+  read as a sheet, the flier read as a sheet, and the walker breathing (its body, neck and head rising whole in an
+  8-pose breath held 3 frames over the top and 2 on the drop, the legs stretching under it). It then breaks them: a held
+  pose knocked 3 px on twos and 2 px on threes, a planted foot nudged forward, the bite left undeclared (`choppy`), a
+  bite with no wind-up, one spread over even steps, one snapping back, one barely changing shape, one on a straight
+  line, a leap falling evenly, one narrowing as it lands, one landing straight to rest, a boiled sheet, one bob a loop,
+  an odd pose count, a head riding a body that bobs 2 px with no lag, a part shrinking a row, a torso cut into two
+  bands, a head stepping alone after a long hold, a stray colour, a blend, a blinking speck, scattered lone pixels, a
+  doubled outline, a drawing with its snout cut, a gem lost and a gem jumping, a patch dropped for a cell. Each must be
+  reported as its own fault or warning.
 - The thresholds of `choppy`, `snap`, `tick`, `hop`, `vanish`, `shallow` and `reshape` were fitted to a private
   calibration set: 39 animated creatures, with 15 accept or reject judgements on them by one reviewer (the margins
-  are in each function's docstring). That set is not included here. No source gives a pixel threshold for judder (see
-  [REFERENCES.md](REFERENCES.md)), so treat the thresholds as tested defaults, and keep them honest with your own
-  accepted animations as below.
+  are in each function's docstring). That set is not included here. No published pixel threshold for judder is
+  known, so treat the thresholds as tested defaults, and keep them honest with your own accepted animations as below.
 
 A new check comes with its own case in `pixel_anim_selftest.py`. After the selftest, rerun the check on every
 animation already accepted in your project:

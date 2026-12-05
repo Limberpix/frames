@@ -1,8 +1,8 @@
 # Asking an image model for a sheet that keeps its character
 
 Limberpix repairs what a generated sheet loses. Fewer losses to repair start with the request. This page is how to
-ask an image model (ChatGPT, Codex, Gemini and the like) for a pixel-art sheet of an approved drawing so that its
-poses keep the drawing's design, size, grid and face. It does not decide the motion: say that in your own words.
+ask an image model for a pixel-art sheet of an approved drawing so that its poses keep the drawing's design, size,
+grid and face. It does not decide the motion: say that in your own words.
 
 ```sh
 python -I ${CLAUDE_SKILL_DIR}/sheet_prompt.py drawing.png \
@@ -17,8 +17,8 @@ order** (through the tool's image input: a path written in the prompt is not a p
 
 ## What it changed, measured
 
-Codex image generation, 2026-12-05: three approved drawings (a 48x64 fighter in a side view, a 46x66 boy swordsman
-drawn by Gemini, a painted 160x160 wizard), an 8-pose idle each, two sheets asked for plainly and two through this
+One image model, 2026-12-05: three approved drawings (a 48x64 fighter in a side view, a generated 46x66 boy
+swordsman, a painted 160x160 wizard), an 8-pose idle each, two sheets asked for plainly and two through this
 page. The plain request was what a user would write: the drawing attached, and "make a pixel-art sprite sheet of
 an 8-frame idle animation of <who>: 4 columns and 2 rows ... flat solid magenta background". Every sheet went
 through `fix_sheet.py` with the keep list `--features` proposed (the face's marks and the thin parts, with `--eye`).
@@ -69,7 +69,7 @@ Two sheets a side per character is little: read these as what happened, not as r
    never finer than one pixel of the grid, in the drawing's colours**: a mark finer than a block is what a reading
    onto the grid drops.
 6. **No lines between the cells, numbers, text, shadow, ground or glow**: each of these is cut out or keyed by
-   `prepare_sheet.py` with some loss (a ground shadow moved a Gemini boy's feet 2-3 px a frame).
+   `prepare_sheet.py` with some loss (a ground shadow moved a generated boy's feet 2-3 px a frame).
 7. **A key colour the figure does not lean to**: of magenta, green and blue, the one whose hue the figure's
    saturated pixels have least (`--key` to choose it yourself). A key near the figure's own hues tints its edge.
 
@@ -83,8 +83,7 @@ Two sheets a side per character is little: read these as what happened, not as r
 
 ## Not measured here
 
-[agent-sprite-forge](https://github.com/0x0funky/agent-sprite-forge) (MIT), which reads image-model pictures onto
-a sprite's grid, reports more from its own runs; none of it is tried on these sheets:
+Three more points, none of them tried on these sheets:
 
 - Words about a style (a number of colours, "flat shading", "8x8 pixels") are not followed and pull the look off the
   reference's: the pictures carry the look.

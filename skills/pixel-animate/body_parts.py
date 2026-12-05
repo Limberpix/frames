@@ -416,9 +416,9 @@ def fences(marks, names, k, shape, mask=None, ink=None):
 
 
 def cut(lab, mask, ink, patch, seeds, cores=None, joints=None):
-    """Every figure pixel to the part it is cheapest to reach from (multi-source Dijkstra). cores: each bone's own
-    line, unwidened, which tells a part drawn in ink alone (its line lies on ink). joints: (fence, walls) from
-    fences()."""
+    """Every figure pixel to the part it is cheapest to reach from (a cheapest-path search grown from every bone at
+    once). cores: each bone's own line, unwidened, which tells a part drawn in ink alone (its line lies on ink).
+    joints: (fence, walls) from fences()."""
     h, w = mask.shape
     fence, walls = joints if joints is not None else (np.zeros((len(seeds),) + mask.shape),
                                                      np.zeros((len(seeds),) + mask.shape, bool))
@@ -589,19 +589,20 @@ def pieces(sel):
 
 
 def outline(sel):
-    """The boundary of the mask's largest piece (Moore tracing), closed list of (x, y)."""
+    """The boundary of the mask's largest piece (an 8-neighbour boundary trace), closed list of (x, y)."""
     ps = pieces(sel)
     if not ps:
         return []
     m = np.zeros(sel.shape, bool)
     for x, y in ps[0]:
         m[y, x] = True
-    return _moore(m)
+    return _trace(m)
 
 
-def _moore(m):
-    """The boundary of the 8-connected piece holding m's top pixel (the leftmost of the top row), traced (Moore
-    neighbourhood), as a closed list of (x, y): a pixel on a 1-px line is listed once for each side passed."""
+def _trace(m):
+    """The boundary of the 8-connected piece holding m's top pixel (the leftmost of the top row), traced through
+    each pixel's 8 neighbours, as a closed list of (x, y): a pixel on a 1-px line is listed once for each side
+    passed."""
     m = np.pad(m, 1)
     ys, xs = np.nonzero(m)
     start = (xs[np.argmin(ys * 10 ** 6 + xs)], ys.min())
@@ -616,7 +617,7 @@ def _moore(m):
                 break
         else:
             break
-        # Jacob's stop: done when the first step is taken again. Stopping on the start pixel alone ends a 1-px
+        # Stop when the trace takes its first step again. Stopping on the start pixel alone ends a 1-px
         # peak (an inverted V of single pixels) after one arm, as the trace passes the start between the two arms.
         if first is None:
             first = (cur, back)

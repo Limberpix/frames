@@ -23,10 +23,10 @@
 </p>
 
 <p align="center">
-  <img src="docs/img/gallery/gemini_boy_before_after.gif" height="210" alt="A boy's 12-frame idle drawn by Gemini: cut from the sheet he shifts and his feet slide; after fix_sheet.py he stands on the same pixels">
-  <img src="docs/img/gallery/gemini_blob_before_after.gif" height="210" alt="A green blob's 12-frame idle drawn by Gemini: cut from the sheet it slides from side to side; after fix_sheet.py it squashes and stretches in place">
+  <img src="docs/img/gallery/generated_boy_before_after.gif" height="210" alt="A boy's 12-frame idle drawn by an image model: cut from the sheet he shifts and his feet slide; after fix_sheet.py he stands on the same pixels">
+  <img src="docs/img/gallery/generated_blob_before_after.gif" height="210" alt="A green blob's 12-frame idle drawn by an image model: cut from the sheet it slides from side to side; after fix_sheet.py it squashes and stretches in place">
   <br>
-  <sub>Two Gemini idles: as the sheet came (left of each) and after <code>fix_sheet.py</code> (right).</sub>
+  <sub>Two generated idles: as the sheet came (left of each) and after <code>fix_sheet.py</code> (right).</sub>
 </p>
 
 <p align="center">
@@ -71,11 +71,11 @@ python skills/pixel-anim-check/fix_sheet.py sheet.png --ref drawing.png \
 > [!TIP]
 > Play the GIF before using the strip. The check names what is missing; whoever plays the loop judges the motion.
 
-Ready to run on two Gemini sheets: [examples/gemini](examples/README.md#a-sheet-an-image-model-drew).
+Ready to run on two generated sheets: [examples/generated](examples/README.md#a-sheet-an-image-model-drew).
 
 **The sheet not drawn yet?** `sheet_prompt.py drawing.png --who ... --motion ... --keep ...` writes what to give the
-image model: the sheet with the drawing already in cell 1, and a prompt that names what must stay. On 12 Codex idles
-the marks lost before the repair went from 68 to 14, and the design held on every pose:
+image model: the sheet with the drawing already in cell 1, and a prompt that names what must stay. On 12 generated
+idles the marks lost before the repair went from 68 to 14, and the design held on every pose:
 [PROMPTS.md](skills/pixel-anim-check/PROMPTS.md).
 
 ## 🧩 Two skills
@@ -90,7 +90,7 @@ shimmer, sliding feet. A contact sheet and a GIF with every run.
 </p>
 
 **Scripts:** `sheet_prompt.py` · `fix_sheet.py` · `prepare_sheet.py` · `repair_sheet.py` · `pixel_anim_check.py`<br>
-**Ask:** *"Fix this idle sheet ChatGPT drew"*
+**Ask:** *"Fix this idle sheet an image model drew"*
 
 ### [pixel-animate](skills/pixel-animate/SKILL.md)
 

@@ -39,7 +39,7 @@ colour, dark to light). Their paths are printed and recorded in <name>_shrink_ma
 Exit code: 0 done, 2 a usage error (a bad option, a missing file, an image with no transparency and no --key, a rest
 frame of another size).
 
-Why these rules (REFERENCES.md has the numbers): on six painted reference drawings brought down 24 to 36 times,
+Why these rules: on six painted reference drawings brought down 24 to 36 times,
 18 tones each, this left 18 % of the figure as lone pixels and changed 34 % of it when the drawing moved a fifth
 of a cell; averaging each cell left 42 % and 67 %, one sample at the cell's centre 41 % and 65 %. Reading the
 contour apart kept it on 25 % of the figure; the same vote without it kept 9 %, and the outlines broke."""

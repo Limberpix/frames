@@ -58,9 +58,9 @@ optional. Options:
   --mark #hex,...     small defining marks (a gem, a lamp): on every frame, never jumping 2 px in one frame
   --sheet LOOP        that loop was drawn as a sheet or by AI: a part switched off for a cell is looked for (swap)
   --min-rate R        choppy's floor for the idle and the move, updates a second, for a style held longer than the
-                      fitted floors allow (Slynyrd 45's 16 px sprites hold a pose 200 ms, 5 a second, text; his
-                      2-pose idles 800 ms, measured; give --min-rate 4 for poses of 250 ms). Default: 10, or the
-                      walk's and the idle's own floors (see choppy)
+                      fitted floors allow (published 16 px sprites hold a pose 200 ms, 5 a second, and 2-pose idles
+                      800 ms; give --min-rate 4 for poses of 250 ms). Default: 10, or the walk's and the idle's own
+                      floors (see choppy)
   --spots PATH        (with --ref) a JSON file {"group": [[row, column], ...], ...}: the approved drawing's small
                       marks, placed by eye in its pixels (a hat's specks, a mouth); each must show in every pose
                       (spots). The approved drawing must be at the loops' scale
@@ -201,8 +201,8 @@ VANISH_R, VANISH_MIN, VANISH_HOLD, VANISH_R4 = 2, 8, 3, 1.1
 SHALLOW, SHALLOW_ROWS, SHALLOW_PX = 0.3, 0.8, 0.6
 RESHAPE = 0.10
 # The checks below warn only (except palette and mark, which run only when asked for): their margins are first
-# guesses from the sources, not yet fitted to accepted animations. Rerun them on your accepted set before trusting.
-ACTION_KEY = 13                                          # an action's held keys (two), frames at 30 fps (4-13 sourced)
+# guesses from common practice, not yet fitted to accepted animations. Rerun them on your accepted set before trusting.
+ACTION_KEY = 13                                          # an action's held keys (two), frames at 30 fps (4-13 usual)
 STRIKE_SNAP, SETTLE = 3.0, 0.5                           # strike: >= 3x the anticipation; recover: no step over half
 STAGE_IOU = 0.9                                          # stage: the strike pose's silhouette against the rest pose
 PISTON_SPAN, PISTON_DEV = 4, 1.0                         # piston: a path of 4+ px within 1 px of its chord
@@ -345,7 +345,7 @@ def _change(p, q):
 
 def _change_action(p, q):
     """_change in a declared action, where the whole figure moved a pixel sideways is forgiven too: an attack's
-    overshoot shows the rest pose a pixel back for a frame on purpose (Slynyrd 9 and 53, text), a recoil the same."""
+    overshoot shows the rest pose a pixel back for a frame on purpose in a common attack pattern, a recoil the same."""
     left = [r[1:] + [None] for r in p]
     right = [[None] + r[:-1] for r in p]
     return min(_change(p, q), _diff(left, q), _diff(right, q))
@@ -547,7 +547,7 @@ def _check(loops, spec, warns=None):
     empty_frames = {}
     kept_eye = spec.keep is not None and any(f["keep"] and f["blink"] for f in spec.keep["features"])
     # a keep list holding the eye judges it (kept(): at its place, by its near tones, a blink allowed); a generated
-    # frame redraws the eye in another dark, and the exact colour was missing on two frames of a Codex walk
+    # frame redraws the eye in another dark, and the exact colour was missing on two frames of a generated walk
     eyeless = {a for a, v in loops.items() if spec.eye is not None and a not in spec.glows_eye and not kept_eye
                and v and not any(c == spec.eye for f in v for r in f for c in r)}
     for a in sorted(eyeless):                             # on no frame: the colour given is not the one drawn
@@ -806,36 +806,36 @@ def cadence(loops, spec):
     """How the motion is spread over the frames: choppy on the creature alone (effects and shadow removed, A0);
     uneven and lurch exactly as before (effects removed, a flier's shadow kept).
 
-    choppy (A1). Perceived smoothness is set by the longest holds, not the mean (Klein et al. 2023): twos read smooth,
-    threes start to read choppy, a 4-frame hold inside a cycle reads as a dropped rate. A move is a step changing over
-    max(1, MOVE_EPS * A) px (A: the mean figure area); holds are the cyclic frames from one move to the next. A loop
-    with fewer than 4 moves is a gesture. A rest (a hold of n/3 or more) is left out, frames and all, and the rest of
-    the loop is judged; under 3 holds left, it is a gesture (a rest and a blink). With n' the frames left:
+    choppy (A1). Perceived smoothness is set by the longest holds, not the mean: twos read smooth, threes start to
+    read choppy, a 4-frame hold inside a cycle reads as a dropped rate. A move is a step changing over max(1,
+    MOVE_EPS * A) px (A: the mean figure area); holds are the cyclic frames from one move to the next. A loop with
+    fewer than 4 moves is a gesture. A rest (a hold of n/3 or more) is left out, frames and all, and the rest of the
+    loop is judged; under 3 holds left, it is a gesture (a rest and a blink). With n' the frames left:
         rate = holds left * fps / n'    fault when rate < CHOPPY_RATE (10/s), however small the steps;
         dropped update                  fault when median(holds) >= 3 and some hold >= 2 * median(holds)
     (the second sees one lost update the mean rate hides: twelve poses on threes with one skipped, a 6-frame hold).
     A declared action (--action) may hold one key (a wind-up or a contact) up to ACTION_KEY frames at 30 fps: that
     single longest hold is left out, and the rest of the frames must still update at CHOPPY_RATE with no dropped
-    update. A second held key is left out too when it is also within ACTION_KEY and at least twice the median of
-    the rest (Slynyrd 56, text: the hammer holds its wind-up 250 ms and its follow-through 300 ms; the sword and
-    the spear hold both as well; the selftest's blog_attacks). Every other hold keeps the rules: the proven limits
-    govern idles, moves and an action's other frames.
+    update. A second held key is left out too when it is also within ACTION_KEY and at least twice the median of the
+    rest (in a common attack pattern a hammer holds its wind-up 250 ms and its follow-through 300 ms; a sword and a
+    spear hold both as well; the selftest's blog_attacks). Every other hold keeps the rules: the proven limits govern
+    idles, moves and an action's other frames.
     An idle in which every change of pose moves the body (_body_moves: the top of BODY_TOPS of the columns shifts, as
     a body rising or swaying does) may update more slowly, CHOPPY_BODY_IDLE a second (a pose held up to 0.4 s), and
-    may hold one pose twice the others (not a dropped update: eased on purpose). Slynyrd's idles hold 100-400 ms a
-    pose (Slynyrd's text: 52's 100 and 50 ms; measured from the GIF: 55's 200, 200, 400 ms, which his text calls
-    less robotic than even holds), the torso moving on every pose (52, text); the faulty idles of the private set
-    stepped one part over a still body. A move whose every pose change is big (_big_steps: CADENCE_STEP of the figure or
-    more, each pose a new drawing of the stride) may update CHOPPY_WALK (5.2) times a second: Slynyrd's walks and
-    runs hold a pose 80-200 ms (text: 8's run 80 and 160 ms, 58's 100, 60's 120; measured from the GIFs: 25's and
-    50's walks 8 x 140 ms, 7.1 a second, 50's six poses at 200, 180, 180 ms, 5.4), while the private set rejected
-    four walk drawings held 6 frames (exactly 5 a second, the selftest's few_drawings). The margin between the two
-    is narrow (5.0 to 5.4); the likely difference is the sprite's size and texture (45's 200 ms walk is a 16 px
-    sprite, text). A move stepping one part over a still body keeps the CHOPPY_RATE floor. What the idle and walk floors
-    no longer catch: an idle moving its whole body 2.5-10 times a second, a walk of big pose changes 5.2-10 times a
-    second; an idle moving its whole body 2 times a second is still choppy (relaxed_bounds). Spec.min_rate (--min-rate)
-    sets the floor of the idle and the move outright, for a style held longer (his 8-16 px sprites, 200-800 ms a
-    pose). Not rerun on the private 39-creature set.
+    may hold one pose twice the others (not a dropped update: eased on purpose). Published pixel-art idles hold
+    100-400 ms a pose (one holds its poses 100 and 50 ms, another 200, 200 and 400 ms, which reads less robotic than
+    even holds), the torso moving on every pose; the faulty idles of the private set stepped one part over a still
+    body. A move whose every pose change is big (_big_steps: CADENCE_STEP of the figure or more, each pose a new
+    drawing of the stride) may update CHOPPY_WALK (5.2) times a second: published pixel-art walks and runs hold a
+    pose 80-200 ms (runs at 80 and 160 ms, at 100 ms and at 120 ms; walks of 8 poses at 140 ms, 7.1 a second, and one
+    of six poses at 200, 180, 180 ms, 5.4), while the private set rejected four walk drawings held 6 frames (exactly
+    5 a second, the selftest's few_drawings). The margin between the two is narrow (5.0 to 5.4); the likely
+    difference is the sprite's size and texture (a published 200 ms walk is a 16 px sprite). A move stepping one part
+    over a still body keeps the CHOPPY_RATE floor. What the idle and walk floors no longer catch: an idle moving its
+    whole body 2.5-10 times a second, a walk of big pose changes 5.2-10 times a second; an idle moving its whole body
+    2 times a second is still choppy (relaxed_bounds). Spec.min_rate (--min-rate) sets the floor of the idle and the
+    move outright, for a style held longer (8-16 px sprites held 200-800 ms a pose). Not rerun on the private
+    39-creature set.
     Leaving the rest out, rather than the whole loop, was measured on this repo only: the selftest holds (a dead stop
     is still snap's; the declared bite and leap stay clean), the 13 clean loops give no fault, and an idle stepped
     every 6 frames after a 12-frame rest, or four walk drawings with the last held 14 frames more, are caught (they
@@ -845,17 +845,16 @@ def cadence(loops, spec):
     uneven: the holds between moves (here a move is over MOVE_MIN of the figure: a blink or a glint is not) differ by
     2 frames or more and by twice (one long rest, at least twice the next longest, is an idle's pause and is left
     out). Among equally long action keys, prefer the pose with more changed pixels across its entrance and exit.
-    lurch: the median ratio of one move to the next over LURCH (a whole-body bob after a small leg step: a hitch
-    on each beat). uneven and lurch only where the moves are big enough to see (over CADENCE_STEP of the figure), and
-    on a cycle of moves (four or more; six for lurch): one gesture in an idle is drawn on purpose. Neither judges an
-    idle that breathes (_breathes: its body moves whole, and its other pose changes are a free tip's small steps):
-    a breath of whole-pixel steps is eased on purpose, slow over the top and quick on the drop (Slynyrd 52, text),
-    so its holds differ, and its body's one-pixel steps fall between small ones of the free tips (a tail's) that
-    follow it. An idle whose body stands while its parts
-    step at uneven holds is still judged (the selftest's idle stepping its head and tail at 1 and 3 frames in turn:
-    uneven). What this no longer catches: a whole-body breath whose holds stutter (1, 3, 1, 3) rather than ease.
-    Left out after one person judged the showcase's wolf idle so drawn smooth, on this repo only; not rerun on the
-    private 39-creature set. Walks and actions keep both rules."""
+    lurch: the median ratio of one move to the next over LURCH (a whole-body bob after a small leg step: a hitch on
+    each beat). uneven and lurch only where the moves are big enough to see (over CADENCE_STEP of the figure), and on
+    a cycle of moves (four or more; six for lurch): one gesture in an idle is drawn on purpose. Neither judges an
+    idle that breathes (_breathes: its body moves whole, and its other pose changes are a free tip's small steps): a
+    breath of whole-pixel steps is eased on purpose, slow over the top and quick on the drop, so its holds differ,
+    and its body's one-pixel steps fall between small ones of the free tips (a tail's) that follow it. An idle whose
+    body stands while its parts step at uneven holds is still judged (the selftest's idle stepping its head and tail
+    at 1 and 3 frames in turn: uneven). What this no longer catches: a whole-body breath whose holds stutter (1, 3,
+    1, 3) rather than ease. Left out after one person judged the showcase's wolf idle so drawn smooth, on this repo
+    only; not rerun on the private 39-creature set. Walks and actions keep both rules."""
     out = []
     for a, frames in loops.items():
         n = len(frames)
@@ -875,7 +874,7 @@ def cadence(loops, spec):
                 jn -= h
             if not rests and max(hs) <= key:              # an action's held keys (up to ACTION_KEY frames
                 js.remove(max(hs))                        # each): the longest, and a second when it is held too
-                jn = n - max(hs)                          # (the wind-up and the follow-through, Slynyrd 56)
+                jn = n - max(hs)                          # (the wind-up and the follow-through)
             if (not rests and max(hs) <= key or key and rests) and len(js) > 3 and max(js) <= key                     and max(js) >= 2 * statistics.median(sorted(js)[:-1]):   # an action's wind-up held a third of
                 jn -= max(js)                             # it is the rest left out: its follow-through still passes
                 js.remove(max(js))
@@ -953,8 +952,8 @@ def cadence(loops, spec):
 def snap(loops, spec):
     """A2, the idle only: a dead stop, then a big change. s[k] = _change(F[k], F[k+1]) / A (a 1-px bob forgiven).
     For each step with s[k] > SNAP_STILL, hold = 1 + the still run (s <= SNAP_STILL) ending just before it, cyclic.
-    Fault when some step has hold >= fps/3 (a third of a second) and s[k] >= SNAP_STEP. Why: the moving hold
-    (Williams): an idle never stops dead and then lurches; a rest may be long only when what ends it is small (a
+    Fault when some step has hold >= fps/3 (a third of a second) and s[k] >= SNAP_STEP. Why: the moving hold:
+    an idle never stops dead and then lurches; a rest may be long only when what ends it is small (a
     blink, a glint). Actions are left out: an anticipation held and then sprung is on purpose. Fitted margins: the
     faulty idle held 30 frames before a 73 % step; accepted idles held 26 frames before a 7 % step (a blink and glow),
     12 before 2 %, and 1-4 frames before anything bigger."""
@@ -1135,7 +1134,7 @@ def planted(loops, spec):
     """A loop that stays in place keeps its feet on their pixels: every foot on the first frame's ground runs (the
     lowest row of the figure's biggest piece: _feet) is matched to the nearest run of each other pose, and a
     pose whose match is over PLANT_SLIDE px off, or which has no run within 3 times that, is named. Not the move, an
-    action or a flier's loops. A Gemini blob's idle drew its two feet 2-3 px apart from one frame to the next while
+    action or a flier's loops. A generated blob's idle drew its two feet 2-3 px apart from one frame to the next while
     its body held: it slid from foot to foot when played. A pose standing on more runs (a tail tip on the ground) is
     matched by the first frame's feet only."""
     out = []
@@ -1582,8 +1581,9 @@ def lostmark(loops, spec):
     Tried on: the generated wizard idle the user judged, whose mouth they saw missing in poses 9, 10, 13 and 15: it
     names the mouth in exactly those, and two of the robe's gold stars lost in some poses (seen on crops). The hat's
     yellow specks sit across the hat's shades and close in no one patch: spots finds those. The two cut-out wizard
-    idles, the showcase's nine loops, the fighter and six test creatures: nothing. On six Codex sheets with marks erased
-    in chosen frames (tests/known_losses.py) it names 36 of 53 erased frames and one other. Not proven beyond these."""
+    idles, the showcase's nine loops, the fighter and six test creatures: nothing. On six generated sheets with marks
+    erased in chosen frames (tests/known_losses.py) it names 36 of 53 erased frames and one other. Not proven beyond
+    these."""
     out = []
     for a, frames in loops.items():
         if a in spec.actions:
@@ -1736,8 +1736,8 @@ def _context(a, colour_of, box, height):
 def _limbs(a):
     """The parts of a figure (an int array) thinner than its body: the pixels an opening (an erosion then a dilation)
     of PART_OPEN of the figure's height takes off its biggest piece, in 8-connected pieces of PART_LEAST px or more:
-    arms and hands, legs and feet, a tail, a hat's tip, a staff. [(ys, xs)]. On a Gemini boy: both hands, both legs
-    (one with the scabbard); on a Codex wizard: the hat's tip, the staff, the hair, the feet, the cape's edge."""
+    arms and hands, legs and feet, a tail, a hat's tip, a staff. [(ys, xs)]. On a generated boy: both hands, both legs
+    (one with the scabbard); on a generated wizard: the hat's tip, the staff, the hair, the feet, the cape's edge."""
     pieces = _blobs(a > 0)
     if not pieces:
         return []
@@ -1809,7 +1809,7 @@ def _part_swung(colours, shown, part, oy, ox):
     degrees either way, in steps of 5, and a pixel either way, so a limb stays on its joint: the turn showing most of
     it, PART_SWUNG at least of its pixels drawn within a pixel in a colour under MARK_CONTRAST off its own, with its
     outside edge on the drawing (_part_rim) PART_RIM air there too (a skin arm is not found on the face). Slid freely
-    up to 15 % of the height instead, a Gemini boy's erased hands and legs were found 7-13 px off on the body's
+    up to 15 % of the height instead, a generated boy's erased hands and legs were found 7-13 px off on the body's
     edge, as well as a swinging limb was: held on its joint, they are not."""
     joint = _part_joint(part)
     if joint is None:
@@ -1857,8 +1857,8 @@ def _kept_place(colours, shown, f, dy, dx, height):
     """(row, column, reach): where kept() looks for a kept feature f on a pose (colours: its RGB, shown: its figure),
     the whole figure having moved (dy, dx) from the drawing. A mark whose surroundings the list holds is placed by
     them (_followed) and looked for within KEEP_FINE of the figure's height; else within KEEP_REACH of its place
-    moved with the whole figure. Followed, a Codex wizard's face marks fell within 1.5 px of the drawing's, where the
-    whole figure's move left them 4-7 px off, and the 6 px reach that called for joined its eye to its mouth."""
+    moved with the whole figure. Followed, a generated wizard's face marks fell within 1.5 px of the drawing's, where
+    the whole figure's move left them 4-7 px off, and the 6 px reach that called for joined its eye to its mouth."""
     top, left, bottom, right = f["box"]
     if f["kind"] in ("mark", "part") and f.get("context"):
         fy, fx = _followed(colours, shown, f["context"], dy, dx, max(2, round(KEEP_SEARCH * height)),
@@ -1887,7 +1887,7 @@ def _followed(F, M, ctx, dy, dx, search, wide=0):
     colours, M its figure), searched within search px of the whole figure's move (dy, dx). The cost of a place is
     the mean over the window of each pixel's summed channel distance (200 at most, and 200 where one side is air and
     the other not), plus 1 for each px off the whole figure's move, so a tie keeps it. A face moves on its own: a
-    Gemini blob squashes a quarter of its height, its eyes come 2 px lower than the whole figure's median says, and
+    generated blob squashes a quarter of its height, its eyes come 2 px lower than the whole figure's median says, and
     were named missing in frames that show them. With wide over search, a part that moves on its own (a head
     swaying, a hand swinging) is looked for farther: when the best place within search costs over KEEP_POOR, places
     up to wide px off (every second, then the pixels round the best) are tried, and the best taken when it costs
@@ -1953,11 +1953,11 @@ def _flood(m, y, x):
 
 
 def _eye_tones(spec, keys):
-    """The codes of the eye colour and its near tones (under MARK_CONTRAST in every channel): a model redraws the
-    eye in another dark (a Codex fighter's pupil, #3a1a14 on the drawing, is in no frame of its sheets), so a frame's
+    """The codes of the eye colour and its near tones (under MARK_CONTRAST in every channel): a model redraws the eye
+    in another dark (a generated fighter's pupil, #3a1a14 on the drawing, is in no frame of its sheets), so a frame's
     eye on the hair line is read by its tone, not its exact colour. With no --eye, the eye colour the keep list was
     written with (features() records it): the second run of a generated sheet's two runs names only the list, and
-    every kept eye was read lost in every frame of a Gemini boy's sheet."""
+    every kept eye was read lost in every frame of a generated boy's sheet."""
     eye = spec.eye if spec.eye is not None else (spec.keep or {}).get("eye")
     if eye is None:
         return set()
@@ -1966,7 +1966,7 @@ def _eye_tones(spec, keys):
 
 
 def _edge_eyes(p, patch, rgb, ink, rgbs, eye_codes, line, read, got, least, index):
-    """The eye on a patch's edge, which the patch does not close in: an eye under the hair line (a Codex fighter's:
+    """The eye on a patch's edge, which the patch does not close in: an eye under the hair line (a generated fighter's:
     its white and pupil touch the hair above, so the face never closes it in and the keep list never proposed it).
     The pixels the patch's closing (a 3x3 dilation, then erosion) takes in that it lacks, off the outline and not
     read already, 8-connected; a piece is a mark when it holds the eye colour, has no near tone of the patch's (its
@@ -2042,7 +2042,7 @@ def _pose_marks(p, ink, rgbs, eye_codes, most=MARK_MOST, patches=None, edge_code
     MARK_ON_PATCH, MARK_SIZE). A patch is a piece of one colour of PATCH_MIN px and PATCH_FRAC of the figure or more,
     grown 4 ways over its near tones (under MARK_CONTRAST off its own colour in every channel, never chained): a model
     paints a face in three skins, and a mouth closed in by the commonest skin alone opened onto the hair at a cheek
-    the model drew in another skin (a Codex wizard). A mark is an 8-connected piece of what the patch closes in, so
+    the model drew in another skin (a generated wizard). A mark is an 8-connected piece of what the patch closes in, so
     an eye drawn as two pixels touching at a corner is one mark and not two (the one left after the other was erased
     stood in for it). Patches are read biggest first, and a piece one patch has read is not read again. A patch
     closing in over most marks (a texture) gives none; most=None reads them all (kept() looks for one feature at its
@@ -2108,11 +2108,11 @@ def _pose_marks(p, ink, rgbs, eye_codes, most=MARK_MOST, patches=None, edge_code
 
 def _merged(marks, reach):
     """Marks whose centres are within reach of each other (chained) joined into one: the keep check looks reach
-    from a feature's place, so two features nearer than that fight over the one mark a frame draws there (a Codex
+    from a feature's place, so two features nearer than that fight over the one mark a frame draws there (a generated
     wizard's nose and mouth, 2.5 px apart on the drawing, and one mark between them on each frame: the nose took it
     and the mouth was named missing in 6 frames of 8). Its px are all its parts', and "part" its biggest part's: a
     frame may draw one mark there, matched down to a third of that part (an eye, nose and mouth joined into 8 px
-    matched no frame's 2-px mark by their sum; a Codex wizard's cluster of robe stars, by its part alone, took a
+    matched no frame's 2-px mark by their sum; a generated wizard's cluster of robe stars, by its part alone, took a
     neighbour star for an erased one). It is the eye (may blink) only when all its parts are: an eye joined to a
     mouth must not let the mouth go once or twice a loop."""
     groups = [[m] for m in marks]
@@ -2166,7 +2166,7 @@ def features(ref, spec, loops=None):
     effects. blink: the mark is the eye colour, and may close once or twice a loop. What is kept: what must not be
     lost is the face, not a speck on a robe. With the eye (spec.eye found on the drawing, _eye_piece) the face is
     the patch the eye is read on as a mark (closed in, or on its edge: _edge_eyes), else the patches within the keep
-    check's reach of it, and their marks are kept and the rest listed unkept, whatever the frames show (on a Codex
+    check's reach of it, and their marks are kept and the rest listed unkept, whatever the frames show (on a generated
     fighter sheet the model drops an eye in 4 frames of 8, and a majority would have unkept that eye; a share of the
     figure's height from the eye took a tall wizard's hat and collar marks in, as its face is a third of a chibi's).
     Without it, given the loops, a mark the frames hold in LOST_HAVE of their poses, all judged at once (_held), is
@@ -2354,7 +2354,7 @@ def kept(loops, spec):
     colour (under KEEP_COLOUR off it) and a third to three times its px, each mark standing for the nearest feature
     (the eye and the mouth beside it are told apart by place); a mark marked blink (the eye) as any mark up to three
     times its px holding the eye colour or a near tone (_eye_tones), as a model draws the eye now as lid, white and
-    pupil, now as the lid alone (a Codex fighter sheet: by colour and size it was named missing in 3 frames of 8
+    pupil, now as the lid alone (a generated fighter sheet: by colour and size it was named missing in 3 frames of 8
     that all show it); a "part" (a limb) as PART_HAVE of its pixels drawn in their colours where its surroundings
     put it (_part_shows); a "piece" as a third of its px in its colour. Fault for each feature missing, naming the
     frames; a mark not at its place with a like mark up to KEEP_MOVED reaches off that the drawing does not draw

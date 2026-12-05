@@ -320,7 +320,7 @@ def run():
     peak = np.zeros((4, 7), bool)                         # an inverted V of single pixels: the trace starts at its peak
     for x in range(7):
         peak[abs(x - 3), x] = True
-    traced = bp._moore(peak)
+    traced = bp._trace(peak)
     both = set(traced) == set(zip(*np.nonzero(peak.T))) and len(traced) == 12
     print("a 1-px peak is traced down both arms:", "ok" if both else f"WRONG {traced}")
     ok &= both

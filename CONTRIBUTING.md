@@ -40,7 +40,7 @@ python tests/manifest_test.py
 python examples/make_examples.py --verify
 ```
 
-`tests/ci_cases.py` runs the two Gemini sheets in `examples/gemini` through the generated-sheet route and changes
+`tests/ci_cases.py` runs the two generated sheets in `examples/generated` through the generated-sheet route and changes
 kept features in chosen frames: erased or recoloured far (lost: must be found and repaired), and recoloured a near
 tone, drawn a pixel lower or twice as wide (only redrawn: must pass). A change that finds less, names a frame it
 should not, or repairs less fails it.

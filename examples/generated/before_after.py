@@ -1,7 +1,7 @@
 """Play a sheet an image model drew beside what fix_sheet.py made of it: on the left the sheet cut into an even grid
 of cells, as it came (each pose where the model left it in its cell); on the right the fixed strip at game size.
 
-    python -I examples/gemini/before_after.py SHEET.png OUT_DIR NAME [--grid CxR] [--height PX] [--fps N]
+    python -I examples/generated/before_after.py SHEET.png OUT_DIR NAME [--grid CxR] [--height PX] [--fps N]
                                               [--gif PATH]
 
 OUT_DIR and NAME are those given to fix_sheet.py --keep: it reads <NAME>_fixed.png and <NAME>_prepare.json there,

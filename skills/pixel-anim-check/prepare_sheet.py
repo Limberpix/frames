@@ -20,16 +20,16 @@ frame comes out at its size, with the figure on its box.
    when poses touch.
 3. One scale: each cell's figure height against the drawing's; the median for every cell, a cell more than 8 % off
    in height and 4 % in width the same way taking its own (named in the log: the model drew it bigger or smaller).
-   A pose only taller or shorter is a squash, a crouch or a stretch, and keeps the sheet's scale: a Gemini blob's
+   A pose only taller or shorter is a squash, a crouch or a stretch, and keeps the sheet's scale: a generated blob's
    idle squashes 25 % and widens 6 %, and was drawn back up to full height. The own scale is read from the pose's
    height, so a pose drawn bigger that also crouches is a little off: look at those frames.
 4. One anchor: the lowest row of the figure on the drawing's lowest row, the middle of its lowest quarter (the feet,
    the hem) on the drawing's. A ground shadow kept as figure moved that middle and the feet with it (step 1 drops
-   it); fitting each pose's silhouette to the drawing's instead swayed a Codex wizard 3 px. A sheet drawn on its own
+   it); fitting each pose's silhouette to the drawing's instead swayed a generated wizard 3 px. A sheet drawn on its own
    clean pixel grid has the game grid laid on that grid (under half a game pixel off the anchor), so no game pixel
-   straddles two of its pixels (a Gemini blob's outline came out doubled and its feet broken). Then each pose is set
-   up to 4 px sideways onto the first pose where that makes them a tenth more alike ("steady" in the log): a Gemini
-   blob's poses sat 1-2 px either side and it slid from side to side, and a Codex wizard's feet slid 2.5-4.5 px over
+   straddles two of its pixels (a generated blob's outline came out doubled and its feet broken). Then each pose is set
+   up to 4 px sideways onto the first pose where that makes them a tenth more alike ("steady" in the log): a generated
+   blob's poses sat 1-2 px either side and it slid from side to side, and a generated wizard's feet slid 2.5-4.5 px over
    four frames.
 5. Down to the drawing's grid by vote, never an average: every sheet pixel is snapped to one palette first; a game
    pixel is drawn when --cover of its cell is figure, in the colour with the most area there. The palette is the
@@ -63,7 +63,7 @@ STEADY, STEADY_GAIN = 4, 0.1                              # a pose is set this f
 POCKET_DRAWN = 0.6                                        # a pocket this much on the drawing's figure is the figure
 POCKET_GROUND = 0.3                                       # a closed-in pocket this much the ground's colour is a gap
 SHADOW_LEAST = 0.01                                       # and this share of the figure at least (the boy's: 6.7 %; a
-                                                          # Codex wizard's dark green fringe: 0.3 %)
+                                                          # generated wizard's dark green fringe: 0.3 %)
 REF_COLOURS = 64                                          # a drawing with this many colours or fewer is the palette
 ACCENTS = 16                                              # tones cut from the sheet's vivid pixels alone
 
@@ -71,9 +71,9 @@ ACCENTS = 16                                              # tones cut from the s
 def _air(sheet):
     """(air mask, how it was read): transparency, or the corners' colour and its fringe: pixels within KEY_SPREAD
     times the corners' own spread of it (their 99th percentile, summed channels), between KEY_LEAST and KEY_TOL. A
-    flat dark background asks a tight reach: Gemini drew an idle with a #1c1f2b outline on a #2f3649 ground, 72
-    apart, and a fixed 90 keyed the outline out with the ground; a noisy green screen (a Codex sheet's corners spread
-    about 21) keeps 90."""
+    flat dark background asks a tight reach: an image model drew an idle with a #1c1f2b outline on a #2f3649 ground,
+    72 apart, and a fixed 90 keyed the outline out with the ground; a noisy green screen (a generated sheet's corners
+    spread about 21) keeps 90."""
     alpha = sheet[..., 3]
     if (alpha < 128).mean() > 0.05:
         return alpha < 128, "transparency"
@@ -105,10 +105,10 @@ def _key(sheet):
 
 def _open_air(a, rgb=None, key=None):
     """A cell's air (a bool array) less the pockets the figure closes in all round with under POCKET_GROUND of
-    their pixels within KEY_LEAST of the ground's colour (summed channels): a Gemini boy's eye, drawn 36 off the
+    their pixels within KEY_LEAST of the ground's colour (summed channels): a generated boy's eye, drawn 36 off the
     ground's dark blue, was
-    keyed out and left a hole, and a Codex fighter's teal shirt, taken for a green key's fringe, left holes 150-230
-    off it. A pocket of the ground's own colour stays air: a Codex wizard's gap between staff and arm (its green
+    keyed out and left a hole, and a generated fighter's teal shirt, taken for a green key's fringe, left holes 150-230
+    off it. A pocket of the ground's own colour stays air: a generated wizard's gap between staff and arm (its green
     core, ringed by a greenish fringe far off the key, which by its median turned the gap into figure and changed
     12-17 % of the strip), and the same boy's trousers (12-18 off), which no colour tells from a gap. Air is what
     reaches the cell's edge in 4-connected steps."""
@@ -146,7 +146,7 @@ def _pieces(m):
 
 def _ground_shadow(rgb, a, key):
     """The ground's shadow in a cell: pixels in the lowest quarter of the figure (a its air) whose colour is the
-    ground's darkened, SHADOW_DARK of it, within SHADOW_OFF (summed channels) of that tone. Gemini drew a soft
+    ground's darkened, SHADOW_DARK of it, within SHADOW_OFF (summed channels) of that tone. An image model drew a soft
     ellipse under a boy's boots, #242436 on a #2f3649 ground; kept as figure it gave him a different lowest row and
     stray specks every frame, and his feet seemed to slide. Its outline (#24182a, a purple) is 15 off any darkened
     ground and stays. _open_air then lets only shadow joined to the outside go."""
@@ -354,10 +354,10 @@ def prepare(sheet, ref, grid=None, colours=32, cover=0.42):
 def _drawn_pockets(a, plain, rm, oy, ox, s, m):
     """A cell's air (a) less the pockets of the ground's colour (_open_air) that fall on the approved drawing's figure
     (rm), the cell laid on it as down() lays it (offsets oy, ox, scale s, room m): POCKET_DRAWN of the pocket's pixels
-    on a drawn pixel, it is the figure, drawn in the ground's tone. A Gemini boy's dark trousers, 2-20 off the dark
+    on a drawn pixel, it is the figure, drawn in the ground's tone. A generated boy's dark trousers, 2-20 off the dark
     ground (and the drawing's nearest colour 30-61 off them, its texture as noisy as the ground's) were keyed out
     and left holes in its legs on five crouching poses; the gap between its legs falls on the drawing's air. Not on a
-    green key: no figure is drawn in it, and a Codex wizard's gaps between staff and robe fell on its drawing's
+    green key: no figure is drawn in it, and a generated wizard's gaps between staff and robe fell on its drawing's
     figure (laid by the feet, a 160 px robe swaying a few px) and were filled."""
     h, w = rm.shape
     for ys, xs in _pieces(a & ~plain):
@@ -373,10 +373,11 @@ def _drawn_pockets(a, plain, rm, oy, ox, s, m):
 def _on_grid(o, rgb, a, s, axis):
     """The offset o (of the game grid, along axis) moved under half a game pixel so the game pixels' edges fall on the
     sheet's own pixel edges, when it has them: the colour changes inside the figure (a, its air), at their phase
-    round the scale s, agreeing at GRID_SURE or more. A Gemini blob drawn 21.3 sheet px a pixel (its edges agreeing at
-    0.93-0.99) was read with the game grid laid across its pixels: each game pixel straddled two, its outline came
-    out doubled and in bars apart from the body, its feet broken, and the shapes shook from frame to frame. A painted
-    or blurred sheet (a Gemini boy's agree at 0.05-0.23) has no edges to meet and is left as it is."""
+    round the scale s, agreeing at GRID_SURE or more. A generated blob drawn 21.3 sheet px a pixel (its edges
+    agreeing at 0.93-0.99) was read with the game grid laid across its pixels: each game pixel straddled two, its
+    outline came out doubled and in bars apart from the body, its feet broken, and the shapes shook from frame to
+    frame. A painted or blurred sheet (a generated boy's agree at 0.05-0.23) has no edges to meet and is left as it
+    is."""
     px = rgb.astype(int)
     inside = ~a
     if axis == 1:
@@ -405,11 +406,11 @@ def _misfit(f, g):
 
 def _steady(f, first):
     """The sideways shift (px, STEADY at most) that sets a pose (an RGBA array) onto the first pose best, when it
-    makes them STEADY_GAIN alike more, else 0. A model places each pose its own way: a Gemini blob's poses sat 1-2 px
+    makes them STEADY_GAIN alike more, else 0. A model places each pose its own way: a generated blob's poses sat 1-2 px
     either side of the first (a tenth of its width) and it slid from side to side when played; its feet alone,
-    which the anchor reads, change as it squashes; a Codex wizard's anchor put four poses 1-4 px off, its feet
+    which the anchor reads, change as it squashes; a generated wizard's anchor put four poses 1-4 px off, its feet
     sliding with them. The first pose, not the drawing: fitting the poses to the drawing
-    swayed a Codex wizard 3 px, the drawing and the frames being drawn apart."""
+    swayed a generated wizard 3 px, the drawing and the frames being drawn apart."""
     here = _misfit(f, first)
     tried = sorted(((_misfit(_slid(f, d), first), abs(d), d) for d in range(-STEADY, STEADY + 1) if d))
     cost, _, d = tried[0]

@@ -1,8 +1,7 @@
 # Changelog
 
-All notable changes to this project are listed here. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
-[Semantic Versioning](https://semver.org/).
+All notable changes to this project are listed here, newest first, under Added, Changed and Fixed.
+Versions are numbered major.minor.patch.
 
 ## [Unreleased]
 
@@ -12,13 +11,13 @@ All notable changes to this project are listed here. The format follows
   drawing, written before the sheet is drawn. Out come the whole sheet with the drawing enlarged by a whole number in
   cell 1 (the other cells empty on a key colour), the drawing at the same size, and a prompt with the user's own words
   for who it is, the motion and the marks to keep, eyes and mouth of whole pixels, and a key whose hue the figure has
-  least. On 12 Codex idles of three characters (two asked plainly, two through the page) the kept marks lost or moved
-  before the repair went from 68 to 14 and the frames left for a redraw prompt from 21 to 8. Asked plainly the design
-  was redrawn on every pose, and through the page it held. A painted wizard's 2 px mouth was lost as often either way.
-  The key was first the one farthest from the figure's colours: that took magenta for the purple wizard, which came
-  back with a fringe the check read as `gaps`. On green, two more sheets came back clean. SKILL.md has a step 0 for
-  it, with a selftest, a CI step and a docs/usage.md section. The roadmap item is checked, and a new one is open: a
-  design redrawn on every pose loses nothing between frames, so it checks with 0 faults.
+  least. On 12 generated idles of three characters (two asked plainly, two through the page) the kept marks lost or
+  moved before the repair went from 68 to 14 and the frames left for a redraw prompt from 21 to 8. Asked plainly the
+  design was redrawn on every pose, and through the page it held. A painted wizard's 2 px mouth was lost as often
+  either way. The key was first the one farthest from the figure's colours: that took magenta for the purple wizard,
+  which came back with a fringe the check read as `gaps`. On green, two more sheets came back clean. SKILL.md has a
+  step 0 for it, with a selftest, a CI step and a docs/usage.md section. The roadmap item is checked, and a new one is
+  open: a design redrawn on every pose loses nothing between frames, so it checks with 0 faults.
 
 - **Codex.** Both skills now carry `agents/openai.yaml` (name, one-line description, starting prompt) and say how
   Codex reads the scripts' folder; they pass Codex's skill validator as they are. The README and docs/usage.md give
@@ -64,8 +63,7 @@ All notable changes to this project are listed here. The format follows
   skill named but did not specify. A game pixel is drawn on coverage, the contour is read apart so a thin line stays
   whole and one pixel wide, and the fill is voted after every reference pixel is snapped to the palette; a cell is
   never averaged. `--colours N` makes the rest frame's palette, which every other frame then takes. With
-  `shrink_selftest.py`, a CI step, and the measurements and sources in the skill's `REFERENCES.md`. Documented in
-  `docs/usage.md` and the README.
+  `shrink_selftest.py` and a CI step. Documented in `docs/usage.md` and the README.
 - **pixel-animate** section 2 now opens with the choice of way: a drawing already at game size is posed at that
   size (whole-pixel places, limbs bent row by row between joints, the body moved whole or stretched in column steps,
   turns by three shears, the outline drawn last), as `examples/showcase/` does; a large painted reference is posed
@@ -82,7 +80,7 @@ All notable changes to this project are listed here. The format follows
   lift; a run leaves the ground on purpose, so it is not a fault).
 
 - **pixel-anim-check** `--min-rate R` (`Spec.min_rate`): `choppy`'s floor for the idle and the move, in updates a
-  second, for a style held longer than the fitted floors allow (the blog's 8-16 px sprites hold a pose 200-800 ms).
+  second, for a style held longer than the fitted floors allow (8-16 px sprites are often held 200-800 ms a pose).
   A value that is no number over 0 is a usage error.
 
 ### Changed
@@ -95,28 +93,27 @@ All notable changes to this project are listed here. The format follows
 
 - **Showcase** re-timed for smooth motion. The idles were a ripple of 1-px steps, one part a pose after another (the
   trunk, then the neck, then the muzzle, then the ears), so they read as clicks. Each idle is now one breath of 8
-  poses held 3 frames over the rise and the top and 2 on the drop (Pixelblog 52), the trunk, neck and head moving as
-  one piece and the follow-through going to a free tip (the tail). The wolf walks on ones, its planted paws moving a
-  pixel a frame with the road. The bird's feet tuck behind the belly a stage a pose instead of vanishing, and its far
-  wing leads the upstroke, so the two wings are never hidden at once. The lizard's far legs are its near legs a
-  value step darker, standing just behind them, instead of two legs drawn between them. In the attacks the wolf's
-  neck no longer bends row by row when the head is carried off (its ruff slid over the shoulder as a light stripe):
-  it moves whole with the head over its own fur at rest, the near foreleg's bare pixels kept over it, and the
-  wound-up head sinks with the body; the lizard's held key no longer settles its back alone under a still neck.
-- **pixel-animate** method: a new MOTION.md 3.0, after Slynyrd's Pixelblog (the text of its 91 posts read, animation
-  taught in about 25; the GIFs of 20 measured): the body's mass moves on every pose and no small part steps alone;
-  further from the body, more pixels a pose; parts joined by a seam move as one piece at 1-px steps, the lag going to a
-  free tip; ease by timing (slow over the top, quick on the drop) and by step size; a planted foot moves with the ground
-  every frame; hold lengths and frame counts as measured. SKILL.md's default rules say the same; 3.3 and 3.10 no longer
-  ask for a part to move while the body holds; 3.5 keeps the two wings from thinning at once and tucks feet in stages.
-  Sources in REFERENCES.md.
+  poses held 3 frames over the rise and the top and 2 on the drop, the trunk, neck and head moving as one piece and
+  the follow-through going to a free tip (the tail). The wolf walks on ones, its planted paws moving a pixel a frame
+  with the road. The bird's feet tuck behind the belly a stage a pose instead of vanishing, and its far wing leads the
+  upstroke, so the two wings are never hidden at once. The lizard's far legs are its near legs a value step darker,
+  standing just behind them, instead of two legs drawn between them. In the attacks the wolf's neck no longer bends
+  row by row when the head is carried off (its ruff slid over the shoulder as a light stripe): it moves whole with the
+  head over its own fur at rest, the near foreleg's bare pixels kept over it, and the wound-up head sinks with the
+  body; the lizard's held key no longer settles its back alone under a still neck.
+- **pixel-animate** method: a new MOTION.md 3.0: the body's mass moves on every pose and no small part steps alone;
+  further from the body, more pixels a pose; parts joined by a seam move as one piece at 1-px steps, the lag going to
+  a free tip; ease by timing (slow over the top, quick on the drop) and by step size; a planted foot moves with the
+  ground every frame; hold lengths and frame counts as measured. SKILL.md's default rules say the same; 3.3 and 3.10
+  no longer ask for a part to move while the body holds; 3.5 keeps the two wings from thinning at once and tucks feet
+  in stages.
 - **pixel-anim-check** rules that forced the clicking: `frozen` reads the frames as drawn (a head carried whole on the
   body's rise moves); `hop` counts a whole-body shift only when air opens above the contact (legs stretching under a
   risen trunk are a breath); `uneven` and `lurch` no longer judge an idle that breathes (its body moving whole, its
   other pose changes small; a breath is eased on purpose); `lag`'s "no follow-through" warning asks for it only where
   the body steps 1.5 px or more; `choppy` lets an idle whose every pose moves the whole body (the top of 80 %+ of its
-  columns shifting) update 2.5 times a second and hold one pose twice the others, as Slynyrd's idles do (200, 200, 400
-  ms). Judged on this repo's showcase by one person; not rerun on the private calibration set.
+  columns shifting) update 2.5 times a second and hold one pose twice the others (200, 200, 400 ms). Judged on this
+  repo's showcase by one person; not rerun on the private calibration set.
 - **pixel-anim-check** `jump`: the step ratio is now read against the loop's usual step, the mean of its moving
   steps with the two biggest left out, since a pose out of order makes two big steps. Before, a loop of 6 moving
   steps or fewer could never fire, and one of 8 only at 12 times its other steps. A declared jump's launch and
@@ -152,50 +149,50 @@ All notable changes to this project are listed here. The format follows
   the strike against the median anticipation step) and in the docstrings of `tick`, `frozen`, `split`,
   `ink_lines` and `spine`; `tick`'s SKILL.md row says which lift peaks its body check lets through.
 - **pixel-anim-check** `choppy` lets a move whose every pose change is big (8 %+ of the figure, a new drawing of the
-  stride) update 5.2 times a second: Slynyrd's walks hold a pose 100-280 ms (25 and 50, 8 × 140 ms; 50's six poses 200,
-  180, 180 ms, measured from the GIFs), and four clean walks of the selftest at 120-200 ms a pose failed before. The
-  private set rejected four walk drawings held 6 frames (5 a second), so the margin is narrow (5.0 to 5.4). A move
-  stepping one part over a still body keeps 10.
-- **pixel-anim-check** a declared action may hold two keys (the wind-up and the follow-through), each up to 13
-  frames at 30 fps, the second at least twice the other holds' median; `jump` forgives a whole-figure 1-px step
-  sideways in a declared action (the overshoot: the rest pose a pixel back for a frame). Slynyrd 56's sword, spear
-  and hammer (100-300 ms holds, 20 fps) faulted `jump`, `uneven` and `choppy`; they are now clean of faults. Their
-  `counter`, `strike`, `recover`, `stage` and `piston` warnings stay: the strike checks ask for the multi-pose
-  pattern, and pixel-anim-check's SKILL.md says why they show.
+  stride) update 5.2 times a second: hand-drawn walks hold a pose 100-280 ms (8 poses of 140 ms; 6 poses of 200, 180
+  and 180 ms), and four clean walks of the selftest at 120-200 ms a pose failed before. The private set rejected four
+  walk drawings held 6 frames (5 a second), so the margin is narrow (5.0 to 5.4). A move stepping one part over a
+  still body keeps 10.
+- **pixel-anim-check** a declared action may hold two keys (the wind-up and the follow-through), each up to 13 frames
+  at 30 fps, the second at least twice the other holds' median; `jump` forgives a whole-figure 1-px step sideways in a
+  declared action (the overshoot: the rest pose a pixel back for a frame). Hand-drawn sword, spear and hammer attacks
+  (100-300 ms holds, 20 fps) faulted `jump`, `uneven` and `choppy`; they are now clean of faults. Their `counter`,
+  `strike`, `recover`, `stage` and `piston` warnings stay: the strike checks ask for the multi-pose pattern, and
+  pixel-anim-check's SKILL.md says why they show.
 - **pixel-anim-check** `uneven` and `lurch` judge an idle again unless it breathes: an idle whose body stands while
   its head and tail step at 1 and 3 frames in turn is `uneven` (it passed after the idle was let off). The five
   checks relaxed for the showcase each state in their docstring what they no longer catch, and the selftest's
   `relaxed_bounds` holds both sides: a head pasted in place while the body moves (`frozen`), an idle moving its
   whole body 2 times a second (`choppy`), a body lifted off its feet's row (`hop`), a walk bobbing 2 px with every
   part on one frame (`lag`, a warning) are still caught.
-- **pixel-animate** attributions: every rule credited to the blog says whether its number is in the post's text or
-  measured from its GIF. Five claims first read off the GIFs were measured again, part by part by colour: 24's cherry
-  bob (0, -1, -3, -5, -6 px at 80 ms), 37's bat (each wing pose 160 ms while it moves 2 px every 40 ms) and 60's dummy
-  (head and torso two poses at each level, the legs changing every pose) held; 25's dog moves its tail with the hips on
-  the same poses (it trails only sideways, a pose later), 25's bird's wing tip travels 23 px, and 8's plume drops with
-  the body and rises one or two poses after it. A tail root lagging a pose and damped, and a tip coming down late, are
-  this repo's preference. 60's 8 × 90 ms loops are the run, not the 60 ms of the text. The rule "the body moves on every
-  pose, never a small part alone" and the seam rule are credited to this repo's showcase (one person's judgment), the
-  blog doing otherwise in places (55's hair, 33's leaves, 39's still idle). The steps that staged a move part after part
-  (3.8's idle layers, SKILL.md's heads and ears, the `hitch` advice) are rewritten to carry the part with the body.
-- **pixel-animate** MOTION.md gains Slynyrd's attack pattern beside the multi-pose one (one held anticipation
-  frame, a 1-3 frame smear, the follow-through held, one recovery frame, the overshoot) with the sword, spear and
-  hammer timings and when to use which; no anticipation on a jump the player controls (60); quadruped footfall
-  (25, 64) beside the existing order; a walk's four poses (50, 60); the wave rule (33); the blog's idle options
-  (8, 36, 39: "an idle never stops dead" is this repo's choice); effect timings (36, 45, 48); noise (58), linked
-  from `shimmer`. These thresholds were not rerun on the private 39-creature set; rerun it before a release.
+- **pixel-animate** MOTION.md's numbers measured again: five first read off by eye were measured part by part by
+  colour. A bouncing cherry (0, -1, -3, -5, -6 px at 80 ms), a bat (each wing pose 160 ms while it moves 2 px every 40
+  ms) and a dummy (head and torso two poses at each level, the legs changing every pose) held; a dog moves its tail
+  with the hips on the same poses (it trails only sideways, a pose later), a bird's wing tip travels 23 px, and a
+  plume drops with the body and rises one or two poses after it. A tail root lagging a pose and damped, and a tip
+  coming down late, are this repo's preference. A run's loops are 8 poses of 90 ms, not 60 ms. The rule "the body
+  moves on every pose, never a small part alone" and the seam rule are this repo's choice, from its showcase (one
+  person's judgment); hand-drawn idles do otherwise in places (hair, leaves, a still idle). The steps that staged a
+  move part after part (3.8's idle layers, SKILL.md's heads and ears, the `hitch` advice) are rewritten to carry the
+  part with the body.
+- **pixel-animate** MOTION.md gains a held-key attack pattern beside the multi-pose one (one held anticipation frame,
+  a 1-3 frame smear, the follow-through held, one recovery frame, the overshoot) with sword, spear and hammer timings
+  and when to use which; no anticipation on a jump the player controls; quadruped footfall beside the existing order;
+  a walk's four poses; the wave rule; idle options ("an idle never stops dead" is this repo's choice); effect timings;
+  noise, linked from `shimmer`. These thresholds were not rerun on the private 39-creature set; rerun it before a
+  release.
 - **pixel-anim-check** `jump`'s sideways test (`_best_dx`) shifts frames with air let in at the edge (`_sh`), no
   longer wrapping round: a band touching both edges with its scales scrolling 2 px a pose gave 8 false `jump` faults
   and now gives none, while the same band with a pose pushed 4 px sideways is still caught (the selftest's
   `edge_band`). Nothing else in the selftest, the examples or the showcase changes.
-- **Examples** `examples/fighter/`: a fighter drawn at game size from a skeleton and its idle built the Pixelblog 52
-  way; it checks clean (0 faults, 0 warnings), and CI checks that.
+- **Examples** `examples/fighter/`: a fighter drawn at game size from a skeleton and its idle built as one bounce of 8
+  poses, held 3 frames over the rise and the top and 2 on the drop; it checks clean (0 faults, 0 warnings), and CI
+  checks that.
 - Docs: what the check does not catch, and is looked for by eye, is written once with its measured numbers, in
   `docs/usage.md`'s Limitations and pixel-anim-check SKILL.md section 2b: a walk pose out of order, a texture redrawn
   at random on twos or threes, one 4-frame hold among twos, a bob drawn upside down (tried again with part strips:
   the clean walks read +0.53, -0.03 and -0.24 against -0.71 upside down, so no check was added) and `shrink.py`'s
-  small moves. REFERENCES.md describes Astropulse's K-Centroid from its own page (k-means per tile, 2 centroids and
-  3 iterations by default).
+  small moves.
 
 ### Changed (pixel-anim-check)
 
@@ -213,49 +210,49 @@ All notable changes to this project are listed here. The format follows
 
 ### Added (pixel-anim-check)
 
-- **Dark trousers on a dark ground stay.** `prepare_sheet.py` turned to air every pocket the figure closes in that
-  is mostly the ground's colour; on a Gemini sheet's dark ground the boy's dark trousers (2-20 off it) are such
-  pockets, and five crouching poses came out with holes in their legs. No colour, texture or outline told them
-  from a gap. Now, on a ground that is not a green key, such a pocket is laid on the approved drawing as the frame
-  is (its scale and offsets) and kept as the figure when 60 % of it falls on the drawing's figure (`POCKET_DRAWN`);
-  the gap between the legs falls on the drawing's air and goes. The boy's strip gains 3-30 px of trousers a frame;
-  the blob, the six Codex idles and the Codex walk come out pixel for pixel as before; the CI cases' numbers hold.
-  Selftest: on a dark ground, a closed-in patch in its tone stays and a hole stays air (98.9 % before). With a
-  keep list keeping the eye, the eye's jump check (`eye`, followed by its exact colour) is left to `keep` too: the
-  boy's eye colour is its outline's, in dozens of pieces a frame, and the track wandered onto the filled trousers.
-  The boy's before-and-after GIF is made again.
+- **Dark trousers on a dark ground stay.** `prepare_sheet.py` turned to air every pocket the figure closes in that is
+  mostly the ground's colour; on a generated sheet's dark ground the boy's dark trousers (2-20 off it) are such
+  pockets, and five crouching poses came out with holes in their legs. No colour, texture or outline told them from a
+  gap. Now, on a ground that is not a green key, such a pocket is laid on the approved drawing as the frame is (its
+  scale and offsets) and kept as the figure when 60 % of it falls on the drawing's figure (`POCKET_DRAWN`); the gap
+  between the legs falls on the drawing's air and goes. The boy's strip gains 3-30 px of trousers a frame; the blob,
+  the six generated idles and the generated walk come out pixel for pixel as before; the CI cases' numbers hold.
+  Selftest: on a dark ground, a closed-in patch in its tone stays and a hole stays air (98.9 % before). With a keep
+  list keeping the eye, the eye's jump check (`eye`, followed by its exact colour) is left to `keep` too: the boy's
+  eye colour is its outline's, in dozens of pieces a frame, and the track wandered onto the filled trousers. The boy's
+  before-and-after GIF is made again.
 
 - **The eye, when a model redraws it in another dark.** The `eye` rule asks for the eye's exact colour on every
-  frame; a generated frame draws it in another dark (two frames of a Codex walk), and the fighter's drawn pupil
-  (`#3a1a14`) is on no frame of its Codex sheets, so each frame was a fault. A keep list keeping the eye now judges
+  frame; a generated frame draws it in another dark (two frames of a generated walk), and the fighter's drawn pupil
+  (`#3a1a14`) is on no frame of its generated sheets, so each frame was a fault. A keep list keeping the eye now judges
   it alone (`keep`: at its place, by its near tones, a blink allowed), and an eye colour on no frame of a loop is
   one fault that says the colour given is not the one drawn. Selftests: an eye kept and drawn in another dark on
   two frames gives no eye fault; a numeric eye on no frame gives one.
 
 - **Walk sheets: `--move`.** `fix_sheet.py` and `repair_sheet.py` took every sheet as an idle, so a walk's feet
-  stepping were `planted` faults (15-20 px on a Codex walk of the fighter). With `--move` the sheet is checked as
+  stepping were `planted` faults (15-20 px on a generated walk of the fighter). With `--move` the sheet is checked as
   the travel loop. In it, a kept limb not found as the drawing has it is named "not found as the drawing has it
   (lost, or posed otherwise)", not missing, and the repair does not draw it in: on that walk, against a drawing in
   a fighting stance, frame 2's bent arm and leg were read as lost and the repair pasted a second arm and leg over
   them. The frame gets a redraw prompt instead. Selftest: a walk losing its arm in two frames, checked as the move
   loop, is named so and left as it is, with a prompt for each frame.
 
-- **Kept limbs swinging round their joints.** A kept part is followed by its surroundings alone, so a limb that
-  swings past them (a walk's legs and arms) was named missing on frames that show it. Not shown there, it is now
-  turned round where it meets the figure (`_part_joint`), up to 35 degrees either way and a pixel, and taken when
-  80 % of it shows in near colours (`PART_SWUNG`), its outside edge on the drawing is air there too (`PART_RIM`),
-  and it does not stand on the pixels another kept part stands for (`PART_OTHER`: a walk's other leg). Selftest: a
-  64 px walk whose feet swing 8 px and arm 8 px is clean, and each limb erased in frames 2 and 7 is named there
-  alone, the two legs one colour; all four cases fail without it. Slid freely up to 15 % of the height instead, a
-  Gemini boy's erased hands and legs were found 7-13 px off on the body's edge; held on the joint, the boy's
-  erased limbs are named as before (13 of 14). The six Codex and two Gemini sheets give the same numbers.
+- **Kept limbs swinging round their joints.** A kept part is followed by its surroundings alone, so a limb that swings
+  past them (a walk's legs and arms) was named missing on frames that show it. Not shown there, it is now turned round
+  where it meets the figure (`_part_joint`), up to 35 degrees either way and a pixel, and taken when 80 % of it shows
+  in near colours (`PART_SWUNG`), its outside edge on the drawing is air there too (`PART_RIM`), and it does not stand
+  on the pixels another kept part stands for (`PART_OTHER`: a walk's other leg). Selftest: a 64 px walk whose feet
+  swing 8 px and arm 8 px is clean, and each limb erased in frames 2 and 7 is named there alone, the two legs one
+  colour; all four cases fail without it. Slid freely up to 15 % of the height instead, the generated boy's erased
+  hands and legs were found 7-13 px off on the body's edge; held on the joint, the boy's erased limbs are named as
+  before (13 of 14). The eight generated sheets give the same numbers.
 
 - **A kept mark on a part moving on its own.** A kept mark's surroundings were looked for 3 % of the figure's
   height round the whole figure's move, so a mouth on a head swaying 8 px, or a stud on a hand swinging 9 px, on a
   66 px figure was named off or missing on frames that show it. When the near search fits poorly (costing over
   40), places up to 15 % of the height off are tried and the best taken if it costs under 0.6 of the near best's
   (`KEEP_WIDE`). Selftest cases: both kept on the swaying loop, each erased in frames 2 and 6 named there alone; all
-  three fail without it. On the six Codex sheets and the two Gemini sheets nothing changes but one frame of a
+  three fail without it. On the eight generated sheets nothing changes but one frame of a
   fighter sheet the repair no longer touches. Kept parts (limbs) are still followed by their surroundings alone.
 
 - **A kept mark drawn off its place is moved back.** `keep` now holds, for each frame it names a mark drawn off its
@@ -263,7 +260,7 @@ All notable changes to this project are listed here. The format follows
   old place painted with its patch's colour, its own pixels (so a mouth drawn in another brown stays that brown)
   drawn where the check looks for it, over the figure only. A move the check still reads as off or lost is undone
   and the frame gets its prompt. A mouth pushed 3 px onto the chin comes back within a pixel of its place. Without
-  a keep list a mark drawn a few px off is still left alone. On the six Codex sheets the repair is back to 141 of
+  a keep list a mark drawn a few px off is still left alone. On the six generated sheets the repair is back to 141 of
   171 (140), and along the `--ref` route one wizard sheet's 80 of 84 is 82.
 
 - **Kept marks redrawn, not only erased, in CI.** `tests/ci_cases.py` also recolours each kept mark far off its
@@ -281,13 +278,13 @@ All notable changes to this project are listed here. The format follows
   off that the drawing does not draw there itself (`_drawn_there`: not a hair or shading piece always there), is
   named `drawn off its place (N px)`, not missing; the repair leaves it, and its redraw prompt asks to put it back.
   By the vote (no keep list) the repair reads the edge too, with the donor frame as the check. Measured on the six
-  Codex sheets: `keep` 170 of 171 with no extra frame, as before; the repair 140 of 171 (141), the one less a 2 px
-  robe speck the model draws 5-11 px off on every frame; the `--ref` route as before. On the Gemini blob, the
+  generated sheets: `keep` 170 of 171 with no extra frame, as before; the repair 140 of 171 (141), the one less a 2 px
+  robe speck the model draws 5-11 px off on every frame; the `--ref` route as before. On the generated blob, the
   deepest squash's highlight, drawn bigger on the head's edge, is read there: two false `keep` faults gone. With
   selftest cases: a mouth moved onto the chin's outline is named moved, is not drawn twice by keep or the vote,
   and its prompt asks to put it back.
 
-- **Sheets an image model drew, in CI.** `tests/ci_cases.py` runs the two Gemini sheets in `examples/gemini` along
+- **Sheets an image model drew, in CI.** `tests/ci_cases.py` runs the two generated sheets in `examples/generated` along
   the route `fix_sheet.py` runs and erases each kept feature in chosen frames (an eye in three separate frames, the
   rest in frames 2 and 9). It pins the faults a clean run names, that no frame outside the erased ones is named,
   that 85 % of the erased frames are named and 85 % of those repaired, and that the repair leaves the other frames
@@ -298,69 +295,68 @@ All notable changes to this project are listed here. The format follows
   from the approved drawing (the keep list holds its pixels): a mark with the skin a pixel round it, a part as its
   cells, where the check looks for it; the check after undoes it if it still reads it lost. Each frame still
   missing something gets a prompt to redraw that frame alone with an image model (`redraw frame k: ...` and
-  `"redraw"` in the repair log), naming what it lost. On a Codex wizard sheet whose every frame draws the mouth
+  `"redraw"` in the repair log), naming what it lost. On a generated wizard sheet whose every frame draws the mouth
   faint, the drawing lent it to 4 of 8 frames and the other 4 got a prompt. With selftest cases: a mouth no frame
   has drawn on all from the drawing, and without the drawing's pixels a prompt for each frame.
 
-- **Limbs kept: a hand, a leg, a tail, a staff.** The keep list proposes, beside the marks, each part thinner than
-  the body (`kind: "part"`): what an opening of 6 % of the figure's height takes off it, in pieces of 20 px or more
-  (on a Gemini boy both hands and both legs; on a Codex wizard the hat's tip, the staff, the feet, the cape's edge).
-  Every part comes kept: a limb lost is what a player sees first. The check follows a part by its surroundings
-  alone (its own pixels left out, so a pose that lost it is not matched by its loss) and names a pose where under
-  half its pixels show in their colours, a pixel's slack allowed; the repair copies it from the nearest frame that
-  shows it. On the real frames of six Codex sheets and two Gemini idles no part is named; erased in chosen frames
-  (`tests/known_losses.py --ref --eye`), 321 of 387 are named and no other frame, and the repair draws back nearly
-  all it names. A part the check could not see go (its neighbours stand in for it) is listed unkept. Not done: a
-  2 px strip (a headband's tail) erased a pixel off its redrawn place leaves a remnant that still reads as it.
-  With selftest cases: two legs and an arm found and kept, a part erased in frames 2 and 9 named there and drawn
-  back.
+- **Limbs kept: a hand, a leg, a tail, a staff.** The keep list proposes, beside the marks, each part thinner than the
+  body (`kind: "part"`): what an opening of 6 % of the figure's height takes off it, in pieces of 20 px or more (on
+  the generated boy both hands and both legs; on a generated wizard the hat's tip, the staff, the feet, the cape's
+  edge). Every part comes kept: a limb lost is what a player sees first. The check follows a part by its surroundings
+  alone (its own pixels left out, so a pose that lost it is not matched by its loss) and names a pose where under half
+  its pixels show in their colours, a pixel's slack allowed; the repair copies it from the nearest frame that shows
+  it. On the real frames of eight generated sheets no part is named; erased in chosen frames
+  (`tests/known_losses.py --ref --eye`), 321 of 387 are named and no other frame, and the repair draws back nearly all
+  it names. A part the check could not see go (its neighbours stand in for it) is listed unkept. Not done: a 2 px
+  strip (a headband's tail) erased a pixel off its redrawn place leaves a remnant that still reads as it. With
+  selftest cases: two legs and an arm found and kept, a part erased in frames 2 and 9 named there and drawn back.
 
 - **A face's close marks kept apart.** A kept mark followed by its surroundings is looked for within 1.6 % of the
   figure's height of where they put it (`KEEP_FINE`; 2.6 px on a 160 px wizard), not the whole figure's 4 %
-  (6.4 px), and the keep list joins only marks closer than that. On the Codex wizard the eye, 5 px from the mouth,
+  (6.4 px), and the keep list joins only marks closer than that. On the painted wizard the eye, 5 px from the mouth,
   is its own feature again, and the mouth's erasures are named 3 of 3 (1 of 4 joined to the eye); its nose and
   mouth, 2.5 px apart and drawn as one mark on most frames, stay one. `repair_sheet.py` looks for a lost mark, and
-  reads it back, where the check does. Six Codex sheets: `keep` 170 of 171 erased frames and no other (164 of 176
+  reads it back, where the check does. Six generated sheets: `keep` 170 of 171 erased frames and no other (164 of 176
   before), the repair 141 of 171 (151 of 176); the fighter's eye along the `--ref --eye` route, every case due;
   the labelled eval unchanged. With a selftest case: on a 160 px figure the eyes and mouth stay apart and the
   mouth gone in frames 2 and 9 is named there.
 
-- **An example from an image model.** `examples/gemini/`: two 12-frame idle sheets Gemini drew (a boy, a blob),
-  their game-size drawings, and `before_after.py`, which plays a sheet cut into its cells beside what
-  `fix_sheet.py` made of it. The README shows both. `fix_sheet.py --eye-at` now takes the eye's place on the
-  drawing as given, and moves it by the room prepare gives a tall pose.
+- **An example from an image model.** `examples/generated/`: two 12-frame idle sheets an image model drew (a boy, a
+  blob), their game-size drawings, and `before_after.py`, which plays a sheet cut into its cells beside what
+  `fix_sheet.py` made of it. The README shows both. `fix_sheet.py --eye-at` now takes the eye's place on the drawing
+  as given, and moves it by the room prepare gives a tall pose.
 
-- **The eye under the hair line, a face followed on its own, and feet that must stay put.** Tested on two Codex
-  sheets and two 12-frame Gemini idles (a boy, a blob).
-  - With the eye colour, an eye on a patch's edge is a mark (a Codex fighter's eye touches its hair, so no patch
+- **The eye under the hair line, a face followed on its own, and feet that must stay put.** Tested on two generated
+  sheets and two generated 12-frame idles (a boy, a blob).
+  - With the eye colour, an eye on a patch's edge is a mark (a generated fighter's eye touches its hair, so no patch
     closed it in and it was never proposed). Inside the frames the eye is read by its colour's near tones and
     matched as any mark there holding one, however drawn (lid, white and pupil, or the lid alone): by colour and
     size it was named missing in 3 frames of 8 that all show it. A merged eye and mouth no longer passes as a blink.
   - The keep list holds each kept mark's surroundings on the drawing, and the check finds them on each frame before
-    looking for the mark: the Gemini boy's eyes, named missing in frames 6 and 9 that show them, are found.
+    looking for the mark: the generated boy's eyes, named missing in frames 6 and 9 that show them, are found.
   - `tests/known_losses.py --ref DRAWING --eye C [--eye-at X,Y]` measures the route `fix_sheet.py` runs: the kept
     features off the drawing, judged at once; an eye lost in one or two runs counts as a blink.
   - New rule `planted` (a fault in either style): in a loop that stays in place, a foot on the ground row 2 px or
-    more from where the first frame has it. The Gemini blob's feet spread 2-2.5 px while it squashes (frames 2-4).
+    more from where the first frame has it. The generated blob's feet spread 2-2.5 px while it squashes (frames 2-4).
   - `prepare_sheet.py` on a dark ground: the key's reach is six times the corners' own spread (a #1c1f2b outline
     on a #2f3649 ground was keyed out with it); a ground shadow under the feet is dropped (left in, it moved the
     feet's anchor and the boy's feet slid 2-3 px); a pocket the figure closes in is the figure's unless it is the
     ground's own colour (the boy's eye was keyed out in one frame); a pose only taller or shorter (a squash, a
-    crouch) keeps the sheet's scale (the blob's 25 % squash was drawn back up to full height). The six Codex strips
+    crouch) keeps the sheet's scale (the blob's 25 % squash was drawn back up to full height). The six generated strips
     come out pixel for pixel as before. Fitting each pose's silhouette to the drawing was tried and dropped: it
-    swayed a Codex wizard 3 px.
-  - Measured: `tests/known_losses.py` on six Codex sheets, `keep` 164 of 176 erased frames and no other (172 of
+    swayed a generated wizard 3 px.
+  - Measured: `tests/known_losses.py` on six generated sheets, `keep` 164 of 176 erased frames and no other (172 of
     178 before: robe and cape stars, where a neighbouring star now stands in since a joined mark is matched down to
     its biggest part, which keeps a face's single mark from being named lost), the repair 151 of 176; the
     fighter's eye along the `--ref --eye` route, every case due named; the labelled eval unchanged.
   - `prepare_sheet.py` gives a pose reaching past the drawing's box room instead of a cut: the blob's stretch
     frames lost their antennae's top 2 rows to the frame's edge, and the boy's scarf and scabbard 2-3 px at the
-    sides; one Codex wizard sheet lost 2 rows on a pose too. The log names the room ("pad") and
+    sides; one generated wizard sheet lost 2 rows on a pose too. The log names the room ("pad") and
     `<name>_ref.png` is the drawing with it, which `fix_sheet.py` uses. With a selftest case. After all of this
     the boy's idle checks with no fault.
   - `prepare_sheet.py` sets each pose up to 4 px sideways onto the first pose where that makes them a tenth more
     alike ("steady" in the log). The blob's poses sat 1-2 px either side of the first and it slid from side to
-    side; a Codex wizard's anchor put four poses 1-4 px off, and `planted` named its feet sliding 2.5-4.5 px, which
+    side; a generated wizard's anchor put four poses 1-4 px off, and `planted` named its feet sliding 2.5-4.5 px, which
     no longer happens. The first pose, not the drawing, is the reference. With a selftest case (a scabbard in the
     lowest quarter moving the anchor).
   - `prepare_sheet.py` lays the game grid on a crisp sheet's own pixel edges (their phase round the scale, when
@@ -369,7 +365,7 @@ All notable changes to this project are listed here. The format follows
     feet broken, shapes shaking frame to frame, and its eyes named missing in frames 1, 8 and 11 that show them;
     all of that is gone. A painted sheet (the boy's edges agree at 0.05-0.23) is left as it is. With a selftest
     case.
-  - Not done: the Gemini boy's trousers are the ground's colour and stay holes; the 17 px blob's eye merges with its
+  - Not done: the generated boy's trousers are the ground's colour and stay holes; the 17 px blob's eye merges with its
     shading and is named missing in frames 1, 8 and 11 that show it; the boy's colour-based eye track (`eye`) jumps
     to a hair piece of the eye's colour once a loop.
 
@@ -381,16 +377,16 @@ All notable changes to this project are listed here. The format follows
   piece, so an eye drawn as two pixels at a corner is one; marks nearer each other than the keep check's reach are
   one feature (a nose and mouth 2.5 px apart fought over the frames' one mark). With `--eye` (and `--eye-at`, now
   passed by `fix_sheet.py`, whose eye colour is brought onto the strip's palette too) the face's marks come kept and
-  the rest unkept; without it, the marks the frames hold in most poses. On the three Codex wizard sheets the face is
+  the rest unkept; without it, the marks the frames hold in most poses. On the three generated wizard sheets the face is
   proposed and kept and nothing else; `tests/known_losses.py` on six sheets: `keep` 172 of 178 erased frames and no
   other, the repair 151 of 178. Not done: an eye against the hair line is not closed in and is not proposed (the
-  Codex fighter's), and a 160 px face's marks within 4 px are followed as one. With selftest cases (a mouth against
+  generated fighter's), and a 160 px face's marks within 4 px are followed as one. With selftest cases (a mouth against
   the jaw's shade, the face kept and a robe stud not, a stud in 3 of 10 frames, two near marks as one, a painted
   drawing through `fix_sheet.py`).
 
 - **`lostmark` no longer drops a patch a pose lacks.** A face or coat patch not found in one pose (split there, or
   painted another colour) used to be let go for the whole loop, so a mouth lost in other frames went unseen; that
-  pose now does not vote, and a patch found in 60 % of the poses is still judged. On the six Codex sheets `lostmark`
+  pose now does not vote, and a patch found in 60 % of the poses is still judged. On the six generated sheets `lostmark`
   names 36 of 53 erased frames (34 before; 2 of 12 on the painted wizard, 0 before) with one extra; on the generated
   wizard idle the mouth's frames stay exactly the four its reviewer named, and gold stars lost from the collar in
   six poses are named too (not judged by a person). With a selftest case: a face painted another colour in one pose.
@@ -399,7 +395,7 @@ All notable changes to this project are listed here. The format follows
   docs/ROADMAP.md); the keep list finds those.
 
 - **Measured on sheets an image model drew.** `tests/known_losses.py` erases a mark in chosen frames of a sheet's
-  real frames and measures the check and the repair against the known answer. On six Codex sheets of two
+  real frames and measures the check and the repair against the known answer. On six generated sheets of two
   characters: `keep` 52 of 53 erased frames and no other, `lostmark` 34 of 53, the repair 51 of 53. What it showed
   is fixed here: a mouth drawn against the outline is a mark (the outer outline helps close a patch; such a mark
   needs 2 px), a shaded face's specks no longer hide its mouth from `keep` and the repair, and the repair nudges a
@@ -417,7 +413,7 @@ All notable changes to this project are listed here. The format follows
 - **`prepare_sheet.py`: a generated sheet onto the drawing's grid.** It keys out the background and a green key's
   fringe, finds the grid (or takes `--grid`), gives the poses one scale (a pose drawn 8 % off keeps its own and is
   named), anchors the feet on the drawing's, and brings each pose down by vote on one palette, colours snapped
-  exactly. On a 2048 px GPT Image sheet of the 160 px wizard it finds the 16 poses in 3 s and matches the trial
+  exactly. On a 2048 px generated sheet of the 160 px wizard it finds the 16 poses in 3 s and matches the trial
   pipeline's silhouette on 99.6 % of the pixels. With its own selftest, run in CI and from a clean skill install.
 - **`repair_sheet.py`: draw back what a generated sheet dropped.** A mark `lostmark` or `keep` finds missing in some
   frames is taken from the nearest frame that has it, placed by the marks beside it (or the pixels around it), and
@@ -533,14 +529,13 @@ First public release.
   the full options (`--action`, `--parts`, `--palette`, `--ref`). `make_showcase.py` checks them and builds the
   README's pictures from them, all text in its own pixel font.
 - A short README; the full reference is in `docs/usage.md`.
-- Rules and checks learned from public pixel-art animation guides (sources in each skill's REFERENCES.md):
-  action phases (anticipation, strike, recovery), jumps and landings, planted feet that do not slide, walk bobs,
-  follow-through lag, smears, arcs, staging, layered idle periods, effect timing. New faults `palette` and `mark`;
-  `jump` now catches a pose held on twos knocked sideways; new warnings `skate`, `gait`, `boil`, `counter`,
-  `strike`, `recover`, `stage`, `piston`, `gravity`, `squash`, `volume`, `lag`, `blend`, `orphans`, `speck`,
-  `doubles`, `drift`, `swap`, `split` (a torso moved as two bands with a 1-px step between them) and `hitch` (a
-  head or part stepping 1 px alone after a long hold), with options `--action`, `--speed`, `--parts`, `--squash`, `--palette`, `--ref`,
-  `--glow`, `--mark` and `--sheet`.
+- Rules and checks for action phases (anticipation, strike, recovery), jumps and landings, planted feet that do not
+  slide, walk bobs, follow-through lag, smears, arcs, staging, layered idle periods, effect timing. New faults
+  `palette` and `mark`; `jump` now catches a pose held on twos knocked sideways; new warnings `skate`, `gait`, `boil`,
+  `counter`, `strike`, `recover`, `stage`, `piston`, `gravity`, `squash`, `volume`, `lag`, `blend`, `orphans`,
+  `speck`, `doubles`, `drift`, `swap`, `split` (a torso moved as two bands with a 1-px step between them) and `hitch`
+  (a head or part stepping 1 px alone after a long hold), with options `--action`, `--speed`, `--parts`, `--squash`,
+  `--palette`, `--ref`, `--glow`, `--mark` and `--sheet`.
 - CI on Ubuntu and Windows with Python 3.9 and 3.12, Python 3.8 on Ubuntu 22.04, and a NumPy 2 job that treats
   deprecation warnings as errors.
 

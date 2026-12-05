@@ -1,5 +1,5 @@
 """An original fighter, side view facing right, drawn at game size from a skeleton, and its idle fighting stance
-built the Pixelblog 52 way (Slynyrd): one bounce of 8 poses, the whole body moving on every pose, the limbs further
+built as one bounce of 8 poses: the whole body moving on every pose, the limbs further
 from the body moving more, the head lagging at the turns, slow over the rise and the top, quick on the drop.
 
     python fighter.py OUT_DIR
@@ -201,8 +201,8 @@ def render(j):
     return out
 
 
-# ---- the idle: Pixelblog 52, the male idle's per-part offsets (up negative), held 3 frames over the rise and the
-# top and 2 on the drop (100 ms and about 67 ms at 30 fps: a 50 ms frame cannot be shown at 30 fps)
+# ---- the idle: each part's offsets per pose (up negative), held 3 frames over the rise and the top and 2 on the
+# drop (100 ms and about 67 ms at 30 fps: a 50 ms frame cannot be shown at 30 fps)
 TORSO = [0, -1, -2, -1, 0, 1, 2, 1]            # the torso (and the hips): 2 px up, 2 px down
 HEAD = [0, -1, -2, -2, -1, 0, 1, 1]            # the head: with the torso, but holding at the turns (it lags)
 ARM = [0, -2, -3, -2, 0, 1, 3, 2]              # the shoulders' load on the elbows: 2 px a step

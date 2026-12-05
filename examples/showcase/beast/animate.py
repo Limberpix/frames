@@ -21,7 +21,7 @@ and a chain that takes a rise a pose at a time (the trunk, then the neck, then t
 four clicks, not one motion. The follow-through goes to the tail, a free end, and never pulls its tip more than a
 pixel off the rump (further, the tail's rows stretch).
 
-  idle    60 frames: one breath of 8 poses three times (0.67 s each), the Pixelblog 52 idle. The trunk, with the
+  idle    60 frames: one breath of 8 poses three times (0.67 s each). The trunk, with the
           neck, the head and the ears, rises a pixel, holds over the top, comes back, sinks a pixel below rest and
           holds, the legs stretching and bending under it with the paws planted; the poses are held 3 frames over
           the rise and the top and 2 on the drop, slow at the top and quick going down. The tail's tip trails the
@@ -107,7 +107,7 @@ def sway(t, period, amps, lag, phase=0.0):
 
 # ---- idle ------------------------------------------------------------------------------------------------------------
 # One breath of 8 poses, timed slow over the rise and the top (3 frames a pose, 0.1 s) and quick on the drop (2
-# frames): the Pixelblog 52 idle. Every pose moves the body's mass or the tail's tip, never a lone small part. The
+# frames). Every pose moves the body's mass or the tail's tip, never a lone small part. The
 # trunk, the neck, the head and the ears are one piece: they rise and fall together, so no seam opens at the neck
 # and no ear hops on its own; the legs take the move, stretching and bending under it with the paws planted. The lag
 # is the tail's: its tip trails the rump by a pose, never more than a pixel off it (a tail pulled further stretches),
