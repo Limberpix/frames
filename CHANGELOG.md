@@ -473,7 +473,7 @@ All notable changes to this project are listed here. The format follows
 - **pixel-anim-check** rules: `planted` takes its home from the pose on frame 0, not the first change; `reshape`
   counts the drawing off the frame as air and its poses without effects; `seam` and `gait` count poses without
   effects and shadow; `cadence` lets an action's follow-through through when its wind-up was read as a rest;
-  `outline` reads an effect or shadow neighbour as air; `orphans` names the frame before a two-frame run;
+  `orphans` names the frame before a two-frame run;
   `fault_frames` reads `warn:` lines and the frames of `skate`, `split` and `blend`. A tie in the flier's rest
   pose is broken the same way on every run.
 - **pixel-animate** `body_parts.py`: a bone point more than 4 times the drawing's side away is a usage error, edge

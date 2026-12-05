@@ -568,7 +568,7 @@ def _check(loops, spec, warns=None):
         h, w = len(f), len(f[0])
         open_edge = sum(1 for x, y in drawn if not spec.is_ink(f[y][x])
                         and any(not (0 <= x + dx < w and 0 <= y + dy < h)
-                                                      or f[y + dy][x + dx] is None or f[y + dy][x + dx] in skip
+                                                      or f[y + dy][x + dx] is None
                                                       for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))))
         if open_edge > 2:                                 # a redrawn style may line its edges in colour (selout)
             line = f"outline: {a}[{i}] {open_edge} coloured edge pixel(s) with no ink"
