@@ -37,7 +37,9 @@ python skills/pixel-anim-check/fix_sheet.py --selftest
 python skills/pixel-anim-check/sheet_prompt.py --selftest
 python tests/ci_cases.py
 python tests/manifest_test.py
+python tests/version_selftest.py
 python examples/make_examples.py --verify
+python tools/version.py check
 ```
 
 `tests/ci_cases.py` runs the two generated sheets in `examples/generated` through the generated-sheet route and changes
@@ -52,6 +54,21 @@ If you changed what the selftests draw, regenerate the examples and the README's
 python examples/make_examples.py --docs
 python examples/showcase/make_gallery.py      # the gallery in docs/img/gallery (not checked by CI)
 ```
+
+## Versions
+
+Every update to main raises the version (major.minor.patch). An update raises patch (0.1.0, 0.1.1, 0.1.2); raise
+minor or major only for a larger step. Write the update's notes under `## [Unreleased]` at the top of
+`CHANGELOG.md` as you work, then, before the commit:
+
+```bash
+python tools/version.py bump patch      # or minor, or major
+```
+
+It turns `[Unreleased]` into the new version's dated section and writes the number into
+`.claude-plugin/plugin.json` and the README's badge. Claude Code gives installed users a new copy only when that
+version changes, so commits pushed without a raise never reach them. CI fails a push or pull request whose files
+changed while the version did not go up, or where the three disagree.
 
 ## Writing
 

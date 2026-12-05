@@ -1,9 +1,12 @@
 # Changelog
 
 All notable changes to this project are listed here, newest first, under Added, Changed and Fixed.
-Versions are numbered major.minor.patch.
+Versions are numbered major.minor.patch, and every update to main raises it: an update raises patch (0.1.0, 0.1.1,
+0.1.2), and minor or major only for a larger step. Write an update's notes under `## [Unreleased]`, then run
+`python tools/version.py bump patch` before the commit. Claude Code gives installed users a new copy only when the
+version in `.claude-plugin/plugin.json` changes: commits pushed without it never reach them.
 
-## [Unreleased]
+## [0.1.1] - 2026-12-06
 
 ### Added
 
@@ -82,6 +85,11 @@ Versions are numbered major.minor.patch.
 - **pixel-anim-check** `--min-rate R` (`Spec.min_rate`): `choppy`'s floor for the idle and the move, in updates a
   second, for a style held longer than the fitted floors allow (8-16 px sprites are often held 200-800 ms a pose).
   A value that is no number over 0 is a usage error.
+- **Versions.** Every update to main raises the version and gets a CHANGELOG section of its own.
+  `tools/version.py bump patch|minor|major` turns `[Unreleased]` into the new version's dated section and writes the
+  number into `.claude-plugin/plugin.json` and the README's badge; `check` says whether all three agree. CI fails a
+  push or pull request whose files changed while the version did not go up.
+  `tests/version_selftest.py` covers both.
 
 ### Changed
 
@@ -539,4 +547,3 @@ First public release.
 - CI on Ubuntu and Windows with Python 3.9 and 3.12, Python 3.8 on Ubuntu 22.04, and a NumPy 2 job that treats
   deprecation warnings as errors.
 
-[0.1.0]: https://github.com/therwn/limberpix/releases/tag/v0.1.0

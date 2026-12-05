@@ -707,8 +707,12 @@ python tests/standalone_selftest.py
 python tests/drawing_publication_test.py
 python tests/ci_cases.py
 python tests/manifest_test.py
+python tests/version_selftest.py
 python examples/make_examples.py --verify
 ```
+
+Every update raises the version: write its notes under `## [Unreleased]` in the changelog, then run
+`python tools/version.py bump patch` before the commit ([CONTRIBUTING.md](../CONTRIBUTING.md#versions)).
 
 `pixel_anim_selftest.py --verbose` also prints the numbers behind its special clean cases.
 `python examples/showcase/make_showcase.py` redraws the README's pictures in `docs/img` from the showcase creatures:

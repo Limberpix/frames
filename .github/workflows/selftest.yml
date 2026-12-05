@@ -68,6 +68,9 @@ jobs:
       - name: Skills and plugin manifests pass Codex's validator rules
         run: python -I -B tests/manifest_test.py
 
+      - name: version selftest
+        run: python -I -B tests/version_selftest.py
+
       - name: pixel-anim-check selftest
         run: python -I $PYW skills/pixel-anim-check/pixel_anim_selftest.py
 
@@ -187,3 +190,25 @@ jobs:
 
       - name: Nothing tracked was changed
         run: git diff --exit-code
+
+  version:
+    name: Every update raises the version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: The version went up and is written the same everywhere
+        env:
+          BEFORE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ]; then
+            python -I -B tools/version.py check --since "$BEFORE"
+          else
+            python -I -B tools/version.py check
+          fi
