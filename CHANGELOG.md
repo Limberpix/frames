@@ -6,6 +6,33 @@ Versions are numbered major.minor.patch, and every update to main raises it: an 
 `python tools/version.py bump patch` before the commit. Claude Code gives installed users a new copy only when the
 version in `.claude-plugin/plugin.json` changes: commits pushed without it never reach them.
 
+## [0.1.13] - 2026-12-06
+
+### Fixed
+
+- **A kept mark the check names lost is drawn back beside a like mark.** Before drawing a lost mark back, the repair
+  skipped a frame with a like mark (half to twice its px, its colour) within 2.5 of the figure's wide reaches of the
+  place (16 px on a 160 px wizard), as the mark may have moved there. For a keep list's mark that is the check's to
+  say, and it says it with the surroundings the keep list holds (2.5 of its 2.6 px reach, and not a like mark the
+  drawing has there itself); a mark it calls moved is moved back before this. On a robe of stars the repair took a
+  neighbouring star 4-15 px off for the lost one, after the check had named it lost: 16 of the 20 erased marks it
+  left. A kept mark the check names lost is now drawn. The guard stays where the check never calls a mark moved:
+  by the vote, for the eye, for a hole, and for a mark the keep list holds no surroundings for (there a mouth moved
+  2 px would be drawn a second time). `_drawing_draws`, which asked the drawing for the check, goes with it.
+  Selftests draw a mouth back beside a mole of its colour 15 px off (skipped before), and leave a mouth moved 2 px
+  alone with a list that holds no surroundings.
+- **A donor whose mark does not read gives way to the next.** The repair drew a lost mark from the nearest frame
+  that shows it, and when no shift within 2 px read as the mark there, drew it anyway and the check undid it: a
+  generated wizard's robe stars (4 and 11 px), drawn from the frame beside them, merged with the robe's gold there in
+  3 of the erased cases. Every frame that shows the mark near its place is now tried, nearest first; with none
+  that reads, the nearest is drawn as before.
+- On the six generated idles of `tests/known_losses_ci.py` the repair puts back 171 of 171 erased marks, 151 before
+  (wizards 80 to 99 of 99, fighters 71 to 72 of 72); `keep` names 170 of 171 as before, no other frame, and no frame
+  it was not asked to touch changes. On the six clean sheets, each mark of frame 0 kept alone, the repair now also
+  draws 49 frames of 28 marks the check names lost there and it left before; looked at, each is texture (robe
+  stars and specks, a sleeve's or trousers' fold, a hair speck, a crystal's shine), none on a face, and specks stay
+  unticked by default. The pins are raised with it.
+
 ## [0.1.12] - 2026-12-06
 
 ### Fixed

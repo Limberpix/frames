@@ -13,7 +13,8 @@ PNGs or a GIF, read as pixel_anim_check reads it; an idle, or with --move a trav
 lostmark finds by the vote of the frames. The other options are pixel_anim_check's.
 
 For each lost mark and each frame without it:
-1. The donor is the nearest frame (either way round the loop) where the mark is found near its place.
+1. The donor is the nearest frame (either way round the loop) where the mark is found near its place (the next
+   nearest when its mark does not read there, below).
 2. Where it goes: the donor's other marks beside it (the eyes beside a mouth), found again in the frame, give the
    shift; with none, the donor's pixels around the mark are matched against the frame's, the mark's own pixels
    left out, over every shift within reach of the whole figure's move between the two frames (colours under 40
@@ -21,12 +22,14 @@ For each lost mark and each frame without it:
 3. The mark's pixels are drawn there in the donor's colours, over the frame's own pixels but never over air or an
    outline (ink), so it stays inside its patch.
 Of the shifts within 2 px of that place, the nearest where the drawn mark reads as a mark at its place is used (a
-shift a pixel off can spill it out of its patch). A frame with a like mark (half to twice its px, its colour) within
-2.5 reaches of that place is not drawn on: the
-mark moved there and was read as lost, and drawing it again would double it; unless the drawing reads a like mark
-of its own there (a keep list's mark, not the eye), as the check does before calling it lost. Then the frames are
-checked again, and a drawing the check still reads as lost in its frame is undone (it did not take, and may have
-doubled a mark the check could not see).
+shift a pixel off can spill it out of its patch); when none of the nearest donor's does, the next nearest donor is
+tried, and with none that reads the nearest is drawn where it was placed. By the vote, and for the eye, a frame with
+a like mark (half to twice its px, its colour) within 2.5 reaches of that place is not drawn on: the mark moved there
+and was read as lost, and drawing it again would double it. A keep list's other marks are the check's to call moved
+or lost (it tells them apart with the drawing beside it); one it calls lost is drawn, unless the list holds no
+surroundings for it or it is a hole, which the check never calls moved: they keep the guard. Then the frames are checked
+again, and a drawing the check still reads as lost in its frame is undone (it did not take, and may have doubled a
+mark the check could not see).
 
 --gaps also closes the outline's gaps on every frame, as the check's gaps reads them (a run of 1-4 coloured edge
 pixels with edge ink at both ends) in the colour of the ink beside them: a model that breaks the outline at random
@@ -279,39 +282,6 @@ def _parts_again(found, after, repairs, spec, frames, out, arrs, lut, skipped, k
     return second
 
 
-def _drawing_draws(feature, a, lut, q, rgbs, anchor, spec):
-    """Whether a kept mark's drawing (its surroundings in the keep list) reads a like mark of its own (pac._pose_marks,
-    under MARK_CONTRAST off q's colour, outside the kept mark's box) where the pose a has q, laid as kept() lays the
-    surroundings (pac._kept_place): over half of q's pixels within 1 px of it. Then q is the drawing's (a stroke of the
-    hair's shine beside it, another mark), not the kept mark drawn off its place, and the kept one, which kept() named
-    lost, is drawn back beside it. The outline or the hair's edge a mark moved along is no mark, so it never stands in
-    (drawing the mark back there would double it); and never for the eye, which kept() never calls moved."""
-    ctx = feature.get("context")
-    if ctx is None or not q["code"] or feature.get("blink"):
-        return False
-    rows = np.nonzero(a.any(1))[0]
-    if not len(rows):
-        return False
-    pr, pc = pac._anchor(a)
-    cy, cx, _ = pac._kept_place(lut[a], a > 0, feature, pr - anchor[0], pc - anchor[1],
-                                int(rows.max() - rows.min() + 1))
-    top, left, bottom, right = feature["box"]
-    ct, cl = ctx["box"][:2]
-    oy, ox = cy - (top + bottom) / 2 + ct, cx - (left + right) / 2 + cl
-    codes, d = {}, np.zeros(ctx["shown"].shape, int)
-    for y, x in zip(*np.nonzero(ctx["shown"])):
-        d[y, x] = codes.setdefault(tuple(int(v) for v in ctx["rgb"][y, x]), len(codes) + 1)
-    drgbs = {c: rgb for rgb, c in codes.items()}
-    ink = {c for rgb, c in codes.items() if spec.is_ink("#%02x%02x%02x" % rgb)}
-    want = np.array(rgbs[q["code"]][:3])
-    theirs = {(y, x) for m in pac._pose_marks(d, ink, drgbs, set(), None)
-              if m["code"] and np.abs(np.array(drgbs[m["code"]]) - want).max() < pac.MARK_CONTRAST
-              for y, x in m["pixels"] if not (top <= y + ct <= bottom and left <= x + cl <= right)}
-    hit = sum(any((round(y - oy) + i, round(x - ox) + j) in theirs for i in (-1, 0, 1) for j in (-1, 0, 1))
-              for y, x in q["pixels"])
-    return hit > len(q["pixels"]) / 2
-
-
 def _pose(a, anchor):
     """(dy, dx, height): a pose's whole move from the drawing (its anchor against the keep list's) and its height."""
     rows = np.nonzero(a.any(1))[0]
@@ -538,9 +508,9 @@ def close_gaps(frame, spec, keys=None):
 
 
 def repair(frames, spec, name="idle", gaps=False):
-    """(repaired frames, log): every lost mark keep or lostmark names in the loop drawn back from its nearest donor
-    frame, and with gaps every frame's outline gaps closed (close_gaps); log holds "repairs", "skipped", "gaps"
-    (pixels closed a frame), "before" and "after" (the faults, as rule and frames)."""
+    """(repaired frames, log): every lost mark keep or lostmark names in the loop drawn back from the nearest donor
+    frame whose mark reads there, and with gaps every frame's outline gaps closed (close_gaps); log holds
+    "repairs", "skipped", "gaps" (pixels closed a frame), "before" and "after" (the faults, as rule and frames)."""
     loops = {name: frames}
     found = pac.findings(loops, spec)
     keys = {}
@@ -594,9 +564,9 @@ def repair(frames, spec, name="idle", gaps=False):
                 continue
             donors = sorted((d for d in range(n) if d not in missing),
                             key=lambda d: (min((d - t) % n, (t - d) % n), d))
-            got = None
-            for d in donors:
-                rows = [y for y, r in enumerate(arrs[d]) if r.any()]
+            gots = []                                     # every frame that shows the mark near its place, nearest
+            for d in donors:                              # first: one whose mark does not read where it is drawn
+                rows = [y for y, r in enumerate(arrs[d]) if r.any()]   # gives way to the next
                 height = rows[-1] - rows[0] + 1 if rows else len(arrs[d])
                 reach = max(2.0, pac.KEEP_REACH * height)
                 da = pac._anchor(arrs[d])
@@ -604,59 +574,70 @@ def repair(frames, spec, name="idle", gaps=False):
                 marks = [m for m in pac._pose_marks(arrs[d], ink, rgbs, eye_codes, None)
                          if math.dist(m["centre"], want) <= near and px / 3 <= m["px"] <= 3 * px]
                 if marks:
-                    got = (d, min(marks, key=lambda m: math.dist(m["centre"], want)), reach, height)
-                    break
-            if got is None:
+                    gots.append((d, min(marks, key=lambda m: math.dist(m["centre"], want)), reach, height))
+            if not gots:
                 if feature is None or not _from_drawing(feature, label, fault["rule"], t, out, spec, keys, lut, anchor,
                                                         repairs):
                     skipped.append({"mark": label, "frames": [t], "why": "no frame shows it near its place"})
                 continue
-            d, mark, reach, height = got
-            ta, da = pac._anchor(arrs[t]), pac._anchor(arrs[d])
-            guess = (round(ta[0] - da[0]), round(ta[1] - da[1]))
-            marks_d = pac._pose_marks(arrs[d], ink, rgbs, eye_codes, None)
-            tones = ({q for q, v in rgbs.items() if q not in ink and pac._contrast(v[:3], rgbs[mark["code"]][:3])
-                      < pac.MARK_CONTRAST} if mark["code"] and feature is None else set())
-            # by the vote, the mark moved onto its patch's edge; a keep list's is the check's to call ("moved")
             here = pac._arrays([out[t]], spec, keys)[0][0]
-            marks_t = pac._pose_marks(here, ink, rgbs, eye_codes, None, edge_codes=tones)
-            by, used = _landmarks(mark, marks_d, marks_t, guess, reach, rgbs, round(AROUND * height) + 4)
-            placed = "by the marks beside it"
-            if by is not None:
-                dy, dx = by
-                share = None
-            else:
-                placed = "by the pixels around it"
-                dy, dx, share = _align(frames[d], out[t], mark["pixels"], guess, math.ceil(reach), spec.rgb, height)
-            there = (mark["centre"][0] + dy, mark["centre"][1] + dx)
-            moved = [q for q in marks_t if not any(q is u for u in used)   # a piece on the patch's edge only as near
-                     and math.dist(q["centre"], there) <= MOVED * (max(2.0, pac.KEEP_FINE * height) if q.get("edge")
-                                                                    else reach)   # as kept() calls it moved
-                     and mark["px"] / 2 <= q["px"] <= 2 * mark["px"]
-                     and (q["code"] == 0) == (mark["code"] == 0)
-                     and (not q["code"] or pac._contrast(rgbs[q["code"]], rgbs[mark["code"]]) < pac.KEEP_COLOUR)
-                     and not (q.get("edge") and pac._drawn_there(   # an edge piece the donor draws there too: not it
-                         lut[arrs[d]], arrs[d] > 0, q["pixels"], rgbs[q["code"]], dy, dx, set(mark["pixels"])) >= 0.5)
-                     and not (feature is not None and _drawing_draws(feature, here, lut, q, rgbs, anchor, spec))]
-            if moved:                                     # drawn a few px off, not lost: drawing it again doubles it
+            first = best = moved = None
+            for d, mark, reach, height in gots:
+                ta, da = pac._anchor(arrs[t]), pac._anchor(arrs[d])
+                guess = (round(ta[0] - da[0]), round(ta[1] - da[1]))
+                marks_d = pac._pose_marks(arrs[d], ink, rgbs, eye_codes, None)
+                tones = ({q for q, v in rgbs.items() if q not in ink and pac._contrast(v[:3], rgbs[mark["code"]][:3])
+                          < pac.MARK_CONTRAST} if mark["code"] and feature is None else set())
+                # by the vote, the mark moved onto its patch's edge; a keep list's is the check's to call ("moved")
+                marks_t = pac._pose_marks(here, ink, rgbs, eye_codes, None, edge_codes=tones)
+                by, used = _landmarks(mark, marks_d, marks_t, guess, reach, rgbs, round(AROUND * height) + 4)
+                placed = "by the marks beside it"
+                if by is not None:
+                    dy, dx = by
+                    share = None
+                else:
+                    placed = "by the pixels around it"
+                    dy, dx, share = _align(frames[d], out[t], mark["pixels"], guess, math.ceil(reach), spec.rgb, height)
+                there = (mark["centre"][0] + dy, mark["centre"][1] + dx)
+                if moved is None:                         # a kept mark the check could call moved and called lost
+                    own = (feature is not None and not feature.get("blink") and feature.get("context") is not None
+                           and mark["code"])              # is drawn: it tells moved from lost by the drawing beside
+                    moved = [] if own else [              # it, which a list without surroundings, a hole and the eye
+                        q for q in marks_t if not any(q is u for u in used)   # a piece on the patch's edge only as
+                        and math.dist(q["centre"], there) <= MOVED * (   # near as kept() calls it moved
+                            max(2.0, pac.KEEP_FINE * height) if q.get("edge") else reach)
+                        and mark["px"] / 2 <= q["px"] <= 2 * mark["px"]
+                        and (q["code"] == 0) == (mark["code"] == 0)
+                        and (not q["code"] or pac._contrast(rgbs[q["code"]], rgbs[mark["code"]]) < pac.KEEP_COLOUR)
+                        and not (q.get("edge") and pac._drawn_there(   # an edge piece the donor draws there too
+                            lut[arrs[d]], arrs[d] > 0, q["pixels"], rgbs[q["code"]], dy, dx, set(mark["pixels"]))
+                            >= 0.5)]
+                    if moved:                             # drawn a few px off, not lost: drawing it again doubles it
+                        break
+                want_t, near_t = _looked_for(feature, here, lut, centre, pac._anchor(here), anchor, height, reach)
+                for ny, nx in sorted(((dy + a, dx + b) for a in range(-NUDGE, NUDGE + 1)
+                                      for b in range(-NUDGE, NUDGE + 1)),
+                                     key=lambda s: (abs(s[0] - dy) + abs(s[1] - dx), s)):
+                    trial = [r[:] for r in out[t]]
+                    drawn = _draw(trial, frames[d], mark["pixels"], ny, nx, spec)
+                    if drawn and _reads(trial, spec, keys, ink, rgbs, eye_codes, mark, want_t, near_t):
+                        best = (ny, nx, trial, drawn)
+                        break
+                if best is not None:
+                    if (best[0], best[1]) != (dy, dx):
+                        placed += f", nudged {best[0] - dy:+d}, {best[1] - dx:+d} to read as the mark"
+                    break
+                if first is None:
+                    first = (d, mark, dy, dx, placed, share)
+            if moved:
                 q = min(moved, key=lambda q: math.dist(q["centre"], there))
                 skipped.append({"mark": label, "frames": [t], "why": f"drawn {math.dist(q['centre'], there):.0f} px "
                                 f"off its place at row {q['box'][0]}, column {q['box'][1]}, not lost"})
                 continue
-            want_t, near_t = _looked_for(feature, here, lut, centre, pac._anchor(here), anchor, height, reach)
-            best = None
-            for ny, nx in sorted(((dy + a, dx + b) for a in range(-NUDGE, NUDGE + 1) for b in range(-NUDGE, NUDGE + 1)),
-                                 key=lambda s: (abs(s[0] - dy) + abs(s[1] - dx), s)):
+            if best is None:                              # no nudge of any donor reads as the mark: the nearest
+                d, mark, dy, dx, placed, share = first    # drawn where it was placed, and the check after decides
                 trial = [r[:] for r in out[t]]
-                drawn = _draw(trial, frames[d], mark["pixels"], ny, nx, spec)
-                if drawn and _reads(trial, spec, keys, ink, rgbs, eye_codes, mark, want_t, near_t):
-                    best = (ny, nx, trial, drawn)
-                    break
-            if best is None:                              # no nudge reads as the mark: draw it where it was placed,
-                trial = [r[:] for r in out[t]]            # and the check after decides
                 best = (dy, dx, trial, _draw(trial, frames[d], mark["pixels"], dy, dx, spec))
-            elif (best[0], best[1]) != (dy, dx):
-                placed += f", nudged {best[0] - dy:+d}, {best[1] - dx:+d} to read as the mark"
             dy, dx, trial, drawn = best
             was = _take(out, t, trial, drawn)
             repairs.append({"mark": label, "rule": fault["rule"], "frame": t, "donor": d, "shift": [dy, dx],

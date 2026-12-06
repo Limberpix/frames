@@ -210,7 +210,7 @@ python -I ${CLAUDE_SKILL_DIR}/pixel_anim_check.py --loop idle=idle.png --loop mo
      staff's sparkles, 16 `apart` faults without a list, give none.
   - Measured on six idle sheets an image model drew (two characters, `tests/known_losses.py`: each mark of the
     first frame erased in chosen frames of the real frames): `keep` named 170 of 171 erased frames and no other;
-    the repair put the mark back, as the keep check reads it, in 151 of 171. Along the route `fix_sheet.py` runs
+    the repair put the mark back, as the keep check reads it, in 171 of 171. Along the route `fix_sheet.py` runs
     (`--ref`, `--eye`): the fighter's eye, erased in 3 separate frames, is named every time, and once or twice a
     loop passes as a blink; the wizard's face, 4 of 4 and 3 of 3 on two sheets.
   - Its limits: a mark followed by its surroundings is looked for within 1.6 % of the figure's height of where they
@@ -302,16 +302,16 @@ python -I ${CLAUDE_SKILL_DIR}/repair_sheet.py idle.png --frame 64 --keep face_fe
 ```
 
 It checks the frames in `--style redrawn` (with `--keep`, the kept features; else `lostmark`'s vote), and for each
-frame without the mark takes it from the nearest frame that has it. It places it by the marks beside it (the eyes
-beside a mouth), or else by matching the pixels around it, and draws it only over the patch's own pixels, never
-over air or an outline. A kept feature no frame shows is drawn from the approved drawing (the keep list holds its
-pixels), with the skin a pixel round a mark, where the check looks for it. Frames that lose nothing stay pixel for
-pixel. A kept mark the check names drawn twice (`doubled`) has its copy painted over with its patch's colour.
-A kept mark the check names drawn off its place is moved back: its old place painted with its patch's
-colour, its own pixels drawn where the check looks for it (within a pixel). Without a keep list a mark drawn a few
-pixels off is left alone (it moved, it was not lost). A drawing or move the check still reads as lost or off is
-undone, and the prompt for a frame still holding a mark off its place asks to put it back. It writes
-`<name>_repaired.png`, `<name>_repair.json` (each repair and each skip, the faults before and after) and
+frame without the mark takes it from the nearest frame that has it (the next, if its mark does not read there). It
+places it by the marks beside it (the eyes beside a mouth), or else by matching the pixels around it, and draws it
+only over the patch's own pixels, never over air or an outline. A kept feature no frame shows is drawn from the
+approved drawing (the keep list holds its pixels), with the skin a pixel round a mark, where the check looks for
+it. Frames that lose nothing stay pixel for pixel. A kept mark the check names drawn twice (`doubled`) has its copy
+painted over with its patch's colour. A kept mark the check names drawn off its place is moved back: its old place
+painted with its patch's colour, its own pixels drawn where the check looks for it (within a pixel). Without a keep
+list a mark drawn a few pixels off is left alone (it moved, it was not lost). A drawing or move the check still
+reads as lost or off is undone, and the prompt for a frame still holding a mark off its place asks to put it back.
+It writes `<name>_repaired.png`, `<name>_repair.json` (each repair and each skip, the faults before and after) and
 `<name>_repair.png` (before and after, repaired frames framed green). Each frame still missing something after the
 repair gets a prompt to redraw that frame alone with an image model (printed as `redraw frame k: ...`, and
 `"redraw"` in the log): give it to the user with the frame's number. Exit 0: nothing left; 1: a mark still missing;

@@ -15,7 +15,6 @@ from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import numpy as np  # noqa: E402
 import pixel_anim_check as pac  # noqa: E402
 import pixel_anim_selftest as st  # noqa: E402
 import repair_sheet as rs  # noqa: E402
@@ -61,38 +60,22 @@ def run():
         r["frame"] for r in log["redraw"]] == list(range(N)) and f"pose 3 of the {N}" in log["redraw"][2]["prompt"],
         log["redraw"][:1])
 
-    def mole(f):                                          # a mole of the mouth's colour, 2 px, 4 px off the mouth
-        g = [r[:] for r in f]
-        y, x = next((y, x) for y, r in enumerate(g) for x, v in enumerate(r) if v == st.MOUTH)
-        g[y - 2][x + 4] = g[y - 2][x + 5] = st.MOUTH
-        return g
-
-    def drawn_by_drawing(frame, drawing, pick, which):
-        """_drawing_draws for the kept mark pick(feature) of drawing's keep list and the frame's mark which(mark)."""
-        found = pac.features(drawing, spec)
-        f = next(f for f in pac.read_keep(found)["features"] if pick(f))
-        keys = {}
-        arrs, ink = pac._arrays([drawing, frame], spec, keys)
-        a = arrs[1]
-        rgbs = {c: spec.rgb(col) for col, c in keys.items()}
-        lut = np.full((len(keys) + 1, 3), -999, int)
-        for c, rgb in rgbs.items():
-            lut[c] = rgb[:3]
-        q = next(m for m in pac._pose_marks(a, ink, rgbs, pac._eye_tones(spec, keys), None) if which(m))
-        return rs._drawing_draws(f, a, lut, q, rgbs, tuple(found["anchor"]), spec)
-    mouth = lambda f: f["kind"] == "mark" and f["px"] == 3 and f["box"][0] == f["box"][2]   # noqa: E731
-    gone = [[st.SKIN if v == st.MOUTH and c < 19 else v for c, v in enumerate(r)] for r in mole(truth[0])]
-    case("a like mark the drawing draws beside a lost one is its own", drawn_by_drawing(
-        gone, mole(truth[0]), mouth, lambda m: m["px"] == 2 and m["code"]))
-    low = [r[:] for r in truth[0]]
-    for y in sorted((y for y, r in enumerate(low) if st.MOUTH in r), reverse=True):
-        for x, v in enumerate(low[y]):
-            if v == st.MOUTH:
-                low[y][x], low[y + 2][x] = st.SKIN, st.MOUTH
-    case("  the mark itself moved onto plain skin is not", not drawn_by_drawing(
-        low, truth[0], mouth, lambda m: m["px"] == 3 and m["centre"][0] > 17))
-    case("  nor is the eye ever, which the check never calls moved", not drawn_by_drawing(
-        truth[0], truth[0], lambda f: f["blink"], lambda m: m["eye"]))
+    def big(f):                                           # the face 4 times as large: reaches past 2 px
+        return [[v for v in r for _ in range(4)] for r in f for _ in range(4)]
+    wide = [big(st.face_frame(0, N)) for k in range(N)]  # one pose: the mark lost is the only change
+    lost = [[r[:] for r in f] for f in wide]
+    for k in (2, 9):                                      # the mouth lost, a mole of its colour 15 px beside it
+        px = [(y, x) for y, r in enumerate(lost[k]) for x, v in enumerate(r) if v == st.MOUTH]
+        right = max(x for _, x in px)
+        for y, x in px:
+            lost[k][y][x] = st.SKIN
+            if x < min(x for _, x in px) + 6:
+                lost[k][y][x - min(x for _, x in px) + right + 7] = st.MOUTH
+    out, log = rs.repair(lost, pac.Spec(eye=st.EYE, fps=10, style="redrawn", keep=pac.features(wide[0], spec)))
+    case("a mouth the check names lost beside a like mark is drawn back", sorted(
+        r["frame"] for r in log["repairs"]) == [2, 9] and all(
+        out[k][y][x] == st.MOUTH for k in (2, 9) for y, r in enumerate(wide[k]) for x, v in enumerate(r)
+        if v == st.MOUTH), (log["repairs"], log["skipped"]))
 
     moved = [st.face_frame(k, N) for k in range(N)]
     for k in (2, 9):                                      # the mouth drawn 2 rows low in frames 2 and 9
@@ -104,6 +87,17 @@ def run():
     out, log = rs.repair(moved, spec)
     case("a mouth drawn 2 px low, still in the face, is not drawn twice", out == moved and any(
         "not lost" in s["why"] for s in log["skipped"]), log)
+
+    shifted = [st.face_frame(k, N) for k in range(N)]
+    for k in (2, 9):                                      # the mouth drawn 2 rows low and 2 columns on
+        px = [(y, x) for y, r in enumerate(shifted[k]) for x, v in enumerate(r) if v == st.MOUTH]
+        for y, x in px:
+            shifted[k][y][x] = st.SKIN
+        for y, x in px:
+            shifted[k][y + 2][x + 2] = st.MOUTH
+    out, log = rs.repair(shifted, pac.Spec(eye=st.EYE, fps=10, style="redrawn", keep=blind))
+    case("a list without surroundings keeps the guard: a moved mouth not drawn twice", out == shifted and any(
+        "not lost" in s["why"] for s in log["skipped"]), (log["repairs"], log["skipped"]))
 
     edged = [st.face_frame(k, N) for k in range(N)]
     for k in (2, 9):                                      # the mouth drawn 3 rows low, onto the chin's outline

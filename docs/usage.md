@@ -473,12 +473,14 @@ instead of `--frame`.
 
 - **Where it goes:** the donor's other marks beside it (the eyes beside a mouth), found again in the frame, give
   the shift; with none, the pixels around the mark are matched over every shift within reach of the figure's move.
-  It is drawn only over the patch's own pixels, never over air or an outline.
+  It is drawn only over the patch's own pixels, never over air or an outline. When the nearest donor's mark does
+  not read as the mark there (within 2 px), the next nearest donor is tried.
 - **What else it draws:** a kept mark the check names drawn off its place is moved back (its old place painted
   with its patch's colour); a kept limb (a part) is copied from the nearest frame that shows it; a kept feature no
   frame shows is drawn from the approved drawing's own pixels, which the keep list holds; a kept mark drawn twice
   (`doubled`) has its copy painted over with its patch's colour.
-- **What it will not do:** draw a mark that moved within its patch (it is a few pixels off, not lost), draw a limb
+- **What it will not do:** draw a mark that moved within its patch (it is a few pixels off, not lost: a kept
+  mark as the check calls it, by the vote a like mark within 2.5 reaches), draw a limb
   into a walk (`--move`: a limb posed otherwise reads as lost, and drawing it in would double it), or keep a
   drawing the check still reads as lost (it is undone). Each frame it could not mend gets a prompt to redraw that
   frame alone (`"redraw"` in the log).
