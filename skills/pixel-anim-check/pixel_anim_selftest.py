@@ -1311,7 +1311,7 @@ def keep_parts():
     out, log = rs.repair(cut, pac.Spec(**spec, keep=found))
     case("and drawn back whole", not [x for x in pac.check({"idle": out}, pac.Spec(**spec, keep=found))
                                       if x.startswith("keep:")], log["repairs"])
-    return ok & keep_accessory() & keep_swaying() & keep_walking()
+    return ok & keep_accessory() & keep_pieces() & keep_swaying() & keep_walking()
 
 
 KNOT = "#c8403a"
@@ -1372,6 +1372,70 @@ def keep_accessory():
     near = [[list(r) for r in (accessory_frame("#aa5e58") if k in (2, 9) else f)] for k, f in enumerate(frames)]
     lines = pac.check({"idle": near}, pac.Spec(**spec, keep=found))
     case("its colour 30 off in a channel passes", not [x for x in lines if x.startswith("keep:")], lines)
+    return ok
+
+
+GEM, GEM_LIGHT = "#40e0ff", "#ffffff"
+
+
+def gem_frame(k, gems=((8, 17),), crystal=False, drop=()):
+    """A 28 px figure bobbing a pixel, with 2x2 gems floating apart from it, moving with it (at (row, column) on
+    frame 0); crystal: the figure holds a crystal of the gems' colour beside the first; drop: the gems left out."""
+    bob = [0, 0, 1, 1, 1, 1, 0, 0][k % 8]
+    f = [[None] * 28 for _ in range(28)]
+    for y in range(6 + bob, 26):
+        for x in range(4, 14):
+            f[y][x] = INK if (y in (6 + bob, 25) or x in (4, 13)) else (SKIN if y < 12 + bob else ROBE)
+    if crystal:
+        for y in range(8 + bob, 13 + bob):
+            f[y][14] = INK
+            f[y][15] = GEM
+    for i, (gy, gx) in enumerate(gems):
+        if i in drop:
+            continue
+        for y, x in ((0, 0), (0, 1), (1, 0), (1, 1)):
+            f[gy + bob + y][gx + x] = GEM_LIGHT if (y, x) == (0, 0) else GEM
+    return f
+
+
+def keep_pieces():
+    """A piece apart from the figure (a floating gem), ticked kept: found as a piece of the pose apart from the
+    figure near its place (_pieces_found), not as any pixel of its colour there, so a gem erased beside a crystal of
+    its colour the figure holds is named; a loop holding it is clean; each of two gems 6 px apart is its own."""
+    ok = True
+
+    def case(name, cond, got):
+        nonlocal ok
+        print(f"keep     {name:52s} {'ok' if cond else 'WRONG'}" + ("" if cond else f"  ({got})"))
+        ok &= bool(cond)
+
+    spec = dict(fps=8, style="redrawn")
+
+    def ticked(frame):
+        found = pac.features(frame, pac.Spec(**spec))
+        for f in found["features"]:
+            f["keep"] = f["kind"] == "piece"
+        return found
+
+    def named(frames, keep):
+        lines = [x for x in pac.check({"idle": frames}, pac.Spec(**spec, keep=keep)) if x.startswith("keep:")]
+        return {k: sorted(v) for k, v in ((x.split("'")[1], pac.fault_frames([x], {"idle": frames}).get("idle", set()))
+                                          for x in lines)}
+
+    for crystal in (False, True):
+        keep = ticked(gem_frame(0, crystal=crystal))
+        clean = [gem_frame(k, crystal=crystal) for k in range(8)]
+        broken = [gem_frame(k, crystal=crystal, drop=(0,) if k in (2, 5) else ()) for k in range(8)]
+        where = " beside a crystal of its colour" if crystal else ""
+        case(f"a floating gem{where}: clean loop clean", not named(clean, keep), named(clean, keep))
+        case(f"  erased in 2 and 5: named there", list(named(broken, keep).values()) == [[2, 5]], named(broken, keep))
+    two = ((8, 17), (8, 23))
+    keep = ticked(gem_frame(0, gems=two))
+    broken = [gem_frame(k, gems=two, drop=(1,) if k == 3 else ()) for k in range(8)]
+    got = named(broken, keep)
+    far = [f for f in keep["features"] if f["kind"] == "piece" and f["box"][1] >= 23]
+    case("two gems 6 px apart, one erased: that one alone", len(far) == 1 and got == {
+        f"feature {far[0]['id']}": [3]}, (got, [(f["id"], f["box"]) for f in keep["features"]]))
     return ok
 
 

@@ -110,6 +110,9 @@ jobs:
       - name: A thin accessory's colour lost on three generated idles is found and repaired
         run: python -I -B $PYW tests/accessory_losses.py
 
+      - name: Pieces apart from the figure lost on a generated idle are found
+        run: python -I -B $PYW tests/piece_losses.py
+
       - name: Examples match the selftests' creatures
         run: python -I examples/make_examples.py --verify
 

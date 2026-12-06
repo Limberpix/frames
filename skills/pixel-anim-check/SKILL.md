@@ -178,10 +178,12 @@ python -I ${CLAUDE_SKILL_DIR}/pixel_anim_check.py --loop idle=idle.png --loop mo
      colours) brought onto the strip's palette (`<name>_drawing.png`), and the eye colour likewise.
   2. Show the picture to the user. Name what they keep, set `"keep": false` on what is shading or texture, and add
      `"transient": [{"name": "staff spark", "box": [top, left, bottom, right]}]` for the places where things come
-     and go on purpose (boxes on the drawing's pixels).
+     and go on purpose (boxes on the drawing's pixels). Tick a piece apart from the figure only when it lasts (a
+     held gem, an orb): specks and embers come and go, and ticked are named lost on a fifth of the frames.
   3. `--keep PATH` then judges it: `keep` names each kept feature in every frame it is missing from, a majority or
      not (it takes `lostmark`'s place), an eye-coloured one may blink once or twice, and a piece wholly inside a
-     transient box is no `apart` fault. A kept mark is followed by its surroundings on the drawing (the list holds
+     transient box is no `apart` fault. A kept piece is a piece of the frame apart from the figure near its place
+     (6 px at least), holding its colour, so a sparkle lost beside a crystal of its colour is named. A kept mark is followed by its surroundings on the drawing (the list holds
      them): on each frame they are found near the place the whole figure's move gives, and the mark is looked for
      there, so a face that sinks while the body squashes is not lost; surroundings not found there are looked for
      up to 15 % of the figure's height off, so a mouth on a head that sways on its own, or a stud on a swinging

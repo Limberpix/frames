@@ -69,6 +69,10 @@ A rule is kept because it helps find or repair such a loss, not because it is al
   posed otherwise" and never drawn in (the repair had pasted a second arm and leg there), and the frame gets a
   prompt. In an idle, posed as the drawing, it is still named missing and repaired.
 - [ ] Tell a walk's lost limb from one posed otherwise: by the frames' own vote, or a drawing in the walk's key pose.
+  Measured again on two generated fighter walks and a built one: each frame-vote reading (the part as its twin
+  frame draws it, its colour mass, its outline's share) overlaps a limb posed otherwise and one erased (posed legs
+  0.18-0.23 where erased ones reach 0.26-0.37; posed 0.52-0.71 where erased reach 0.40-0.78), so none tells them
+  apart; and a limb cut to half its length is still found in 28 of 30 cases. Left as worded until more walks.
   Tried and dropped: the limb as the nearest pose that shows it draws it (its pixels there, turned round where they
   meet that pose's figure). On the generated walk of 8 frames the next pose draws an arm and a leg too otherwise: frame
   2's showed 0.20-0.31 (arm) and 0.67-0.71 (leg) of them, against 0.8 needed and the arm no better than erased.
@@ -127,7 +131,11 @@ reference.
 - [x] Move a kept mark drawn off its place back to it: its old place painted with its patch's colour, its own
   pixels drawn where the check looks for it (a mouth pushed 3 px onto the chin comes back within a pixel).
 - [ ] Repair a lost piece apart from the figure.
-- [ ] Close only the gaps most frames do not have, so a trim colour the drawing puts on its edge stays.
+- [ ] Close only the gaps most frames do not have, so a trim colour the drawing puts on its edge stays. Measured
+  and not done as such: on the judged wizard the gold on the edge is the model's own and moves from pose to pose (a
+  pose vote keeps 13 of its 81 gold gaps, the drawing none of them), and the vote would leave 470 of the 1431 px of
+  real outline loss open, 245 of its 248 kept gaps unlike the drawing's edge. Open: a vote only where the drawing
+  itself has a coloured edge.
 - [x] Take a lost feature from the approved drawing when no frame has it (a mark with the skin round it, a part).
 - [x] A frame that cannot be repaired here is named, with a prompt to regenerate that frame alone.
 

@@ -1726,6 +1726,11 @@ MARK_TWICE, MARK_PURE = 2, 0.7                          # a kept mark drawn twic
 MARK_SPECK = 2                                            # this many grains (MARK_SCALE) a side is a speck, not judged:
                                                           # a painted wizard's robe draws a new 3-5 px star beside a
                                                           # kept one now and then
+PIECE_WIDE, PIECE_LEAST = 1.5, 4                          # a kept piece apart from the figure is looked for this many
+                                                          # times KEEP_REACH of the figure's height off its place,
+                                                          # that reach this many px at least (_pieces_found): a 2x2
+                                                          # gem floating 2 px of its own either way on a 28 px figure
+                                                          # stays found (at 3 px, lost on 2 poses), at 3 it was not
 KEEP_MOVED = 2.5                                          # a like mark this many reaches off: the feature moved, not lost
 KEEP_FINE = 0.016                                         # a mark followed by its surroundings is looked for this
                                                           # share of the figure's height from its place (2 px at least)
@@ -1931,6 +1936,40 @@ def _kept_place(colours, shown, f, dy, dx, height):
                            round(KEEP_WIDE * height) if f["kind"] == "mark" else 0)
         return (top + bottom) / 2 + fy, (left + right) / 2 + fx, max(2.0, KEEP_FINE * height)
     return (top + bottom) / 2 + dy, (left + right) / 2 + dx, max(2.0, KEEP_REACH * height)
+
+
+def _pieces_found(feats, a, colours, dy, dx, height, spec):
+    """{feature index: (ys, xs)}: for each kept piece of feats (kind "piece"), the pose's piece apart from the figure
+    (an 8-connected piece of a, not the biggest) standing for it: its centre within PIECE_WIDE of the reach of the
+    piece's place moved (dy, dx) with the whole figure (KEEP_REACH of the height, PIECE_LEAST px at least), a third of
+    its px at least, with a pixel under MARK_CONTRAST off its colour; the nearest first, each piece for one feature
+    (two sparkles 6 px apart are two). Counted in a window round its place instead, a sparkle beside a crystal of
+    its colour was never lost: a generated wizard's two sparkles erased were named in 4 and 0 of 12 frames, here in
+    56 of 56 with both alone and together, and none of the clean ones. A model redraws a 5 px sparkle at 17 px, so no
+    upper bound; and its colour may move to another pixel of the sparkle, so any pixel of it holds."""
+    want = [(fi, f) for fi, f in enumerate(feats) if f["kind"] == "piece" and f.get("colour")]
+    if not want:
+        return {}
+    pieces = _blobs(a > 0)
+    if len(pieces) < 2:
+        return {}
+    pieces.remove(max(pieces, key=lambda q: len(q[0])))   # the biggest is the figure
+    reach = PIECE_WIDE * max(PIECE_LEAST, KEEP_REACH * height)
+    pairs = []
+    for fi, f in want:
+        rgb = np.array(spec.rgb(f["colour"])[:3])
+        top, left, bottom, right = f["box"]
+        cy, cx = (top + bottom) / 2 + dy, (left + right) / 2 + dx
+        for bi, (ys, xs) in enumerate(pieces):
+            d = math.dist((ys.mean(), xs.mean()), (cy, cx))
+            if d <= reach and len(ys) >= f["px"] / 3 and (np.abs(colours[ys, xs] - rgb).max(-1) < MARK_CONTRAST).any():
+                pairs.append((d, fi, bi))
+    out, used = {}, set()
+    for d, fi, bi in sorted(pairs):
+        if fi not in out and bi not in used:
+            used.add(bi)
+            out[fi] = pieces[bi]
+    return out
 
 
 def _drawn_there(R, S, pixels, rgb, oy, ox, skip):
@@ -2426,17 +2465,18 @@ def kept(loops, spec):
     lid alone (a generated fighter sheet: by colour and size it was named missing in 3 frames of 8 that all show it); a
     "part" (a limb) as PART_HAVE of its pixels drawn in their colours where its surroundings put it (_part_shows), and
     as much of its core, the cells in a colour nothing round it has (_part_held: a headband's knot whose red is lost
-    while its outline stays); a "piece" as a third of its px in its colour. Fault for each feature missing, naming the
-    frames; a part shown, but whose exact share there (_part_exact) is under PART_CUT of both neighbouring poses' and
-    under PART_CUT_MOST, is named cut short (not in the travel loop, which poses its limbs otherwise each time); a mark
-    not at its place with a like mark up to KEEP_MOVED reaches off that the drawing does not draw there itself
-    (_drawn_there) is named drawn off its place, and the fault holds "moved" (its frames) and "moves" (each frame's mark
-    pixels and the shift that puts it back) for the repair. A feature marked blink may be gone in one or two runs of
-    poses of BLINK_POSES poses at most each (a blink: lids closing, then shut); an eye gone 7 poses of 8 in one run was
-    let pass as a blink before. Unlike lostmark, no majority is asked: the user said it stays. A kept eye needs the eye
-    colour (--eye, or the keep list's "eye"): without it no mark reads as the eye, and one fault says so in place of the
-    eye named lost in every frame. A kept mark drawn twice in a few poses (a third eye, a doubled mouth: _doubled,
-    MARK_TWICE, MARK_PURE) is a doubled fault holding "extra" (each frame's copy pixels) for the repair to paint over."""
+    while its outline stays); a "piece" as a piece apart from the figure near its place holding its colour
+    (_pieces_found). Fault for each feature missing, naming the frames; a part shown, but whose exact share there
+    (_part_exact) is under PART_CUT of both neighbouring poses' and under PART_CUT_MOST, is named cut short (not in the
+    travel loop, which poses its limbs otherwise each time); a mark not at its place with a like mark up to KEEP_MOVED
+    reaches off that the drawing does not draw there itself (_drawn_there) is named drawn off its place, and the fault
+    holds "moved" (its frames) and "moves" (each frame's mark pixels and the shift that puts it back) for the repair. A
+    feature marked blink may be gone in one or two runs of poses of BLINK_POSES poses at most each (a blink: lids
+    closing, then shut); an eye gone 7 poses of 8 in one run was let pass as a blink before. Unlike lostmark, no
+    majority is asked: the user said it stays. A kept eye needs the eye colour (--eye, or the keep list's "eye"):
+    without it no mark reads as the eye, and one fault says so in place of the eye named lost in every frame. A kept
+    mark drawn twice in a few poses (a third eye, a doubled mouth: _doubled, MARK_TWICE, MARK_PURE) is a doubled fault
+    holding "extra" (each frame's copy pixels) for the repair to paint over."""
     keep = spec.keep
     feats = [f for f in (keep or {}).get("features", []) if f["keep"]]
     out = []
@@ -2479,6 +2519,7 @@ def kept(loops, spec):
             marks = _pose_marks(p, ink, rgbs, eye_codes, None, edge_codes=tones)
             colours, shown = lut[p], p > 0
             pairs, wide, placed = [], [], {}
+            apart = _pieces_found(feats, p, colours, dy, dx, height, spec)
             for fi, f in enumerate(feats):
                 top, left, bottom, right = f["box"]
                 cy, cx, reach = _kept_place(colours, shown, f, dy, dx, height)
@@ -2508,11 +2549,7 @@ def kept(loops, spec):
                         swung = _part_swung(colours, shown, f, oy, ox)
                         placed[fi] = None if swung is None else (swung, True)
                     continue
-                y0, y1 = max(0, math.floor(top + dy - reach)), max(0, math.ceil(bottom + dy + reach))
-                x0, x1 = max(0, math.floor(left + dx - reach)), max(0, math.ceil(right + dx + reach))
-                window = lut[p[y0:y1 + 1, x0:x1 + 1]]
-                near = np.abs(window - np.array(want[:3])).max(-1) < MARK_CONTRAST
-                if int(near.sum()) < max(1, f["px"] // 3):
+                if fi not in apart:                       # a piece: one apart from the figure, near its place
                     missing[fi].append(pi)
             for fi, at in list(placed.items()):           # a part found turned on another kept part's place is
                 if at is not None and at[1] and any(       # that part, not this one (a walk's other leg)

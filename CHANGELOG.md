@@ -6,6 +6,26 @@ Versions are numbered major.minor.patch, and every update to main raises it: an 
 `python tools/version.py bump patch` before the commit. Claude Code gives installed users a new copy only when the
 version in `.claude-plugin/plugin.json` changes: commits pushed without it never reach them.
 
+## [0.1.6] - 2026-12-06
+
+### Fixed
+
+- **A piece apart from the figure, read apart.** A kept piece (a floating gem, a crystal's sparkle) counted as shown
+  when a third of its px in its colour lay in a window round its place, the figure's own pixels among them: a
+  generated wizard's two sparkles beside a crystal of their colour, erased, were named in 4 of 56 frames. A kept
+  piece is now one of the pose's pieces apart from the figure, its centre within 1.5 reaches of its place moved with
+  the figure (6 px at least), a third of its px at least (no upper bound: a model redraws a 5 px sparkle at 17 px),
+  with a pixel of its colour; each piece stands for one feature, the nearest first. 56 of 56 named, no other; the
+  clean frames of that sheet and of a second wizard whose sparkle breaks into bits name none, and that sparkle erased
+  is named in 14 of 14 frames as before. A gem floating 2 px of its own either way on a 28 px figure, named lost in 4
+  frames before, passes. Pieces stay unticked by default: on three sheets whose specks come and go, every piece ticked
+  names 4-19 clean frames (blind before, 0-1), so SKILL.md says to tick only what lasts. New CI test
+  `tests/piece_losses.py` pins it.
+
+### Changed
+
+- ROADMAP: the walk's lost limb and the gap vote, measured and left open, with why.
+
 ## [0.1.5] - 2026-12-06
 
 ### Added
