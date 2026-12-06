@@ -36,6 +36,7 @@ python skills/pixel-anim-check/repair_sheet.py --selftest
 python skills/pixel-anim-check/fix_sheet.py --selftest
 python skills/pixel-anim-check/sheet_prompt.py --selftest
 python tests/ci_cases.py
+python tests/loss_matrix.py
 python tests/known_losses_ci.py                # about 20 minutes; give one strip's name to run it alone
 python tests/manifest_test.py
 python tests/version_selftest.py

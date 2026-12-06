@@ -147,12 +147,19 @@ pixel-identical.
 ## 5. Measuring
 
 - [x] Built cases in CI (`tests/ci_cases.py`): the two generated sheets in the repo, each kept feature erased in chosen
-  frames, found there and nowhere else, and repaired, against pinned shares.
+  frames, found there and nowhere else, and repaired, against pinned counts.
 - [x] The same with features recoloured, moved or scaled, not only erased: a kept mark recoloured far is lost (found
   and repaired), one recoloured a near tone, drawn a pixel lower or twice as wide is only redrawn (passes). The
   eyes of both sheets hold in all five; the blob's 1-2 px specks recoloured are found but drawn back a pixel off
   in 3 of 4 frames.
-- [ ] A mark shrunk to a pixel or grown past three times its size: whether it is lost is for a person to say first.
+- [x] A detection matrix (`tests/loss_matrix.py`): fifteen kinds of change to each kept feature of the two sheets,
+  each with its truth, the share named with a 95 % interval, and its counts pinned. Lost at the loop's seam, three
+  frames running, or moved a quarter of the figure's height: named 24 of 24, 23 of 24 and 16 of 16, and repaired.
+- [ ] A limb cut short to a third of itself is named in 0 of 8 frames (`keep` reads a part as shown while its
+  surroundings still match), and a mark copied beside itself (a third eye, a doubled mouth) in 0 of 16: no rule
+  looks for a feature added.
+- [ ] A mark halved, shrunk to a third or to a pixel, or turned a quarter is named in no frame; grown three times, in
+  every frame: whether each is lost is for a person to say first.
 - [x] Known losses on real generated frames (`tests/known_losses.py`): a mark erased in chosen frames of a sheet an
   image model drew, so the model's noise is real and the answer known. Six generated sheets (a painted 160 px wizard,
   a 48x64 fighter): `keep` 170 of 171 with no extra frame; the repair 142 of 171 (a mark the check names drawn off

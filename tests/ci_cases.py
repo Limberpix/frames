@@ -114,14 +114,16 @@ LOST = {"erased": kl.erase, "recoloured far": recoloured_far}
 REDRAWN = {"recoloured near": recoloured_near, "a pixel lower": lower, "twice as wide": wider}
 
 
-def run_sheet(name, eye, eye_at, clean_pin, pins, folder):
+def prepared(name, eye, eye_at, folder):
+    """The sheet along fix_sheet.py's route: (frames, keep list, check options without the list), or the exit code
+    fix_sheet.py gave."""
     sheet = os.path.join(ROOT, "examples", "generated", f"{name}_sheet.png")
     drawing = os.path.join(ROOT, "examples", "generated", f"{name}_drawing.png")
     with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
         code = fs.main([sheet, "--ref", drawing, "--features", "--eye", eye, "--eye-at", eye_at, "--out", folder,
                         "--name", name])
     if code:
-        return [f"{name}: fix_sheet.py --features exited {code}"]
+        return code
     with open(os.path.join(folder, f"{name}_prepare.json"), encoding="utf-8") as fh:
         pad = json.load(fh).get("pad", {})
     ref = os.path.join(folder, f"{name}_ref.png") if pad else drawing
@@ -131,7 +133,14 @@ def run_sheet(name, eye, eye_at, clean_pin, pins, folder):
     with open(os.path.join(folder, f"{name}_features.json"), encoding="utf-8") as fh:
         keep = json.load(fh)
     x, y = (int(v) for v in eye_at.split(","))
-    kw = dict(fps=8, style="redrawn", eye=eye, eye_at=(x + pad.get("left", 0), y + pad.get("top", 0)))
+    return frames, keep, dict(fps=8, style="redrawn", eye=eye, eye_at=(x + pad.get("left", 0), y + pad.get("top", 0)))
+
+
+def run_sheet(name, eye, eye_at, clean_pin, pins, folder):
+    got = prepared(name, eye, eye_at, folder)
+    if isinstance(got, int):
+        return [f"{name}: fix_sheet.py --features exited {got}"]
+    frames, keep, kw = got
     spec = pac.Spec(**kw, keep=keep)
     errors = []
 

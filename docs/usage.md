@@ -706,6 +706,7 @@ python skills/pixel-animate/shrink_selftest.py
 python tests/standalone_selftest.py
 python tests/drawing_publication_test.py
 python tests/ci_cases.py
+python tests/loss_matrix.py
 python tests/known_losses_ci.py
 python tests/manifest_test.py
 python tests/version_selftest.py

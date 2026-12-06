@@ -6,6 +6,23 @@ Versions are numbered major.minor.patch, and every update to main raises it: an 
 `python tools/version.py bump patch` before the commit. Claude Code gives installed users a new copy only when the
 version in `.claude-plugin/plugin.json` changes: commits pushed without it never reach them.
 
+## [0.1.3] - 2026-12-06
+
+### Added
+
+- **A detection matrix.** `tests/loss_matrix.py` changes each kept feature of the two generated sheets in fifteen
+  ways, each with its truth: lost (erased, recoloured far, erased at the loop's seam, three frames running, a limb
+  cut short to a third, moved a quarter of the figure's height), added (a mark copied beside itself), only redrawn
+  (recoloured near, a pixel lower, twice as wide), or unjudged (halved, shrunk to a third or to a pixel, turned a
+  quarter, grown three times). It prints the share named of each with a 95 % interval, the frames named that were
+  not changed and, for a loss, the frames repaired, and pins today's counts. CI runs it beside `ci_cases.py`.
+  It measured two gaps the earlier cases had no kind for: a limb cut short to a third is named in 0 of 8 frames,
+  and a mark copied beside itself (a third eye, a doubled mouth) in 0 of 16. Both are in the roadmap.
+
+### Changed
+
+- `tests/ci_cases.py`: the sheet's preparation along `fix_sheet.py`'s route is `prepared()`, which the matrix shares.
+
 ## [0.1.2] - 2026-12-06
 
 ### Changed
