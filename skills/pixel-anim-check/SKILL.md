@@ -197,7 +197,7 @@ python -I ${CLAUDE_SKILL_DIR}/pixel_anim_check.py --loop idle=idle.png --loop mo
      staff's sparkles, 16 `apart` faults without a list, give none.
   - Measured on six idle sheets an image model drew (two characters, `tests/known_losses.py`: each mark of the
     first frame erased in chosen frames of the real frames): `keep` named 170 of 171 erased frames and no other;
-    the repair put the mark back, as the keep check reads it, in 141 of 171. Along the route `fix_sheet.py` runs
+    the repair put the mark back, as the keep check reads it, in 142 of 171. Along the route `fix_sheet.py` runs
     (`--ref`, `--eye`): the fighter's eye, erased in 3 separate frames, is named every time, and once or twice a
     loop passes as a blink; the wizard's face, 4 of 4 and 3 of 3 on two sheets.
   - Its limits: a mark followed by its surroundings is looked for within 1.6 % of the figure's height of where they

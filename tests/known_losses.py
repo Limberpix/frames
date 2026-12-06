@@ -96,12 +96,10 @@ def option(name):
     return sys.argv[sys.argv.index(name) + 1] if name in sys.argv else None
 
 
-def main():
-    strip, fw = sys.argv[1], int(sys.argv[2])
-    fps = float(sys.argv[3]) if len(sys.argv) > 3 and not sys.argv[3].startswith("--") else 8
+def measure(strip, fw, fps=8, ref=None, eye=None, eye_at=None, say=print):
+    """{"cases", "vote": (found, extra, missed), "keep": (found, extra, missed), "repair": (held, erased),
+    "untouched"} for one strip, printing each case through say."""
     frames = pac.load(strip, frame=fw)
-    ref, eye, eye_at = option("--ref"), option("--eye"), option("--eye-at")
-    eye_at = tuple(int(v) for v in eye_at.split(",")) if eye_at else None
     if ref:
         with Image.open(strip) as im:
             px = np.array(im.convert("RGBA"))
@@ -121,7 +119,7 @@ def main():
     anchor = cand["anchor"]
     if ref:                                               # the keep list as fix_sheet proposes it, judged at once
         listed = [dict(f, name=f"mark {f['id']}") for f in cand["features"] if f["keep"]]
-        print(f"kept off the drawing ({cand['ticked']}): "
+        say(f"kept off the drawing ({cand['ticked']}): "
               f"{[(f['id'], f['box'], f['px'], f['colour']) for f in listed]}")
     else:
         listed = [dict(f, keep=True, name=f"mark {f['id']}") for f in cand["features"] if f["kind"] == "mark"]
@@ -159,7 +157,7 @@ def main():
             rows.append((f["id"], f["px"], pattern, sorted(vote - base_vote), sorted(keepf - base_keep),
                          round(sum(back) / len(back), 2), others, sorted(base), sorted(still), truth))
     name = os.path.basename(strip)
-    print(f"{name}: {len(rows)} cases from {len({r[0] for r in rows})} marks (frames already missing a mark left out)")
+    say(f"{name}: {len(rows)} cases from {len({r[0] for r in rows})} marks (frames already missing a mark left out)")
     hit = {"vote": [0, 0, 0], "keep": [0, 0, 0]}
     for mid, px, pattern, vote, keepf, back, others, base, still, truth in rows:
         for key, got in (("vote", set(vote)), ("keep", set(keepf))):
@@ -168,19 +166,29 @@ def main():
             hit[key][1] += len(got - want)
             hit[key][2] += len(want - got)
         blink = "" if truth else " (a blink: none due)"
-        print(f"  mark {mid} ({px} px, already missing {base}) erased {list(pattern)}{blink}: vote {vote} keep {keepf} "
+        say(f"  mark {mid} ({px} px, already missing {base}) erased {list(pattern)}{blink}: vote {vote} keep {keepf} "
               f"repaired: overlap {back:.0%}, still missing {still}"
               f"{'' if others else ' OTHER FRAMES CHANGED'}")
     for key, (tp, fp, fn) in hit.items():
-        print(f"  {key}: {tp} found, {fp} extra, {fn} missed")
+        say(f"  {key}: {tp} found, {fp} extra, {fn} missed")
     due = [r for r in rows if r[9]]                       # a blink asks for no repair
     reps = [r[5] for r in due]
+    erased = sum(len(r[2]) for r in due)
+    left = sum(len(r[8]) for r in due)
     if reps:
-        erased = sum(len(r[2]) for r in due)
-        left = sum(len(r[8]) for r in due)
-        print(f"  repair: {erased - left} of {erased} erased frames hold the mark again by the keep check; "
-              f"drawn where it was: mean overlap {sum(reps) / len(reps):.0%}; other frames untouched: "
-              f"{all(r[6] for r in due)}")
+        say(f"  repair: {erased - left} of {erased} erased frames hold the mark again by the keep check; "
+            f"drawn where it was: mean overlap {sum(reps) / len(reps):.0%}; other frames untouched: "
+            f"{all(r[6] for r in due)}")
+    return {"cases": len(rows), "vote": tuple(hit["vote"]), "keep": tuple(hit["keep"]),
+            "repair": (erased - left, erased), "untouched": all(r[6] for r in rows)}
+
+
+def main():
+    strip, fw = sys.argv[1], int(sys.argv[2])
+    fps = float(sys.argv[3]) if len(sys.argv) > 3 and not sys.argv[3].startswith("--") else 8
+    eye_at = option("--eye-at")
+    measure(strip, fw, fps, option("--ref"), option("--eye"),
+            tuple(int(v) for v in eye_at.split(",")) if eye_at else None)
 
 
 if __name__ == "__main__":

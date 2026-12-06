@@ -12,13 +12,15 @@ For each sheet, along the route fix_sheet.py runs (prepare, the keep list off th
           there; the boy's: none)
   lost    each kept feature erased, and each kept mark recoloured far (the plain colour farthest from its own and
           its patch's), in chosen frames (3 separate frames for an eye, which may blink twice; 2 and 9 for the
-          rest): the check names no frame that was not changed (nor read before), and at least the pinned share of
-          those that were
+          rest): the check names no frame that was not changed (nor read before), and at least the pinned count of
+          those that were, of exactly the pinned number changed
   repair  repair_sheet.py on each such strip leaves the frames it was not asked to touch as they were, and the
-          check after it finds the feature again in at least the pinned share of the frames it named
+          check after it finds the feature again in at least the pinned count of the frames it named
   redrawn each kept mark of REDRAWN_PX or more recoloured 30 a channel farther from its patch, drawn a pixel lower,
           or drawn twice as wide in those frames: the check names none of them. A 1-2 px speck a pixel lower touches
           what is beside it (the blob's highlight joins its eye) and is another mark, so it is left out
+The pins are today's counts, not shares: one frame fewer found or repaired fails. A change that finds or repairs
+more says so in the output; raise the pin with it and say why in the changelog.
 Exit 0 when every pin holds, 1 when one does not.
 """
 import contextlib
@@ -39,10 +41,11 @@ import pixel_anim_check as pac  # noqa: E402
 import repair_sheet as rs  # noqa: E402
 from PIL import Image  # noqa: E402
 
-SHEETS = [  # name, eye colour, the eye's place on the drawing, the faults a clean run names, (found, repaired) pins
-    ("boy", "#2b1e34", "23,20", set(), {"erased": (0.85, 0.85), "recoloured far": (0.85, 0.85)}),
-    ("blob", "#222640", "4,7", {("planted", (2, 3, 4))}, {"erased": (0.85, 0.85), "recoloured far": (0.85, 0.65)}),
-]                                     # the blob's 1-2 px specks recoloured are drawn back a pixel off, next to it
+SHEETS = [  # name, eye colour, the eye's place on the drawing, the faults a clean run names, and per kind of loss
+    #           (frames changed, of them found, repaired)
+    ("boy", "#2b1e34", "23,20", set(), {"erased": (14, 13, 13), "recoloured far": (6, 6, 6)}),
+    ("blob", "#222640", "4,7", {("planted", (2, 3, 4))}, {"erased": (10, 10, 9), "recoloured far": (10, 10, 10)}),
+]
 REDRAWN_PX = 3
 
 
@@ -185,13 +188,19 @@ def run_sheet(name, eye, eye_at, clean_pin, pins, folder):
                               f"{sorted(got)}")
     said = []
     for kind, (due, found, asked, repaired) in tally.items():
-        pin_found, pin_repaired = pins[kind]
-        if not due:
-            errors.append(f"{name}: no kept feature could be {kind}")
-        elif found < pin_found * due:
-            errors.append(f"{name}: the check named {found} of {due} {kind} frames, pinned {pin_found:.0%}")
-        if asked and repaired < pin_repaired * asked:
-            errors.append(f"{name}: the repair brought back {repaired} of {asked} {kind}, pinned {pin_repaired:.0%}")
+        pin_due, pin_found, pin_repaired = pins[kind]
+        if due != pin_due:
+            errors.append(f"{name}: {due} frames {kind}, pinned {pin_due} (the keep list or the frames chosen changed)")
+        if found < pin_found:
+            errors.append(f"{name}: the check named {found} of {due} {kind} frames, pinned {pin_found}")
+        elif found > pin_found:
+            print(f"{name}: the check named {found} of {due} {kind} frames, more than the pinned {pin_found}: "
+                  f"raise the pin")
+        if repaired < pin_repaired:
+            errors.append(f"{name}: the repair brought back {repaired} of {asked} {kind}, pinned {pin_repaired}")
+        elif repaired > pin_repaired:
+            print(f"{name}: the repair brought back {repaired} of {asked} {kind}, more than the pinned "
+                  f"{pin_repaired}: raise the pin")
         said.append(f"{kind} named {found} of {due}, repaired {repaired} of {asked}")
     if not quiet[0]:
         errors.append(f"{name}: no kept mark of {REDRAWN_PX} px or more to redraw")

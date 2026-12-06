@@ -6,6 +6,24 @@ Versions are numbered major.minor.patch, and every update to main raises it: an 
 `python tools/version.py bump patch` before the commit. Claude Code gives installed users a new copy only when the
 version in `.claude-plugin/plugin.json` changes: commits pushed without it never reach them.
 
+## [0.1.2] - 2026-12-06
+
+### Changed
+
+- **CI pins counts, not shares.** `tests/ci_cases.py` pinned 85 % of the erased frames found and repaired (65 % for
+  the blob's recoloured marks), so the boy could lose one more frame and the blob three repairs unseen. It now pins
+  today's counts per sheet and kind of loss (the frames changed, of them found, repaired): one frame fewer fails, and
+  more is printed so the pin is raised with the change.
+
+### Added
+
+- **Six more generated idles in CI.** `tests/sheets` holds the prepared strips of three wizard and three fighter
+  idles an image model drew, which the documented `keep` and repair numbers were measured on but which were not in
+  the repo. `tests/known_losses_ci.py` runs `tests/known_losses.py` on each and pins its counts: `keep` names 170 of
+  171 erased frames and no other, the repair brings back 142 of 171 (141 before 0.1.1); a frame the repair was not
+  asked to touch must stay as it was. CI runs each strip as a job of its own (a wizard strip takes about six minutes). `known_losses.py` gains
+  `measure()`, which returns the counts it prints.
+
 ## [0.1.1] - 2026-12-06
 
 ### Added

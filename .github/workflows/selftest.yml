@@ -191,6 +191,28 @@ jobs:
       - name: Nothing tracked was changed
         run: git diff --exit-code
 
+  known-losses:
+    name: Known losses on ${{ matrix.sheet }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        sheet: [fighter_idle_01, fighter_idle_02, fighter_idle_03, wizard_idle_01, wizard_idle_02, wizard_idle_03]
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install requirements
+        run: python -m pip install -r requirements.txt
+
+      - name: Erased marks are found and repaired as pinned
+        run: python -I -B tests/known_losses_ci.py ${{ matrix.sheet }}
+
   version:
     name: Every update raises the version
     runs-on: ubuntu-latest
