@@ -55,7 +55,8 @@ optional. Options:
                       follow-through lag are judged on it
   --squash #hex,...   part colours whose area changes on purpose (wings, a squashed body): left out of volume
   --palette PATH      the approved drawing's colours: every frame must keep to them (palette)
-  --ref PATH          the approved drawing at game size: the idle's nearest pose must match it (drift)
+  --ref PATH          the approved drawing at game size: the idle's nearest pose must match it (drift, in the
+                      pixel style: a redrawn pose repaints every pixel)
   --glow #hex,...     colours shown in some frames on purpose (glow steps, glints, blink lids)
   --mark #hex,...     small defining marks (a gem, a lamp): on every frame, never jumping 2 px in one frame
   --sheet LOOP        that loop was drawn as a sheet or by AI: a part switched off for a cell is looked for (swap)
@@ -151,7 +152,8 @@ Warnings (lines "warn: ...", not faults; look at them): the eye tick, reshape an
   blend    (--sheet) a rare colour between the tones it touches
   orphans  a frame with over twice the loop's usual lone pixels     speck  a glaring pixel blinking once a loop
   doubles  a frame with over twice the loop's usual doubled outline cells
-  drift    (with --ref) the idle's nearest pose differs from the drawing   swap (--sheet) a part switched off
+  drift    (with --ref, --style pixel) the idle's nearest pose differs from the drawing
+  swap     (--sheet) a part switched off
   split    the torso's two sides move rigidly by different amounts, a 1-px step between them where its drawing's
            topline (or belly line) is level: a body cut into bands (not read on a flier)
   hitch    the head (the eye's track), or a --parts part, steps alone after holding still 10+ frames at 30 fps
@@ -555,6 +557,7 @@ def _check(loops, spec, warns=None):
     for a in sorted(eyeless):                             # on no frame: the colour given is not the one drawn
         faults.append(f"eye: {a} shows the eye colour {spec.eye} on no frame: give the colour its frames draw the "
                       f"eye in (--eye), or keep the eye in a keep list (--features), which reads its near tones")
+    unlined = {}                                          # a redrawn style's open edges: {loop: {frame: px}}
     for a, i, f in allf:
         drawn = [(x, y) for y, r in enumerate(f) for x, v in enumerate(r) if v is not None and v not in skip]
         if not drawn:
@@ -574,9 +577,11 @@ def _check(loops, spec, warns=None):
                         and any(not (0 <= x + dx < w and 0 <= y + dy < h)
                                                       or f[y + dy][x + dx] is None or f[y + dy][x + dx] in spec.shadow
                                                       for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))))
-        if open_edge > 2:                                 # a redrawn style may line its edges in colour (selout)
-            line = f"outline: {a}[{i}] {open_edge} coloured edge pixel(s) with no ink"
-            (faults.append(line) if spec.style == "pixel" else warns.append("warn: " + line))
+        if open_edge > 2 and spec.style == "pixel":
+            faults.append(f"outline: {a}[{i}] {open_edge} coloured edge pixel(s) with no ink")
+        elif open_edge > 2:                               # a redrawn style may line its edges in colour (selout)
+            unlined.setdefault(a, {})[i] = open_edge
+    warns += [_unlined(a, got, len(loops[a])) for a, got in unlined.items()]
     palette_faults = palette(loops, spec)                # only temporal checks need a body in every frame
     all_loops = loops
     loops = {a: frames for a, frames in loops.items() if frames and a not in empty_frames}
@@ -635,6 +640,21 @@ def _check(loops, spec, warns=None):
                   hitch):                                 # warnings
         later(loops, spec, warns)
     return faults
+
+
+def _unlined(a, got, n):
+    """One warning for a loop's open edges in a redrawn style, which may line its edges in colour on every frame
+    (a generated idle: all 8 of 8): the frames, as runs, and the least and most coloured edge pixels."""
+    ks, runs = sorted(got), []
+    for k in ks:
+        if runs and k == runs[-1][1] + 1:
+            runs[-1][1] = k
+        else:
+            runs.append([k, k])
+    lo, hi = min(got.values()), max(got.values())
+    where = ", ".join(f"{a}[{k0}]" if k0 == k1 else f"{a}[{k0}-{k1}]" for k0, k1 in runs)
+    return (f"warn: outline: {where} {lo if lo == hi else f'{lo}-{hi}'} coloured edge pixel(s) with no ink "
+            f"({len(ks)} of {n} frames)")
 
 
 def _jump(a, steps, figs, kind):
@@ -3828,8 +3848,10 @@ def doubles(loops, spec, warns):
 def drift(loops, spec, warns):
     """G23 (with --ref): the idle's pose nearest the approved drawing, after the best shift (feet and centre
     aligned, then +-3 px), still differs on over REF_DRIFT of the drawing: the rest render drifted from it (a part
-    cut, a pivot off, a colour snapped differently). The margin is to fit."""
-    if spec.ref is None or spec.idle not in loops:
+    cut, a pivot off, a colour snapped differently). The margin is to fit. Not in the redrawn style: a generated
+    pose repaints every pixel and its shading, and six generated idles differed from the drawing they were asked
+    for on 39-104% at best, every one of them; there a keep list reads what the drawing defines."""
+    if spec.ref is None or spec.idle not in loops or spec.style == "redrawn":
         return []
     frames = loops[spec.idle]
     keys = {}

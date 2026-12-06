@@ -6,6 +6,18 @@ Versions are numbered major.minor.patch, and every update to main raises it: an 
 `python tools/version.py bump patch` before the commit. Claude Code gives installed users a new copy only when the
 version in `.claude-plugin/plugin.json` changes: commits pushed without it never reach them.
 
+## [0.1.8] - 2026-12-06
+
+### Changed
+
+- **A quieter redrawn report.** In `--style redrawn` an edge lined in colour gave one `warn: outline` line a frame:
+  a generated idle lines its whole edge, so each of six generated idles got 8 of them, one a frame. They are now one
+  line a loop naming its frames as runs (`idle[0-7] 59-71 coloured edge pixel(s) with no ink (8 of 8 frames)`),
+  which the contact sheet reads as before; the pixel style still faults each frame. And `drift` is no longer read
+  in that style: it compares exact colours with the approved drawing, which a redrawn pose repaints, and all six
+  idles differed from the drawing they were asked for on 39-104 % at best, clean ones too. A keep list reads what
+  the drawing defines there. On the six sheets, 54 warning lines are now 6, and every fault is as it was.
+
 ## [0.1.7] - 2026-12-06
 
 ### Added

@@ -121,7 +121,7 @@ python -I ${CLAUDE_SKILL_DIR}/pixel_anim_check.py --loop idle=idle.png --loop mo
   labels). Per-part `volume` and `lag` are read from it. `--squash` names the part colours whose area changes on
   purpose (wings, a squashed body).
 - `--palette PATH` (the approved drawing at game size) makes any colour outside it a fault; `--ref PATH` compares the
-  idle with it (`drift`); `--glow` names colours that show in some frames on purpose (glow steps, glints, blink lids).
+  idle with it (`drift`, pixel style); `--glow` names colours that show in some frames on purpose (glow steps, glints, blink lids).
 - `--mark` names small defining marks (a gem, a lamp, a lone bright pixel) that must show on every frame and never
   jump 2 px in one frame. `--sheet LOOP` says a loop was drawn as a sheet or by AI (`swap` looks for a part switched
   off for a cell).
@@ -134,8 +134,8 @@ python -I ${CLAUDE_SKILL_DIR}/pixel_anim_check.py --loop idle=idle.png --loop mo
   - How the body moves only warns: `stepped` (it takes the place of `choppy`, `uneven` and `lurch`: the whole body
     moving at least 6 times a second, a new pose changing 40 % of the figure's tiles), `frozen`, `stiff`, `snap`,
     `tick`, `hop`, `shallow` and `still`. The motion a model gave is judged by playing the loop.
-  - `shimmer` is not run, and `reshape` and `outline` only warn: a redrawn pose changes its texture and its face's
-    pixels on purpose, and may line its edges in colour.
+  - `shimmer` and `drift` are not run, `reshape` only warns, and `outline` warns once a loop: a redrawn pose
+    changes its texture and its face's pixels on purpose, and may line its edges in colour on every frame.
   - `lostmark` lets the poses vote. Each mark a patch of one colour closes in (a mouth or an eye on a face, a stud
     on a coat) is followed by its place on the patch; one most poses keep (60 %) and some drop is lost there, even
     in a single frame: a mouth missing in frames 2 and 9 of a 10-frame idle is named in exactly those, with the eyes
@@ -384,7 +384,7 @@ they had flagged. So they print `warn:` lines and never fail a run. Rerun them o
 | `orphans` | a frame holds more lone pixels (matching none of the 8 round them; the eye and `--glow` left out) than twice the loop's usual count (its median, or the `--ref` drawing's if higher) plus 3 | stray pixels from a resample or a redraw. Compared with the loop itself: a shrunk texture holds many on purpose, and accepted loops vary up to 1.75 times |
 | `speck` | a pixel steady in every bob-aligned frame takes a lone colour for 1-2 frames once a loop, while its 8 neighbours keep theirs, 60+ of lightness from its own colour and every neighbour, and lighter or darker than all of them (a tone between two neighbours, as between an outline and its fill, is an edge blending) | a glaring blinking speck (`shimmer` needs a flip on a sixth of the frames): clean it |
 | `doubles` | a frame's outer outline holds more doubled cells (2x2 blocks, L-clumps) than twice the loop's usual count plus 2; the new places are named | an outline thickened by the shrink or re-inked on a turned part: thin it to one pixel. A leg or wing turning at a joint makes some on purpose |
-| `drift` | (with `--ref`) the idle's nearest pose, after the best shift, differs from the approved drawing on over 2 % of it | the rest render drifted from the drawing: a part cut, a pivot off, a colour snapped differently |
+| `drift` | (with `--ref`, pixel style) the idle's nearest pose, after the best shift, differs from the approved drawing on over 2 % of it | the rest render drifted from the drawing: a part cut, a pivot off, a colour snapped differently |
 | `swap` | (a `--sheet` loop) a colour group of 8+ px drops under 30 % of its median, or doubles, in one step for 1-3 poses and comes back in one step | an AI sheet dropping a shield or moving a sword across for a cell: keep every part on every cell. A foreshortening wing passes through the counts between and is not caught |
 | `split` | from one pose to the next, the torso's topline or belly line moves by different amounts on the two sides of one column, each side rigidly over 30 %+ of the torso, with a 1-px step where the drawing's line is level. The torso is the band of the fullest rows, the columns filling it with nothing above them, the head and neck's end left out; a flier is not read | the rear band riding the hips and the front band the shoulders, a pose apart: keep the torso one piece; bend it over its whole length (a shear or a curve), turn it whole about a pivot, or let a 1-px step fall where the line already slopes |
 | `hitch` | the head (the eye's track), or a `--parts` part of 40+ px, holds still 10+ frames at 30 fps, then steps a pixel or more as one block while the rest of the figure changes under half as much on that frame. A step back within 3 frames is `tick`'s; an action's held key may end in a step | a head nodded in slow whole-pixel steps with nothing else moving: move it with the body on a pose the body moves on (head, neck and trunk together, pixel-animate MOTION.md 3.0), on a short period; or move other parts on the same pose |

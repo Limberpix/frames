@@ -2470,6 +2470,18 @@ def repaired_audit(walker):
                  if x.startswith("outline")]
     case("an uninked sole on a ground shadow is an open outline", len(on_shadow) == 2, on_shadow)
     case("an uninked edge an effect is drawn on from is not", not on_effect, on_effect)
+    warned = []                                           # a redrawn style lines its edges in colour on every frame
+    pac.check({"idle": sole(None) + sole(None)}, pac.Spec(ink={INK}, style="redrawn"), warned)
+    lined = [x for x in warned if x.startswith("warn: outline:")]
+    case("a redrawn loop's open edges are one warning naming its frames", len(lined) == 1 and pac.fault_frames(
+        lined, {"idle": [0] * 4}) == {"idle": {0, 1, 2, 3}} and "(4 of 4 frames)" in lined[0], lined)
+    cut, pose = walker_frame(0, "idle", cut=True), [walker_frame(0, "idle")]
+    said = {}
+    for style in ("pixel", "redrawn"):
+        said[style] = []
+        pac.drift({"idle": pose}, pac.Spec(ref=cut, style=style), said[style])
+    case("drift reads a rest render, not a redrawn pose that repaints every pixel",
+         len(said["pixel"]) == 1 and not said["redrawn"], said)
     return ok
 
 if __name__ == "__main__":

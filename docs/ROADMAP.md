@@ -16,7 +16,7 @@ A rule is kept because it helps find or repair such a loss, not because it is al
 
 | | Done | Missing |
 |---|---|---|
-| **Finding** | `pixel-anim-check --style redrawn`: `lostmark` (a mark inside a patch, such as a mouth, gone in some poses), `spots` (marks placed on the approved drawing), `gaps`, `apart`, `eye`, `palette`, `mark`, `vanish`. On a generated wizard idle it names the mouthless poses (9, 10, 13, 15) and the hat's lost specks exactly as the viewer did. Motion checks only warn in this style | Finding a loss without a reference or hand-placed marks; scale, colour and anchor drift as faults; a part changing sides; machine-readable output; a quieter report (one `outline` warning a frame today) |
+| **Finding** | `pixel-anim-check --style redrawn`: `lostmark` (a mark inside a patch, such as a mouth, gone in some poses), `spots` (marks placed on the approved drawing), `gaps`, `apart`, `eye`, `palette`, `mark`, `vanish`. On a generated wizard idle it names the mouthless poses (9, 10, 13, 15) and the hat's lost specks exactly as the viewer did. Motion checks only warn in this style | Finding a loss without a reference or hand-placed marks; scale, colour and anchor drift as faults; a part changing sides; machine-readable output |
 | **Repairing** | `repair_sheet.py`: a lost mark drawn back from the nearest frame that has it, every other frame left as it is, a log and a before-and-after picture. `prepare_sheet.py`: a generated sheet keyed out, split, scaled, anchored and brought onto the drawing's grid | Colour drift repaired |
 | **Measuring** | One labelled sample (the generated wizard idle, 32 per-frame judgements). `tests/known_losses.py`: marks erased in chosen frames of real generated frames; on six generated sheets of two characters `keep` found 170 of 171 with no extra frame, the repair 142 of 171, pinned in CI by `tests/known_losses_ci.py` on the strips in `tests/sheets` | Losses labelled by a person on real sheets |
 
@@ -29,8 +29,8 @@ A rule is kept because it helps find or repair such a loss, not because it is al
   route.
 - [ ] Every remaining rule is reviewed against the purpose. A rule that neither finds nor repairs a loss moves to an
   opt-in motion profile.
-- [ ] One warning a loop where today there is one a frame (`outline`), and no `drift` reading that every pixel
-  of a redrawn pose differs.
+- [x] One warning a loop where there was one a frame (`outline`), and no `drift` reading that every pixel of a
+  redrawn pose differs: on six generated idles, 48 outline lines are 6 and 6 drift lines none.
 
 ## 2. Finding without a reference
 
