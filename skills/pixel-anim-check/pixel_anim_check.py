@@ -1985,6 +1985,79 @@ def _part_overlap(colours, shown, part, cells, other, other_cells):
     return len(mine & near) / max(1, len(mine))
 
 
+def _eye_white(f, eye):
+    """A kept eye's white on the approved drawing (the surroundings the keep list holds), as (its colour, the side
+    the pupil lies on, its px): the lightest colour in the eye's box, when it is lighter than the patch round it (the
+    box's ring, commonest colour) and MARK_CONTRAST off the eye colour (eye, RGB), the 4-way steps from its pixels to
+    their neighbours nearest the eye colour, and the box's pixels of its tone; None without one."""
+    ctx = f.get("context")
+    if ctx is None or not f.get("blink") or eye is None:
+        return None
+    t, l = ctx["box"][:2]
+    top, left, bottom, right = f["box"]
+    H, W = ctx["shown"].shape
+    at = lambda y, x: tuple(int(v) for v in ctx["rgb"][y - t, x - l])   # noqa: E731
+    seen = lambda y, x: 0 <= y - t < H and 0 <= x - l < W and ctx["shown"][y - t, x - l]   # noqa: E731
+    inner = [(y, x) for y in range(top, bottom + 1) for x in range(left, right + 1) if seen(y, x)]
+    ring = [at(y, x) for y in range(top - 1, bottom + 2) for x in range(left - 1, right + 2)
+            if not (top <= y <= bottom and left <= x <= right) and seen(y, x)]
+    if not inner or not ring:
+        return None
+    lum = lambda c: 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]   # noqa: E731
+    off = lambda c: max(abs(a - b) for a, b in zip(c, eye[:3]))   # noqa: E731
+    light, patch = max((at(*q) for q in inner), key=lum), max(set(ring), key=ring.count)
+    if lum(light) <= lum(patch) or off(light) < MARK_CONTRAST:
+        return None
+    steps, px = {}, 0
+    for y, x in inner:
+        if max(abs(a - b) for a, b in zip(at(y, x), light)) >= MARK_CONTRAST:
+            continue
+        px += 1
+        for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            if seen(y + a, x + b) and off(at(y + a, x + b)) < MARK_CONTRAST:
+                steps[(a, b)] = min(steps.get((a, b), 999), off(at(y + a, x + b)))
+    if not steps:
+        return None
+    least = min(steps.values())
+    return np.array(light), [q for q, v in steps.items() if v == least], px
+
+
+def _white_eye(p, colours, white, eye_codes, line, cy, cx, reach):
+    """The eye read by its white: a model may draw the pupil in the outline's colour and join it to the outline (a
+    generated fighter's, against its cap's brim or its face's front on 6 poses of 8), so no patch closes it in. Each
+    pixel of the white's tone (white: _eye_white's colour and steps; under MARK_CONTRAST off it, itself no eye tone)
+    within reach of (cy, cx) with an eye-toned pixel of the outline (line: _outline's mask) on the side the drawing's
+    pupil lies, one with no air beside it (the outline's edge is no pupil), with those pixels, as one mark (holding
+    the eye), or None. A white left with its pupil gone, an eye erased with its white, one whose pupil stands apart
+    (a mark of its own, read as such) or one drawn over three times as large (more than three times the drawing's
+    white px of its tone within reach: an eye grown to the outline) gives none."""
+    tone, steps, px = white
+    eyed = np.isin(p, list(eye_codes))
+    near = (np.abs(colours - tone).max(-1) < MARK_CONTRAST) & ~eyed
+    H, W = p.shape
+    ys, xs = np.nonzero(near)
+    if np.count_nonzero(np.hypot(ys - cy, xs - cx) <= reach) > 3 * px:
+        return None
+    pad = np.pad(p > 0, 1)
+    walled = pad[:-2, 1:-1] & pad[2:, 1:-1] & pad[1:-1, :-2] & pad[1:-1, 2:]   # no air 4 ways
+    got = set()
+    for y, x in zip(*np.nonzero(near)):
+        if math.dist((y, x), (cy, cx)) > reach:
+            continue
+        side = [(y + a, x + b) for a, b in steps
+                if 0 <= y + a < H and 0 <= x + b < W and eyed[y + a, x + b] and line[y + a, x + b]
+                and walled[y + a, x + b]]
+        if side:
+            got |= {(int(y), int(x))} | {(int(a), int(b)) for a, b in side}
+    if not got:
+        return None
+    ys, xs = [q[0] for q in got], [q[1] for q in got]
+    codes = [int(p[q]) for q in got if eyed[q]]
+    return {"box": (min(ys), min(xs), max(ys), max(xs)), "centre": (float(np.mean(ys)), float(np.mean(xs))),
+            "px": len(got), "code": max(set(codes), key=codes.count), "eye": True, "white": True,
+            "pixels": sorted(got)}
+
+
 def _kept_place(colours, shown, f, dy, dx, height):
     """(row, column, reach): where kept() looks for a kept feature f on a pose (colours: its RGB, shown: its figure),
     the whole figure having moved (dy, dx) from the drawing. A mark whose surroundings the list holds is placed by
@@ -2586,6 +2659,9 @@ def kept(loops, spec):
         moved = {i: {} for i in range(len(feats))}        # pose: px off, a like mark a little farther than reach
         exact = {i: {} for i in range(len(feats))}        # pose: a part's exact share where its surroundings put it
         twice = {i: {} for i in range(len(feats))}        # pose: the mark's px, and _doubled's piece, ring, pixels
+        eye_rgb = spec.eye if spec.eye is not None else (spec.keep or {}).get("eye")
+        eye_rgb = spec.rgb(eye_rgb) if eye_rgb is not None else None
+        whites = {i: _eye_white(f, eye_rgb) for i, f in enumerate(feats)}
         for pi, (k, _) in enumerate(runs):
             p = figs[k]
             rows = np.nonzero(p.any(1))[0]
@@ -2596,6 +2672,7 @@ def kept(loops, spec):
             pr, pc = _anchor(p)
             dy, dx = pr - ar, pc - ac
             marks = _pose_marks(p, ink, rgbs, eye_codes, None, edge_codes=tones)
+            line = None
             colours, shown = lut[p], p > 0
             pairs, wide, placed = [], [], {}
             apart = _pieces_found(feats, p, colours, dy, dx, height, spec)
@@ -2604,7 +2681,17 @@ def kept(loops, spec):
                 cy, cx, reach = _kept_place(colours, shown, f, dy, dx, height)
                 want = spec.rgb(f["colour"]) if f["colour"] is not None else None
                 if f["kind"] == "mark":
+                    if whites[fi] is not None and eye_codes and not any(   # an eye no patch closes in
+                            m["eye"] and not m.get("white") and math.dist(m["centre"], (cy, cx)) <= reach
+                            for m in marks):
+                        if line is None:
+                            line = _outline(p, ink)
+                        w = _white_eye(p, colours, whites[fi], eye_codes, line, cy, cx, reach)
+                        if w is not None:
+                            marks.append(w)
                     for mi, m in enumerate(marks):
+                        if m.get("white") and not f["blink"]:   # only the eye is read by its white
+                            continue
                         d = math.dist(m["centre"], (cy, cx))
                         if d > KEEP_MOVED * reach or m["px"] > 3 * f["px"]:
                             continue
@@ -2665,7 +2752,9 @@ def kept(loops, spec):
                 if f["kind"] == "mark" and fi not in used_f:
                     missing[fi].append(pi)
             for fi, mi in took.items():                   # a second like mark beside a kept one (a third eye); a
-                if feats[fi]["px"] >= (MARK_SPECK * height / MARK_SCALE) ** 2:   # speck's is the texture's own
+                if feats[fi]["px"] >= (MARK_SPECK * height / MARK_SCALE) ** 2 and not marks[mi].get(
+                        "white"):                         # a speck's is the texture's own; an eye read by its white
+                                                          # has no ring of its own
                     twice[fi][pi] = (marks[mi]["px"],) + _doubled(feats[fi], marks[mi], colours, shown, dy, dx, height)
         n = len(frames)
         cut = {i: set() for i in range(len(feats))}       # a part shown, but far less of it than either side

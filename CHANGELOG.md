@@ -6,6 +6,26 @@ Versions are numbered major.minor.patch, and every update to main raises it: an 
 `python tools/version.py bump patch` before the commit. Claude Code gives installed users a new copy only when the
 version in `.claude-plugin/plugin.json` changes: commits pushed without it never reach them.
 
+## [0.1.15] - 2026-12-06
+
+### Fixed
+
+- **An eye drawn in the outline's colour and joined to it is still the eye.** On the plain fighter sheet
+  (`tests/sheets/fighter_plain_01.png`) the model drew the pupil in the outline's dark tone touching the cap's brim or
+  the face's front on 6 poses of 8: no patch closed it in, no mark stood for it, and `keep` named the eye lost there
+  though it plays plainly. Where no eye mark lies near a kept eye's place, the check now reads the eye by its white
+  (the lightest colour in the eye's box on the approved drawing, when lighter than the face round it and well off
+  the eye colour): a pixel of the white's tone with an eye-toned outline pixel on the side the drawing's pupil lies,
+  one with no air beside it, stands for the eye with it. The plain sheet's eye is named on no pose. On that sheet
+  the pupil painted over beside its white in frames 1, 4 and 6 is named there (every pose was named before, erased
+  or not); an eye erased with its white, or grown three times to the outline, is named as before; on the three
+  generated idles nothing changes. A drawn eye with no white reads as it did.
+
+### Added
+
+- Selftest: a dark eye with a white beside it, its pupil joined to the outline in 5 frames of 10, is not named; erased
+  with its white in 3 frames it is named there.
+
 ## [0.1.14] - 2026-12-06
 
 ### Fixed

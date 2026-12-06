@@ -162,9 +162,11 @@ pixel-identical.
   drops a kept feature it is named now: the headband, read as a band, is lost on 7 of the 8 poses of the plain
   sheet (`tests/sheets/fighter_plain_01.png`), and drawn back on all 7 from the approved drawing; the eighth,
   holding 64 % of it, is drawn too once its neighbours are, so the band holds on all 8.
-- [ ] Read an eye the model draws in the outline's colour and joins to the outline. On the plain fighter sheet the
-  eye, plain on every pose but one, touches the face's front outline in its colour on 5 poses: no mark is left
-  there, so `keep` names it lost and the repair, drawing it from a pose where it stands apart, still reads it lost.
+- [x] Read an eye the model draws in the outline's colour and joins to the outline. On the plain fighter sheet the
+  eye touches the cap's brim or the face's front in the outline's tone on 6 poses of 8: no mark was left there, so
+  `keep` named it lost. Where no eye mark is near, the eye is now read by its white beside an outline pixel on the
+  pupil's side (the white taken off the approved drawing): named on no pose of that sheet; its pupil painted over
+  beside the white, or the eye erased with its white, is still named.
 
 ## 5. Measuring
 

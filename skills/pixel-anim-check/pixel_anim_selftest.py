@@ -1069,6 +1069,7 @@ def _redrawn_idle(n=16):
 
 SKIN, ROBE, ROBE_GRAIN, MOUTH, LID = "#e8b890", "#5a4a9a", "#5e4e9e", "#7a2a2a", "#d8a880"
 OTHER_SKIN = "#b07858"
+EYE_WHITE = "#f6f2e8"
 
 
 def face_frame(k, n, mouth=True, eyes=True, seed=0):
@@ -1239,6 +1240,27 @@ def keep_list():
             x = f[y].index(SKIN)
             f[y][x] = MOUTH
         return f
+    def whites(k, joined=False, gone=False):          # a dark pupil with a white beside it at the face's front
+        f = face_frame(k, n, eyes=False)
+        y = next(y for y, r in enumerate(f) if LID in r)
+        f[y] = [SKIN if v == LID else v for v in f[y]]
+        left = f[y].index(SKIN)
+        f[y][left + 1], f[y][left + 2] = (SKIN, SKIN) if gone else (DARK, EYE_WHITE)
+        if joined:                                        # the brim drawn down: the pupil touches the outline
+            f[y][left] = INK
+        return f
+    dark = dict(base, eye=DARK)
+    lit = pac.features(whites(0), pac.Spec(**dark))
+    eyes = [f for f in lit["features"] if f["blink"] and f["keep"]]
+    case("a dark eye with a white beside it is kept", len(eyes) == 1, [(f["box"], f["px"]) for f in lit["features"]])
+    joined = (1, 3, 4, 6, 7)
+    lines = pac.check({"idle": [whites(k, joined=k in joined) for k in range(n)]}, pac.Spec(**dark, keep=lit))
+    case("  its pupil joined to the outline in 5 frames is still it", not lines, lines)
+    erased = [whites(k, joined=k in joined, gone=k in (2, 5, 8)) for k in range(n)]
+    lines = pac.check({"idle": erased}, pac.Spec(**dark, keep=lit))
+    where = pac.fault_frames(lines, {"idle": erased}).get("idle", set())
+    case("  erased with its white in 2, 5 and 8 it is named there", where == {2, 5, 8}, lines)
+
     low = pac.features(jaw(0), pac.Spec(**base))
     marks = [f for f in low["features"] if f["kind"] == "mark" and not f["blink"]]
     case("a mouth against the jaw's outline is read as a mark", len(marks) == 1 and marks[0]["px"] >= 2, marks)
