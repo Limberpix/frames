@@ -6,6 +6,23 @@ Versions are numbered major.minor.patch, and every update to main raises it: an 
 `python tools/version.py bump patch` before the commit. Claude Code gives installed users a new copy only when the
 version in `.claude-plugin/plugin.json` changes: commits pushed without it never reach them.
 
+## [0.1.9] - 2026-12-06
+
+### Added
+
+- **A band across the head.** The fighter's headband, a 9 px red row between the hair and the face, was read as
+  nothing: neither patch closes it in, so it is no mark, and inside the figure it is no part. `features()` now
+  reads a band (`_bands`): a row of one colour, 6 px long or more and 1-2 tall, with no air round it and 40 or more
+  off every colour beside it but the outline's, that no mark or part holds. It is kept beside the face (with the
+  eye; without it, listed unkept), and judged as a part counted only in colours nearer its own than any round it
+  on the drawing: a red headband redrawn in the skin under it is 95 off, which the part's own reach (100) let
+  pass. On three generated idles, the band redrawn in the hair's or the face's colour in 15 frames each is named
+  in all 90 and no other, and drawn back in all 90; a near tone or a row higher passes. On the sheet the model drew
+  when asked plainly (a cap, no band, on most poses), it is named on 7 of 8 poses, where nothing was named before;
+  the repair skips them, as no pose holds it whole. Along a column, a painted wizard's frame gave shading lines
+  its other frames redraw elsewhere, so a band runs along a row. New CI test `tests/band_losses.py` and sheet
+  `tests/sheets/fighter_plain_01.png`. A fault names a band as `a kept band`.
+
 ## [0.1.8] - 2026-12-06
 
 ### Changed

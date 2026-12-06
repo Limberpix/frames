@@ -107,7 +107,7 @@ def run():
         cand = pac.features(drawing(shaded), pac.Spec(fps=8, style="redrawn", eye=EYE, eye_at=EYE_AT))
         keep = dict(cand, features=[dict(f, name=f"feature {f['id']}") for f in cand["features"]], transient=[])
         read = pac.read_keep(keep)["features"]
-        tail = [f for f in read if f["kind"] == "part" and f["keep"] and f["box"][2] < 25]
+        tail = [f for f in read if f["kind"] == "part" and f["keep"] and f["box"][2] < 25 and not f.get("band")]
         label = "shaded drawing" if shaded else "drawing"
         if len(tail) != 1 or "core" not in tail[0]:
             errors.append(f"{label}: the knot is not one kept part with a core: "

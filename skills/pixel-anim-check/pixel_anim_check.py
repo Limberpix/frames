@@ -1739,6 +1739,7 @@ PART_RIM, PART_OTHER = 0.5, 0.5                          # this share of its out
 PART_CUT, PART_CUT_MOST = 0.7, 0.65                     # a part cut short: on a pose, under this share of what it
                                                           # shows on the poses either side, and under this share at most
 PART_CORE = 6                                             # a part's core (_part_core): this many cells at least
+BAND_LONG, BAND_THICK = 6, 2                              # a band (_bands): its least length and most thickness, px
 MARK_TWICE, MARK_PURE = 2, 0.7                          # a kept mark drawn twice: a piece in its colours the drawing
                                                           # has not, 3/4 to twice its px, closed in by one colour
                                                           # (this share of the pixels round it), this many times what
@@ -1790,8 +1791,9 @@ def _part_shows(colours, shown, part, oy, ox, where=False, reach=None):
     """The share of a kept part's pixels a pose shows, the part moved (oy, ox): a pixel counts when the pose draws,
     within 1 px of it, a colour under KEEP_COLOUR off the drawing's there. A part erased from a frame shows 1-45 % of
     its pixels; on the real frames of six generated sheets every part showed 59 % or more, a limb redrawn a little
-    otherwise each time."""
-    cells, rgb = part["cells"], part["cell_rgb"]
+    otherwise each time. A band (_bands: "outside", the colours round it on the drawing) counts only in a colour
+    nearer its own than any of those: a red headband redrawn in the skin below it is 95 off, under KEEP_COLOUR."""
+    cells, rgb, outside = part["cells"], part["cell_rgb"], part.get("outside")
     reach = KEEP_COLOUR if reach is None else reach
     ys, xs = cells[:, 0] + int(round(oy)), cells[:, 1] + int(round(ox))
     H, W = shown.shape
@@ -1801,11 +1803,50 @@ def _part_shows(colours, shown, part, oy, ox, where=False, reach=None):
             y, x = ys + dy, xs + dx
             inside = (y >= 0) & (y < H) & (x >= 0) & (x < W)
             yy, xx = np.clip(y, 0, H - 1), np.clip(x, 0, W - 1)
-            near = np.abs(colours[yy, xx] - rgb).max(-1) < reach
+            off = np.abs(colours[yy, xx] - rgb).max(-1)
+            near = off < reach
+            if outside is not None:
+                near &= off < np.abs(colours[yy, xx][:, None, :] - outside[None]).max(-1).min(1)
             hit |= inside & shown[yy, xx] & near
     if where:                                             # the pose's pixels the part stands for there
         return {(int(y), int(x)) for y, x, h in zip(ys, xs, hit) if h}
     return float(hit.mean()) if len(cells) else 1.0
+
+
+def _bands(a, ink, rgbs, taken):
+    """The bands across a figure (an int array): [(ys, xs)], each a 4-connected piece of one colour, not ink, along a
+    row, BAND_LONG px long or more and BAND_THICK rows at most, with no air round it (8 ways) and MARK_CONTRAST or more
+    off every colour beside it but the outline's, none of it taken (a mark, a part). A headband across a fighter's
+    head (9 px, row 10) lies between the hair and the face: neither patch closes it in, so it is no mark, and inside
+    the figure it is no part either. Along a column, a painted wizard's frame gave two shading lines its other frames
+    redraw elsewhere (a side view's headbands, belts and collars run across it)."""
+    out = []
+    for c in np.unique(a).tolist():
+        if not c or c in ink:
+            continue
+        for ys, xs in _comps4(a == c):
+            h, w = int(ys.max() - ys.min() + 1), int(xs.max() - xs.min() + 1)
+            if w < BAND_LONG or h > BAND_THICK or taken[ys, xs].any():
+                continue
+            m = np.zeros(a.shape, bool)
+            m[ys, xs] = True
+            ring = _dilate(m, 1) & ~m
+            beside = [v for v in np.unique(a[ring]).tolist() if v not in ink]
+            if (a[ring] == 0).any() or any(_contrast(rgbs[v], rgbs[c]) < MARK_CONTRAST for v in beside):
+                continue
+            out.append((ys, xs))
+    return out
+
+
+def _band_outside(part):
+    """The colours round a band on the drawing, within 2 px of it, its own cells aside: (n, 3)."""
+    ctx = part["context"]
+    t, l = ctx["box"][:2]
+    rel = part["cells"] - np.array([t, l])
+    m = np.zeros(ctx["shown"].shape, bool)
+    m[rel[:, 0], rel[:, 1]] = True
+    ring = _dilate(m, 2) & ctx["shown"] & ~m
+    return np.unique(ctx["rgb"][ring].reshape(-1, 3), axis=0)
 
 
 def _part_core(part):
@@ -2329,6 +2370,19 @@ def features(ref, spec, loops=None):
                       "colour": colour_of[max(set(codes), key=codes.count)],
                       "cells": [[int(y), int(x)] for y, x in zip(ys.tolist(), xs.tolist())],
                       "context": _context(a, colour_of, box, height)})
+    taken = np.zeros(a.shape, bool)                       # a band across the figure: no mark, no part (_bands)
+    for y, x in [q for m in marks for q in m["pixels"]] + [q for f in found for q in f.get("cells", [])]:
+        taken[y, x] = True
+    for ys, xs in _bands(a, ink, rgbs, taken):
+        box = (int(ys.min()), int(xs.min()), int(ys.max()), int(xs.max()))
+        ring = np.zeros(a.shape, bool)
+        ring[ys, xs] = True
+        ring = _dilate(ring, 1)
+        found.append({"kind": "part", "band": True, "box": list(box), "px": len(ys), "blink": False, "seen": True,
+                      "colour": colour_of[int(a[ys[0], xs[0]])],
+                      "patches": {i for i, (py, px) in enumerate(patches) if ring[py, px].any()},
+                      "cells": [[int(y), int(x)] for y, x in zip(ys.tolist(), xs.tolist())],
+                      "context": _context(a, colour_of, box, height)})
     found.sort(key=lambda f: (f["box"][0], f["box"][1]))
     eye = _eye_piece(ref, spec) if eye_codes else None
     if eye is not None:
@@ -2349,13 +2403,14 @@ def features(ref, spec, loops=None):
         if len(pieces_of_eye) > 1 and not spec.eye_at:
             ticked += (f" (the eye colour shows in {len(pieces_of_eye)} pieces and the biggest was taken: if that is "
                        f"not the eye, give --eye-at X,Y)")
-        keep = [(f["kind"] == "part" and f["seen"]) or (f["kind"] == "mark" and bool(f["patches"] & face))
-                for f in found]
+        keep = [(f["kind"] == "part" and f["seen"] and not f.get("band"))
+                or (f["kind"] in ("mark", "part") and bool(f.get("patches", set()) & face)) for f in found]
         ticked += ("; and every part thinner than the body (a limb, a tail, a staff) whose loss would show: one so "
-                   "thin that its neighbours stand in for it when erased is listed unkept")
+                   "thin that its neighbours stand in for it when erased is listed unkept; and a band across the "
+                   "figure (a headband) beside the face")
     else:
         ticked = "every mark and every part thinner than the body"
-        keep = [f["kind"] == "mark" or (f["kind"] == "part" and f["seen"]) for f in found]
+        keep = [f["kind"] == "mark" or (f["kind"] == "part" and f["seen"] and not f.get("band")) for f in found]
     feats = [{"id": i + 1, "name": "", "keep": k, **{n: v for n, v in f.items() if n not in ("patches", "seen")}}
              for i, (f, k) in enumerate(zip(found, keep))]
     out = {"size": [int(a.shape[1]), int(a.shape[0])], "anchor": [round(v, 2) for v in _anchor(a)],
@@ -2418,6 +2473,9 @@ def read_keep(raw):
                 core = _part_core(feats[-1])              # what tells it from what stays round it
                 if core is not None:
                     feats[-1]["core"] = core
+                if f.get("band"):                         # a band: judged against the colours round it
+                    feats[-1]["band"] = True
+                    feats[-1]["outside"] = _band_outside(feats[-1])
             if feats[-1]["kind"] == "piece" and feats[-1]["colour"] is None:
                 raise ValueError
         transient = []
@@ -2665,7 +2723,8 @@ def kept(loops, spec):
             if off:
                 said.append("is drawn off its place in " + ", ".join(
                     f"{_pose_ref(a, runs, i, n)} ({moved[fi][i][0]:.0f} px)" for i in off))
-            line = (f"keep: {a} {name!r} (a kept {f['kind']} at row {f['box'][0]}, column {f['box'][1]} of the "
+            kind = "band" if f.get("band") else f["kind"]
+            line = (f"keep: {a} {name!r} (a kept {kind} at row {f['box'][0]}, column {f['box'][1]} of the "
                     f"approved drawing) {' and '.join(said)}: a frame "
                     f"{'dropping' if lost or short else 'moving'} what must stay. Draw it on every pose, in its place")
             moves = sorted(({"frame": (runs[i][0] + j) % n, "pixels": moved[fi][i][1], "shift": moved[fi][i][2]}
@@ -5000,7 +5059,8 @@ def main(argv):
             print(f"{name}: {len(found['features'])} feature(s) on {where}; kept: {found['ticked']}")
             for f in found["features"]:
                 blink = " (the eye: may blink)" if f["blink"] else ""
-                print(f"  {f['id']}: {'kept' if f['keep'] else 'not kept'} {f['kind']} at row {f['box'][0]}, column "
+                print(f"  {f['id']}: {'kept' if f['keep'] else 'not kept'} {'band' if f.get('band') else f['kind']} "
+                      f"at row {f['box'][0]}, column "
                       f"{f['box'][1]}, {f['px']} px, {f['colour'] or 'a hole'}{blink}")
             print(f"list: {targets[0]}  picture: {targets[1]}")
             return 0

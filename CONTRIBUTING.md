@@ -39,6 +39,7 @@ python tests/ci_cases.py
 python tests/loss_matrix.py
 python tests/accessory_losses.py               # about 3 minutes
 python tests/piece_losses.py
+python tests/band_losses.py
 python tests/known_losses_ci.py                # about 20 minutes; give one strip's name to run it alone
 python tests/manifest_test.py
 python tests/version_selftest.py
@@ -52,7 +53,8 @@ tone, drawn a pixel lower or twice as wide (only redrawn: must pass). A change t
 should not, or repairs less fails it.
 `tests/known_losses_ci.py` does the same for erased marks on six more generated idles in `tests/sheets`, and
 `tests/accessory_losses.py` for a thin accessory (the fighter's headband knot) whose colour is lost while its outline
-stays, and `tests/piece_losses.py` for two sparkles apart from a wizard's figure, erased. Both pin
+stays, `tests/piece_losses.py` for two sparkles apart from a wizard's figure, erased, and `tests/band_losses.py`
+for the fighter's headband redrawn in the hair's or the face's colour. They pin
 today's counts: one frame fewer found or repaired fails, and more is printed. When a change is meant to move those
 numbers, update the pins at the top and say why in the changelog.
 

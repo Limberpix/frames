@@ -1311,7 +1311,7 @@ def keep_parts():
     out, log = rs.repair(cut, pac.Spec(**spec, keep=found))
     case("and drawn back whole", not [x for x in pac.check({"idle": out}, pac.Spec(**spec, keep=found))
                                       if x.startswith("keep:")], log["repairs"])
-    return ok & keep_accessory() & keep_pieces() & keep_swaying() & keep_walking()
+    return ok & keep_accessory() & keep_band() & keep_pieces() & keep_swaying() & keep_walking()
 
 
 KNOT = "#c8403a"
@@ -1370,6 +1370,64 @@ def keep_accessory():
         case("  and drawn back, the other frames untouched", out == frames and len(log["repairs"]) == 2,
              (log["repairs"], log["skipped"], [k for k in range(n) if out[k] != frames[k]]))
     near = [[list(r) for r in (accessory_frame("#aa5e58") if k in (2, 9) else f)] for k, f in enumerate(frames)]
+    lines = pac.check({"idle": near}, pac.Spec(**spec, keep=found))
+    case("its colour 30 off in a channel passes", not [x for x in lines if x.startswith("keep:")], lines)
+    return ok
+
+
+BAND_HAIR = "#3a2a50"
+
+
+def band_frame(band=KNOT):
+    """A 64 px figure whose head wears a headband: hair above, the face below with the eye, and between them a red
+    row 11 px long, 1 tall, that neither closes in (a generated fighter's headband). band: its colour."""
+    g = [[None] * 44 for _ in range(64)]
+    _disc(g, 22, 40, 10, 16, ROBE)
+    _disc(g, 24, 14, 8, 8, SKIN)
+    for y in range(4, 11):
+        for x in range(44):
+            if g[y][x] == SKIN:
+                g[y][x] = BAND_HAIR
+    g[14][27] = EYE
+    g = _outline(g)
+    for x in range(19, 30):
+        g[11][x] = band
+    return g
+
+
+def keep_band():
+    """A band across the head (_bands): no mark and no part, kept as a band beside the face, named when redrawn in
+    the hair's or the face's colour (a red headband redrawn in the skin under it is under KEEP_COLOUR off it), passed
+    30 off in a channel, drawn back by the repair; without the eye it is listed unkept."""
+    ok = True
+
+    def case(name, cond, got):
+        nonlocal ok
+        print(f"keep     {name:52s} {'ok' if cond else 'WRONG'}" + ("" if cond else f"  ({got})"))
+        ok &= bool(cond)
+
+    base = band_frame()
+    spec = dict(eye=EYE, fps=10, style="redrawn")
+    found = pac.features(base, pac.Spec(**spec))
+    bands = [f for f in found["features"] if f.get("band")]
+    case("the headband is one kept band", len(bands) == 1 and bands[0]["keep"] and bands[0]["box"] == [11, 19, 11, 29],
+         [(f["kind"], f["box"], f["keep"]) for f in found["features"]])
+    blind = [f["keep"] for f in pac.features(base, pac.Spec(fps=10, style="redrawn"))["features"] if f.get("band")]
+    case("without the eye it is listed, unkept", blind == [False], blind)
+    n = 12
+    frames = [[list(r) for r in base] for _ in range(n)]
+    lines = pac.check({"idle": frames}, pac.Spec(**spec, keep=found))
+    case("a loop holding it is clean", not [x for x in lines if x.startswith("keep:")], lines)
+    import repair_sheet as rs
+    for what, colour, at in (("the hair's", BAND_HAIR, (2, 9)), ("the face's", SKIN, (4, 5))):
+        broken = [[list(r) for r in (band_frame(colour) if k in at else f)] for k, f in enumerate(frames)]
+        lines = pac.check({"idle": broken}, pac.Spec(**spec, keep=found))
+        where = pac.fault_frames([x for x in lines if x.startswith("keep:")], {"idle": broken}).get("idle", set())
+        case(f"redrawn in {what} colour in {at[0]}, {at[1]}: named there", where == set(at), lines)
+        out, log = rs.repair(broken, pac.Spec(**spec, keep=found))
+        case("  and drawn back, the other frames untouched", out == frames and len(log["repairs"]) == 2,
+             (log["repairs"], log["skipped"], [k for k in range(n) if out[k] != frames[k]]))
+    near = [[list(r) for r in (band_frame("#aa5e58") if k in (2, 9) else f)] for k, f in enumerate(frames)]
     lines = pac.check({"idle": near}, pac.Spec(**spec, keep=found))
     case("its colour 30 off in a channel passes", not [x for x in lines if x.startswith("keep:")], lines)
     return ok

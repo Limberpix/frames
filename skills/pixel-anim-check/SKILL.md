@@ -174,7 +174,7 @@ python -I ${CLAUDE_SKILL_DIR}/pixel_anim_check.py --loop idle=idle.png --loop mo
      mote; not kept), numbered on `<name>_features.png` and written to `<name>_features.json` in `--out`. Kept: with
      `--eye`, the marks of the patches near the eye (the face), the rest unkept, whatever the frames show (a model
      that drops an eye in half the frames must not untick it); without it, the marks the frames hold in most poses.
-     Every part is kept: a limb lost is what a player sees first. `fix_sheet.py` reads a painted drawing (over 64
+     Every part is kept: a limb lost is what a player sees first; a band across the figure (a headband between the hair and the face) beside the face. `fix_sheet.py` reads a painted drawing (over 64
      colours) brought onto the strip's palette (`<name>_drawing.png`), and the eye colour likewise.
   2. Show the picture to the user. Name what they keep, set `"keep": false` on what is shading or texture, and add
      `"transient": [{"name": "staff spark", "box": [top, left, bottom, right]}]` for the places where things come
@@ -197,7 +197,7 @@ python -I ${CLAUDE_SKILL_DIR}/pixel_anim_check.py --loop idle=idle.png --loop mo
      or more off every colour round it on the drawing, as a headband's red knot on dark hair: a knot whose red is
      erased or drawn in the hair's colour keeps its outline, and so over half its pixels), unless turned round where it meets the
      figure (up to 35 degrees, as a walk swings its legs and arms) 80 % of it shows in near colours, its outside edge
-     in the air and not on another kept part's pixels; the repair copies it from the nearest frame that shows it.
+     in the air and not on another kept part's pixels; the repair copies it from the nearest frame that shows it. A kept band (a row of one colour, 6 px or more, 1-2 tall, no patch closing it in) counts only in colours nearer its own than any round it: a red headband redrawn in the skin under it is lost.
      A kept part that shows, but far less of it drawn exactly in place than on the poses either side (under 0.7 of
      both, and under 0.65 of its pixels), is named cut short (a limb cut to a third still fills the pixel of slack
      with its stump); not in a walk, which poses its limbs otherwise each time. A kept mark drawn twice, a piece in

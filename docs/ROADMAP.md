@@ -42,8 +42,11 @@ A rule is kept because it helps find or repair such a loss, not because it is al
 - [x] The same for an accessory whose colour tells it from what is round it (a headband's knot and tail): a frame
   that loses the red and keeps the outline is named and repaired (a generated fighter's knot, erased or drawn in the
   hair's colour, in 45 of 45 frames each way, where 39 and 20 were named before).
-- [ ] An accessory drawn in the colours round it (a tail in the hair's colour), judged by its shape alone; a 1-px
-  band across the head (no part, no mark); and parts read by the frames' vote without a drawing.
+- [x] A 1-px band across the head (no part, no mark): a row of one colour across the figure that no patch closes
+  in, kept beside the face, judged in colours nearer its own than any round it (a generated fighter's headband
+  redrawn in the hair's or the face's colour: 90 of 90 frames named and repaired, none before).
+- [ ] An accessory drawn in the colours round it (a tail in the hair's colour), judged by its shape alone; a band
+  along a column or slanting (a strap, a sash); and parts read by the frames' vote without a drawing.
 - [ ] Losses read: a feature gone or added (mouth, eye, mark, accessory), colour drift, height and scale drift,
   anchor drift (feet, body centre), a part changing sides, outline gaps, stray specks, a background fringe, a part
   cut by the cell's edge.
@@ -155,7 +158,9 @@ pixel-identical.
   a painted wizard's 2 px mouth is lost as often either way.
 - [ ] A design redrawn on every pose loses nothing between frames, so `keep` is silent (two plain fighter sheets
   checked with 0 faults and a purple cap for a red headband): `fix_sheet.py` runs no drift reading against the
-  drawing, and one that names such a sheet without naming an idle's own motion is not there yet.
+  drawing, and one that names such a sheet without naming an idle's own motion is not there yet. Where the design
+  drops a kept feature it is named now: the headband, read as a band, is lost on 7 of the 8 poses of the plain
+  sheet (`tests/sheets/fighter_plain_01.png`); the repair does not draw it there, as no pose holds it whole.
 
 ## 5. Measuring
 
