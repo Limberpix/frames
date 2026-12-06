@@ -234,13 +234,18 @@ def run():
                           "feature": len(records)}, records)
         return frames, records
     frames, records = both()
-    rs._undo(frames, records)
+    rs._undo(frames, records, records)
     case("two repairs over each other, both undone, give the frame back", frames[0] == first, frames[0][2])
     frames, records = both()
     kept = [r[:] for r in first]
     kept[2][2], kept[2][3] = grey, red
-    rs._undo(frames, records[1:])
+    rs._undo(frames, records[1:], records)
     case("a repair undone after one kept leaves what the kept one drew", frames[0] == kept, frames[0][2])
+    frames, records = both()
+    kept = [r[:] for r in first]
+    kept[2][3], kept[2][4] = green, grey
+    rs._undo(frames, records[:1], records)
+    case("a repair undone before one kept leaves what the kept one drew over it", frames[0] == kept, frames[0][2])
     out = [[r[:] for r in first]]                         # a drawing over a frame an earlier repair changed
     out[0][2][3] = red
     trial = [r[:] for r in out[0]]
@@ -249,7 +254,7 @@ def run():
     case("a repair saves what the frame held, an earlier repair's pixel too", was == [red] and out[0] is trial,
          was)
     calls = []
-    with patch.object(rs, "_undo", side_effect=lambda o, u: calls.append("undo")), \
+    with patch.object(rs, "_undo", side_effect=lambda o, u, r: calls.append("undo")), \
             patch.object(rs, "close_gaps", side_effect=lambda *a, **k: calls.append("close") or []):
         rs.repair(broken, spec, gaps=True)
     case("the outline is closed after the undoing, not before", calls and calls[0] == "undo" and set(calls[1:]) == {

@@ -6,6 +6,28 @@ Versions are numbered major.minor.patch, and every update to main raises it: an 
 `python tools/version.py bump patch` before the commit. Claude Code gives installed users a new copy only when the
 version in `.claude-plugin/plugin.json` changes: commits pushed without it never reach them.
 
+## [0.1.12] - 2026-12-06
+
+### Fixed
+
+- **A pose a repair leaves cut short drawn too.** A kept part drawn back on the poses round one that holds part of
+  it leaves that one cut short (its neighbours now hold all of it, it a part), a fault the sheet did not have before
+  the repair. The repair now runs a second pass for the parts it drew: a pose the check names only after the first
+  pass is drawn as well, from a pose the check never named for the part, and undone if it still reads lost. On the
+  plain fighter sheet the headband was left cut short on the eighth pose (64 % of it); it now holds on all 8.
+  `tests/band_losses.py` pins that the band is named in no frame after the repair.
+- **A drawing from the approved drawing that did not take is undone.** Such a repair was filed under a shorter key
+  than the check's faults carry, so a part drawn from the drawing that the check still read as lost was never undone
+  (and the second pass could not tell it had drawn the part). It is now filed as the faults are.
+- **Undoing a repair keeps what a later one drew over it.** Undoing a drawing painted back what its pixels held
+  before, over a repair drawn after it on the same frame that took. A pixel a kept repair drew later now stays as
+  it drew it. A selftest undoes the first of two repairs drawn over each other.
+
+### Changed
+
+- ROADMAP: an eye drawn in the outline's colour and joined to it, named lost on 5 poses of the plain fighter sheet
+  where it is plain to see, is an open item.
+
 ## [0.1.11] - 2026-12-06
 
 ### Fixed

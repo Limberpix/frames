@@ -160,7 +160,11 @@ pixel-identical.
   checked with 0 faults and a purple cap for a red headband): `fix_sheet.py` runs no drift reading against the
   drawing, and one that names such a sheet without naming an idle's own motion is not there yet. Where the design
   drops a kept feature it is named now: the headband, read as a band, is lost on 7 of the 8 poses of the plain
-  sheet (`tests/sheets/fighter_plain_01.png`), and drawn back on all 7 from the approved drawing.
+  sheet (`tests/sheets/fighter_plain_01.png`), and drawn back on all 7 from the approved drawing; the eighth,
+  holding 64 % of it, is drawn too once its neighbours are, so the band holds on all 8.
+- [ ] Read an eye the model draws in the outline's colour and joins to the outline. On the plain fighter sheet the
+  eye, plain on every pose but one, touches the face's front outline in its colour on 5 poses: no mark is left
+  there, so `keep` names it lost and the repair, drawing it from a pose where it stands apart, still reads it lost.
 
 ## 5. Measuring
 

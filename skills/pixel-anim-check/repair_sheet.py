@@ -211,22 +211,22 @@ def _from_drawing(feature, label, rule, t, out, spec, keys, lut, anchor, repairs
         return False
     repairs.append({"mark": label, "rule": rule, "frame": t, "donor": "drawing", "shift": [oy, ox],
                     "placed": "from the approved drawing, by its surroundings", "match": None, "pixels": drawn,
-                    "_was": was, "_key": (rule, feature["id"], None, None)})
+                    "_was": was, "_key": (rule, feature["id"], None, None, None, None)})
     return True
 
 
-def _repair_part(fault, label, spec, frames, out, arrs, lut, repairs, skipped, keys):
+def _repair_part(fault, label, spec, frames, out, arrs, lut, repairs, skipped, keys, avoid=()):
     """A lost part (a limb, a tail: kept() names it) drawn back: from the nearest frame that shows it (pac._part_held
     at PART_HAVE), its pixels where the check puts the part there copied to where the check puts it on the frame
     that lost it. Only the part's own pixels on the drawing are drawn, and a drawing the check still reads as lost is
     undone with the others. A band's donor holds BAND_DONOR of it: a thin row copied from a pose that draws part of
     it reads as lost again (a generated fighter's headband, lost on 7 of 8 poses, the eighth holding 64 % of it, was
     left as it was); with no such pose it is drawn from the approved drawing, as on clean idles every pose held all
-    of it."""
+    of it. avoid: more frames never taken as donor (the sheet's own poses the check named for the part)."""
     feature = next(f for f in spec.keep["features"] if f["id"] == fault["feature"])
     anchor = tuple(spec.keep["anchor"])
-    missing, n = set(fault["frames"]), len(frames)
-    for t in sorted(missing):
+    missing, n = set(fault["frames"]) | set(avoid), len(frames)
+    for t in sorted(set(fault["frames"])):
         donor = None
         for d in sorted((d for d in range(n) if d not in missing), key=lambda d: (min((d - t) % n, (t - d) % n), d)):
             oy, ox = _part_offset(feature, arrs[d], lut, anchor)
@@ -253,6 +253,30 @@ def _repair_part(fault, label, spec, frames, out, arrs, lut, repairs, skipped, k
         repairs.append({"mark": label, "rule": "keep", "frame": t, "donor": d, "shift": [ty - oy, tx - ox],
                         "placed": "a part, by its surroundings", "match": None, "pixels": drawn, "_was": was,
                         "_key": _key(fault)})
+
+
+def _parts_again(found, after, repairs, spec, frames, out, arrs, lut, skipped, keys):
+    """A second pass for the kept parts the first drew back: a pose the check now names (cut short, as its
+    neighbours hold all of the part and it holds a part of it) that it did not name before is drawn too, as
+    _repair_part draws (a generated fighter's headband drawn on 7 poses left the eighth, holding 64 % of it, cut
+    short). Donors come off the sheet as it was, so no pose the check named for the part before is one (a pose cut
+    short there would give its part of it). The new repairs: [repair]."""
+    before = {}
+    for f in found["faults"]:
+        if f["rule"] == "keep" and "feature" in f:
+            before.setdefault(f["feature"], set()).update(f["frames"])
+    drawn = {r["_key"] for r in repairs}
+    second = []
+    for f in after["faults"]:
+        if (f["rule"] != "keep" or f.get("kind") != "part" or "feature" not in f or f.get("posed")
+                or _key(f) not in drawn):
+            continue
+        new = sorted(set(f["frames"]) - before.get(f["feature"], set()))
+        if new:
+            label = f.get("name") or f"keep at row {f.get('row', f.get('box', [0, 0])[0])}"
+            _repair_part(dict(f, frames=new), label, spec, frames, out, arrs, lut, second, skipped, keys,
+                         avoid=before.get(f["feature"], set()))
+    return second
 
 
 def _drawing_draws(feature, a, lut, q, rgbs, anchor, spec):
@@ -456,13 +480,19 @@ def _take(out, t, trial, drawn):
     return was
 
 
-def _undo(out, undone):
+def _undo(out, undone, repairs):
     """Each repair in undone (in the order they were drawn) taken back: its pixels given what they were just before
     it drew them ("_was"), the last drawn first, so two repairs drawn over each other in one frame give the frame
-    back as it was, and a repair kept keeps what it drew under one undone after it."""
+    back as it was, and a repair kept keeps what it drew under one undone after it. repairs: every repair, in the
+    order drawn; a pixel a kept one drew later on that frame stays as it drew it (undoing a drawing beside it would
+    erase the kept one's pixels there)."""
+    gone = {id(r) for r in undone}
     for r in reversed(undone):
+        later = {tuple(q) for k in repairs[next(i for i, x in enumerate(repairs) if x is r) + 1:]
+                 if id(k) not in gone and k["frame"] == r["frame"] for q in k["pixels"]}
         for (y, x), v in zip(r["pixels"], r["_was"]):
-            out[r["frame"]][y][x] = v
+            if (y, x) not in later:
+                out[r["frame"]][y][x] = v
 
 
 def _key(fault):
@@ -635,7 +665,7 @@ def repair(frames, spec, name="idle", gaps=False):
     after = pac.findings({name: out}, spec)
     undone = [r for r in repairs if any(_key(f) == r["_key"] or _near(f, r) for f in after["faults"]
                                         if f["rule"] == r["rule"] and r["frame"] in f["frames"])]
-    _undo(out, undone)                                    # the check still reads it lost: the drawing did not take
+    _undo(out, undone, repairs)                           # the check still reads it lost: the drawing did not take
     for r in undone:
         repairs.remove(r)
         if r["donor"] == "itself":
@@ -646,6 +676,19 @@ def repair(frames, spec, name="idle", gaps=False):
             source = "the drawing" if r["donor"] == "drawing" else f"frame {r['donor']}"
             why = f"drawn from {source}, the check still read it lost there, so the drawing was undone"
         skipped.append({"mark": r["mark"], "frames": [r["frame"]], "why": why})
+    second = _parts_again(found, after, repairs, spec, frames, out, arrs, lut, skipped, keys)
+    if second:                                            # a part drawn back on the poses round one that holds less
+        after = pac.findings({name: out}, spec)            # of it: that one now reads cut short, and is drawn too
+        undone = [r for r in second if any(_key(f) == r["_key"] for f in after["faults"]
+                                           if f["rule"] == "keep" and r["frame"] in f["frames"])]
+        _undo(out, undone, repairs + second)
+        for r in undone:
+            second.remove(r)
+            skipped.append({"mark": r["mark"], "frames": [r["frame"]], "why": "drawn once its neighbours were, the "
+                            "check still read it lost there, so the drawing was undone"})
+        repairs += second
+        if undone:
+            after = pac.findings({name: out}, spec)
     closed = {}
     if gaps:                                              # every frame: a broken outline flickers between poses;
         for t in range(n):                                # after the undoing, which would open what this closed
