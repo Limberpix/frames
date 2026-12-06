@@ -166,7 +166,9 @@ pixel-identical.
   eye touches the cap's brim or the face's front in the outline's tone on 6 poses of 8: no mark was left there, so
   `keep` named it lost. Where no eye mark is near, the eye is now read by its white beside an outline pixel on the
   pupil's side (the white taken off the approved drawing): named on no pose of that sheet; its pupil painted over
-  beside the white, or the eye erased with its white, is still named.
+  beside the white, or the eye erased with its white, is still named. On the idles the eye is one mark of brow,
+  white and pupil, and its pupil painted over left the brow standing for it: a white with no pupil beside it (on
+  any side but the brow's) is now no eye, named and drawn back on all three idles.
 
 ## 5. Measuring
 

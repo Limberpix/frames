@@ -6,6 +6,28 @@ Versions are numbered major.minor.patch, and every update to main raises it: an 
 `python tools/version.py bump patch` before the commit. Claude Code gives installed users a new copy only when the
 version in `.claude-plugin/plugin.json` changes: commits pushed without it never reach them.
 
+## [0.1.16] - 2026-12-06
+
+### Fixed
+
+- **An eye whose pupil is painted over is named lost, though its brow and white stay.** On the three generated
+  fighter idles the eye is one mark of brow, white and pupil: with the pupil painted over, the brow and the white
+  were still an eye-toned mark, and `keep` named no frame. Now a mark that holds the eye's white (taken off the
+  approved drawing) with no eye-toned pixel beside it, on any side but the brow's on the drawing, is no eye. The
+  pupil painted over in three runs is named exactly there on all three idles and the plain sheet (none named
+  before), and `repair_sheet.py` draws it back from the nearest frame, the others untouched: its guard took the
+  brow and white for the eye drawn 0 px off and left some of those frames. A pupil drawn below the white, behind
+  it, diagonal to it, with a highlight in it or with a white on both sides is still the eye (before, a highlight, a
+  second white or a pupil behind the white, drawn on three frames, was named lost there on two of the idles). A
+  pupil redrawn in a dark far off the eye colour is named.
+- The eye read by its white (0.1.15) no longer asks its pupil to lie on the outline: a fighter idle's frame-0 eye,
+  white on both sides of the pupil and the far one against the outline, was no mark, read lost, and with another
+  lost run it was named too.
+
+### Added
+
+- Selftest: an eye with a brow over it, its pupil painted over in three frames, is named there and drawn back.
+
 ## [0.1.15] - 2026-12-06
 
 ### Fixed

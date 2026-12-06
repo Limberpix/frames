@@ -132,15 +132,17 @@ def _draw(frame, donor, pixels, dy, dx, spec):
     return drawn
 
 
-def _reads(frame, spec, keys, ink, rgbs, eye_codes, mark, want, reach, least=0):
+def _reads(frame, spec, keys, ink, rgbs, eye_codes, mark, want, reach, least=0, white=None, lut=None):
     """Whether frame now shows a mark like this one (half to twice its px, over least px, its colour: under
     KEEP_COLOUR off it, a hole for a hole) within reach of want. Any mark of its size near there stopped the nudges
     before, though another mark beside it (an eye beside a mouth) was what it read. least: a kept mark's third, which
-    kept() reads as the mark shrunk."""
+    kept() reads as the mark shrunk. white (pac._eye_white's, with lut): an eye's white left without its pupil
+    (pac._blank_eye) is no eye."""
     a = pac._arrays([frame], spec, keys)[0][0]
     return any(math.dist(m["centre"], want) <= reach and max(mark["px"] / 2, least + 1e-9) <= m["px"] <= 2 * mark["px"]
                and (m["code"] == 0) == (mark["code"] == 0)
                and (not mark["code"] or pac._contrast(rgbs[m["code"]], rgbs[mark["code"]]) < pac.KEEP_COLOUR)
+               and not (white is not None and pac._blank_eye(m, a, lut[a], white, eye_codes))
                for m in pac._pose_marks(a, ink, rgbs, eye_codes, None))
 
 
@@ -525,6 +527,8 @@ def repair(frames, spec, name="idle", gaps=False):
                     ink.add(keys[colour])
     rgbs = {code: spec.rgb(colour) for colour, code in keys.items()}
     eye_codes = pac._eye_tones(spec, keys)               # the eye as a frame redraws it
+    eye_rgb = spec.eye if spec.eye is not None else (spec.keep or {}).get("eye")
+    eye_rgb = spec.rgb(eye_rgb) if eye_rgb is not None else None
     lut = np.full((len(keys) + 1, 3), -999, int)
     for code, rgb in rgbs.items():
         lut[code] = rgb[:3]
@@ -566,6 +570,9 @@ def repair(frames, spec, name="idle", gaps=False):
             donors = sorted((d for d in range(n) if d not in missing),
                             key=lambda d: (min((d - t) % n, (t - d) % n), d))
             shrunk = feature is not None and not feature.get("blink")   # a kept mark at a third is it shrunk
+            white = (pac._eye_white(pac.read_keep(dict(spec.keep, features=[feature]))["features"][0], eye_rgb)
+                     if feature is not None and feature.get("blink") and eye_codes and eye_rgb is not None
+                     else None)                           # an eye with a white: one left without its pupil is lost
             least = feature.get("part", feature["px"]) / 3 if shrunk else 0
             gots = []                                     # every frame that shows the mark near its place, nearest
             for d in donors:                              # first: one whose mark does not read where it is drawn
@@ -615,7 +622,8 @@ def repair(frames, spec, name="idle", gaps=False):
                         and (not q["code"] or pac._contrast(rgbs[q["code"]], rgbs[mark["code"]]) < pac.KEEP_COLOUR)
                         and not (q.get("edge") and pac._drawn_there(   # an edge piece the donor draws there too
                             lut[arrs[d]], arrs[d] > 0, q["pixels"], rgbs[q["code"]], dy, dx, set(mark["pixels"]))
-                            >= 0.5)]
+                            >= 0.5)
+                        and not (white is not None and pac._blank_eye(q, here, lut[here], white, eye_codes))]
                     if moved:                             # drawn a few px off, not lost: drawing it again doubles it
                         break
                 want_t, near_t = _looked_for(feature, here, lut, centre, pac._anchor(here), anchor, height, reach)
@@ -624,7 +632,8 @@ def repair(frames, spec, name="idle", gaps=False):
                                      key=lambda s: (abs(s[0] - dy) + abs(s[1] - dx), s)):
                     trial = [r[:] for r in out[t]]
                     drawn = _draw(trial, frames[d], mark["pixels"], ny, nx, spec)
-                    if drawn and _reads(trial, spec, keys, ink, rgbs, eye_codes, mark, want_t, near_t, least):
+                    if drawn and _reads(trial, spec, keys, ink, rgbs, eye_codes, mark, want_t, near_t, least, white,
+                                        lut):
                         best = (ny, nx, trial, drawn)
                         break
                 if best is not None:

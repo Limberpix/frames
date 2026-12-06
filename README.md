@@ -10,7 +10,7 @@
 <p align="center">
   <a href="https://github.com/therwn/limberpix/actions/workflows/selftest.yml"><img src="https://img.shields.io/github/actions/workflow/status/therwn/limberpix/selftest.yml?branch=main&style=flat-square&label=selftest" alt="selftest"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="License: MIT"></a>
-  <img src="https://img.shields.io/badge/version-0.1.15-informational?style=flat-square" alt="Version 0.1.15">
+  <img src="https://img.shields.io/badge/version-0.1.16-informational?style=flat-square" alt="Version 0.1.16">
   <img src="https://img.shields.io/badge/python-3.11%2B-3776ab?style=flat-square&logo=python&logoColor=white" alt="Python 3.11+">
   <img src="https://img.shields.io/badge/NumPy-013243?style=flat-square&logo=numpy&logoColor=white" alt="NumPy">
   <img src="https://img.shields.io/badge/Pillow-imaging-6d4aff?style=flat-square" alt="Pillow">

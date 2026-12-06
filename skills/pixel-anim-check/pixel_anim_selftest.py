@@ -1240,14 +1240,16 @@ def keep_list():
             x = f[y].index(SKIN)
             f[y][x] = MOUTH
         return f
-    def whites(k, joined=False, gone=False):          # a dark pupil with a white beside it at the face's front
+    def whites(k, joined=False, gone=False, brow=False, blank=False):   # a dark pupil, a white beside it
         f = face_frame(k, n, eyes=False)
         y = next(y for y, r in enumerate(f) if LID in r)
         f[y] = [SKIN if v == LID else v for v in f[y]]
         left = f[y].index(SKIN)
-        f[y][left + 1], f[y][left + 2] = (SKIN, SKIN) if gone else (DARK, EYE_WHITE)
+        f[y][left + 1], f[y][left + 2] = (SKIN, SKIN) if gone else (SKIN if blank else DARK, EYE_WHITE)
         if joined:                                        # the brim drawn down: the pupil touches the outline
             f[y][left] = INK
+        if brow:                                          # a brow over the eye in another dark, one mark with it
+            f[y - 1][left + 1] = f[y - 1][left + 2] = INK
         return f
     dark = dict(base, eye=DARK)
     lit = pac.features(whites(0), pac.Spec(**dark))
@@ -1260,6 +1262,17 @@ def keep_list():
     lines = pac.check({"idle": erased}, pac.Spec(**dark, keep=lit))
     where = pac.fault_frames(lines, {"idle": erased}).get("idle", set())
     case("  erased with its white in 2, 5 and 8 it is named there", where == {2, 5, 8}, lines)
+    browed = pac.features(whites(0, brow=True), pac.Spec(**dark))
+    lines = pac.check({"idle": [whites(k, brow=True) for k in range(n)]}, pac.Spec(**dark, keep=browed))
+    case("  with a brow over it, a loop holding it is clean", not lines, lines)
+    blanked = [whites(k, brow=True, blank=k in (2, 5, 8)) for k in range(n)]
+    lines = pac.check({"idle": blanked}, pac.Spec(**dark, keep=browed))
+    where = pac.fault_frames(lines, {"idle": blanked}).get("idle", set())
+    case("  its pupil painted over in 2, 5 and 8, white and brow left, named", where == {2, 5, 8}, lines)
+    out, log = rs.repair(blanked, pac.Spec(**dark, keep=browed))
+    case("  and drawn back there, the other frames untouched", not pac.check({"idle": out}, pac.Spec(
+        **dark, keep=browed)) and sorted(r["frame"] for r in log["repairs"]) == [2, 5, 8] and all(
+        out[k] == blanked[k] for k in range(n) if k not in (2, 5, 8)), (log["repairs"], log["skipped"]))
 
     low = pac.features(jaw(0), pac.Spec(**base))
     marks = [f for f in low["features"] if f["kind"] == "mark" and not f["blink"]]

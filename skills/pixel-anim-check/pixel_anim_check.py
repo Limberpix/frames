@@ -1986,10 +1986,12 @@ def _part_overlap(colours, shown, part, cells, other, other_cells):
 
 
 def _eye_white(f, eye):
-    """A kept eye's white on the approved drawing (the surroundings the keep list holds), as (its colour, the side
-    the pupil lies on, its px): the lightest colour in the eye's box, when it is lighter than the patch round it (the
-    box's ring, commonest colour) and MARK_CONTRAST off the eye colour (eye, RGB), the 4-way steps from its pixels to
-    their neighbours nearest the eye colour, and the box's pixels of its tone; None without one."""
+    """A kept eye's white on the approved drawing (the surroundings the keep list holds), as (its colour, the sides
+    a pupil may lie on, its px): the lightest colour in the eye's box, when it is lighter than the patch round it (the
+    box's ring, commonest colour) and MARK_CONTRAST off the eye colour (eye, RGB); the 4-way steps from its pixels
+    but those to an eye-toned neighbour that is not the nearest the eye colour (the brow over a generated fighter's
+    white: a pupil may look down or back, the brow stays where it is); and the box's pixels of its tone. None
+    without one, or with no eye-toned neighbour beside it."""
     ctx = f.get("context")
     if ctx is None or not f.get("blink") or eye is None:
         return None
@@ -2019,18 +2021,19 @@ def _eye_white(f, eye):
     if not steps:
         return None
     least = min(steps.values())
-    return np.array(light), [q for q, v in steps.items() if v == least], px
+    brow = {q for q, v in steps.items() if v > least}
+    return np.array(light), [q for q in ((1, 0), (-1, 0), (0, 1), (0, -1)) if q not in brow], px
 
 
-def _white_eye(p, colours, white, eye_codes, line, cy, cx, reach):
-    """The eye read by its white: a model may draw the pupil in the outline's colour and join it to the outline (a
-    generated fighter's, against its cap's brim or its face's front on 6 poses of 8), so no patch closes it in. Each
-    pixel of the white's tone (white: _eye_white's colour and steps; under MARK_CONTRAST off it, itself no eye tone)
-    within reach of (cy, cx) with an eye-toned pixel of the outline (line: _outline's mask) on the side the drawing's
-    pupil lies, one with no air beside it (the outline's edge is no pupil), with those pixels, as one mark (holding
-    the eye), or None. A white left with its pupil gone, an eye erased with its white, one whose pupil stands apart
-    (a mark of its own, read as such) or one drawn over three times as large (more than three times the drawing's
-    white px of its tone within reach: an eye grown to the outline) gives none."""
+def _white_eye(p, colours, white, eye_codes, cy, cx, reach):
+    """The eye read by its white, where no patch closes the eye in: a model may draw the pupil in the outline's
+    colour and join it to the outline (a generated fighter's, against its cap's brim or its face's front on 6 poses
+    of 8), or draw a white on its far side against the outline (frame 0 of another of its idles). Each pixel of the
+    white's tone (white: _eye_white's colour, steps and px; under MARK_CONTRAST off it, itself no eye tone) within
+    reach of (cy, cx) with an eye-toned pixel on a side a pupil may lie (not the brow's), one with no air beside it
+    (the outline's edge is no pupil), with those pixels, as one mark (holding the eye), or None. A white left with its
+    pupil gone, an eye erased with its white, or one drawn over three times as large (more than three times the
+    drawing's white px of its tone within reach: an eye grown into the outline) gives none."""
     tone, steps, px = white
     eyed = np.isin(p, list(eye_codes))
     near = (np.abs(colours - tone).max(-1) < MARK_CONTRAST) & ~eyed
@@ -2045,8 +2048,7 @@ def _white_eye(p, colours, white, eye_codes, line, cy, cx, reach):
         if math.dist((y, x), (cy, cx)) > reach:
             continue
         side = [(y + a, x + b) for a, b in steps
-                if 0 <= y + a < H and 0 <= x + b < W and eyed[y + a, x + b] and line[y + a, x + b]
-                and walled[y + a, x + b]]
+                if 0 <= y + a < H and 0 <= x + b < W and eyed[y + a, x + b] and walled[y + a, x + b]]
         if side:
             got |= {(int(y), int(x))} | {(int(a), int(b)) for a, b in side}
     if not got:
@@ -2056,6 +2058,28 @@ def _white_eye(p, colours, white, eye_codes, line, cy, cx, reach):
     return {"box": (min(ys), min(xs), max(ys), max(xs)), "centre": (float(np.mean(ys)), float(np.mean(xs))),
             "px": len(got), "code": max(set(codes), key=codes.count), "eye": True, "white": True,
             "pixels": sorted(got)}
+
+
+def _blank_eye(m, p, colours, white, eye_codes):
+    """True when the eye's mark m holds its white (white: _eye_white's colour and steps) but no pixel of the white's
+    tone has an eye-toned pixel with no air beside it on a side a pupil may lie (not the brow's): the pupil painted
+    over, the white and the brow above it left (a generated fighter's eye mark is brow, white and pupil, and its
+    brow stood in for the eye). A mark without the white (a lid, a pupil drawn alone) is judged by its tone as
+    before."""
+    tone, steps, _ = white
+    H, W = p.shape
+    whites = [(y, x) for y, x in m["pixels"] if np.abs(colours[y, x] - tone).max() < MARK_CONTRAST
+              and p[y, x] not in eye_codes]
+    if not whites:
+        return False
+    for y, x in whites:
+        for a, b in steps:
+            q, r = y + a, x + b
+            if 0 <= q < H and 0 <= r < W and p[q, r] in eye_codes and all(
+                    0 <= q + c < H and 0 <= r + d < W and p[q + c, r + d] > 0
+                    for c, d in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                return False
+    return True
 
 
 def _kept_place(colours, shown, f, dy, dx, height):
@@ -2672,7 +2696,6 @@ def kept(loops, spec):
             pr, pc = _anchor(p)
             dy, dx = pr - ar, pc - ac
             marks = _pose_marks(p, ink, rgbs, eye_codes, None, edge_codes=tones)
-            line = None
             colours, shown = lut[p], p > 0
             pairs, wide, placed = [], [], {}
             apart = _pieces_found(feats, p, colours, dy, dx, height, spec)
@@ -2681,12 +2704,14 @@ def kept(loops, spec):
                 cy, cx, reach = _kept_place(colours, shown, f, dy, dx, height)
                 want = spec.rgb(f["colour"]) if f["colour"] is not None else None
                 if f["kind"] == "mark":
+                    blank = ({mi for mi, m in enumerate(marks)   # an eye with a white: a mark holding the white
+                              if m["eye"] and not m.get("white")    # with no pupil beside it is no eye
+                              and _blank_eye(m, p, colours, whites[fi], eye_codes)}
+                             if whites[fi] is not None and eye_codes else set())
                     if whites[fi] is not None and eye_codes and not any(   # an eye no patch closes in
-                            m["eye"] and not m.get("white") and math.dist(m["centre"], (cy, cx)) <= reach
-                            for m in marks):
-                        if line is None:
-                            line = _outline(p, ink)
-                        w = _white_eye(p, colours, whites[fi], eye_codes, line, cy, cx, reach)
+                            m["eye"] and not m.get("white") and mi not in blank
+                            and math.dist(m["centre"], (cy, cx)) <= reach for mi, m in enumerate(marks)):
+                        w = _white_eye(p, colours, whites[fi], eye_codes, cy, cx, reach)
                         if w is not None:
                             marks.append(w)
                     for mi, m in enumerate(marks):
@@ -2697,7 +2722,7 @@ def kept(loops, spec):
                             continue
                         into = pairs if d <= reach else wide
                         if f["blink"]:                    # the eye: any mark holding its tone, however drawn
-                            if m["eye"]:
+                            if m["eye"] and mi not in blank:
                                 into.append((d, fi, mi))
                             continue
                         if m["px"] <= f.get("part", f["px"]) / 3 or (want is None) != (m["code"] == 0):
