@@ -17,7 +17,7 @@ A rule is kept because it helps find or repair such a loss, not because it is al
 | | Done | Missing |
 |---|---|---|
 | **Finding** | `pixel-anim-check --style redrawn`: `lostmark` (a mark inside a patch, such as a mouth, gone in some poses), `spots` (marks placed on the approved drawing), `gaps`, `apart`, `eye`, `palette`, `mark`, `vanish`. On a generated wizard idle it names the mouthless poses (9, 10, 13, 15) and the hat's lost specks exactly as the viewer did. Motion checks only warn in this style | Finding a loss without a reference or hand-placed marks; scale, colour and anchor drift as faults; a part changing sides; machine-readable output; a quieter report (one `outline` warning a frame today) |
-| **Repairing** | `repair_sheet.py`: a lost mark drawn back from the nearest frame that has it, every other frame left as it is, a log and a before-and-after picture. `prepare_sheet.py`: a generated sheet keyed out, split, scaled, anchored and brought onto the drawing's grid | Lost pieces, outline gaps and colour drift repaired |
+| **Repairing** | `repair_sheet.py`: a lost mark drawn back from the nearest frame that has it, every other frame left as it is, a log and a before-and-after picture. `prepare_sheet.py`: a generated sheet keyed out, split, scaled, anchored and brought onto the drawing's grid | Colour drift repaired |
 | **Measuring** | One labelled sample (the generated wizard idle, 32 per-frame judgements). `tests/known_losses.py`: marks erased in chosen frames of real generated frames; on six generated sheets of two characters `keep` found 170 of 171 with no extra frame, the repair 142 of 171, pinned in CI by `tests/known_losses_ci.py` on the strips in `tests/sheets` | Losses labelled by a person on real sheets |
 
 ## 1. Purpose and rules
@@ -130,7 +130,8 @@ reference.
   prompt asks to put it back.
 - [x] Move a kept mark drawn off its place back to it: its old place painted with its patch's colour, its own
   pixels drawn where the check looks for it (a mouth pushed 3 px onto the chin comes back within a pixel).
-- [ ] Repair a lost piece apart from the figure.
+- [x] Repair a lost piece apart from the figure: drawn from the nearest frame that shows it, placed by its own
+  track and the pixels round it, never onto the figure, and not where a like piece drifted off its place.
 - [ ] Close only the gaps most frames do not have, so a trim colour the drawing puts on its edge stays. Measured
   and not done as such: on the judged wizard the gold on the edge is the model's own and moves from pose to pose (a
   pose vote keeps 13 of its 81 gold gaps, the drawing none of them), and the vote would leave 470 of the 1431 px of

@@ -154,6 +154,34 @@ def run():
         k for k in range(12) if out[k] != want[k]])
 
     near = {"_key": ("lostmark", None, 10, 10, 3, False)}
+    gspec = dict(fps=8, style="redrawn")                  # a gem floating apart from the figure, kept
+    keep = pac.features(st.gem_frame(0), pac.Spec(**gspec))
+    for f in keep["features"]:
+        f["keep"] = f["kind"] == "piece"
+    gem = [st.gem_frame(k) for k in range(8)]
+    lost = [st.gem_frame(k, drop=(0,) if k in (2, 5) else ()) for k in range(8)]
+    out, log = rs.repair(lost, pac.Spec(**gspec, keep=keep))
+    case("a gem lost in 2 and 5 is drawn back apart from the figure", sorted(r["frame"] for r in log["repairs"]) == [
+        2, 5] and not [f for f in log["after"] if f["rule"] == "keep"] and all(out[k] == lost[k] for k in range(8) if
+                                                                             k not in (2, 5))
+         and all("own track" in r["placed"] for r in log["repairs"]), (log["repairs"], log["after"]))
+    def light(fr):
+        return [(r, c) for r, row in enumerate(fr) for c, v in enumerate(row) if v == st.GEM_LIGHT]
+    case("  within a pixel of where it was", all(len(light(out[k])) == 1 and max(
+        abs(a - b) for a, b in zip(light(out[k])[0], light(gem[k])[0])) <= 1 for k in (2, 5)),
+        [(light(out[k]), light(gem[k])) for k in (2, 5)])
+    nowhere = [st.gem_frame(k, drop=(0,)) for k in range(8)]
+    out, log = rs.repair(nowhere, pac.Spec(**gspec, keep=keep))
+    case("a gem no frame shows is left, and says so", out == nowhere and not log["repairs"] and all(
+        "no frame shows the piece" in v["why"] for v in log["skipped"]), log["skipped"])
+    drift = [st.gem_frame(k, gems=((8 + [0, 1, 2, 3, 3, 2, 1, 0][k] * 3 - [0, 0, 1, 1, 1, 1, 0, 0][k], 17),))
+             for k in range(8)]                           # floating 9 px on its own: read lost far off its place
+    keep = pac.features(drift[0], pac.Spec(**gspec))
+    for f in keep["features"]:
+        f["keep"] = f["kind"] == "piece"
+    out, log = rs.repair(drift, pac.Spec(**gspec, keep=keep))
+    case("a gem that floats off its place is not drawn a second time", out == drift and not log["repairs"] and all(
+        "drifted, not lost" in v["why"] for v in log["skipped"]) and log["skipped"], (log["repairs"], log["skipped"]))
     case("a lost mark beside a repaired one is not taken for it", rs._near(
         {"rule": "lostmark", "row": 10, "column": 12, "px": 3, "eye": False}, near) and not rs._near(
         {"rule": "lostmark", "row": 10, "column": 12, "px": 1, "eye": True}, near))

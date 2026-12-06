@@ -326,7 +326,7 @@ repair gets a prompt to redraw that frame alone with an image model (printed as 
   check's `gaps` fault went away.
 - On a generated wizard sheet whose every frame draws the mouth faint, the drawing lent it to 4 of 8 frames; the
   other 4 shade the face so that a mouth drawn there does not read as one, and got a prompt each.
-- Not repaired yet: a lost piece apart from the figure, colour, scale and anchor drift.
+- Not repaired yet: colour, scale and anchor drift.
 
 ## 2. What each fault means and the usual fix
 

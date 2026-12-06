@@ -489,8 +489,11 @@ instead of `--frame`.
 - **`--gaps`** also closes the outline's gaps on every frame, as `gaps` reads them, in the colour of the ink beside
   them. It is asked for, not done by default: it touches every frame, and a trim colour reaching the silhouette's
   edge between ink pixels turns to ink as well.
-- **Limits:** a mark that moved onto its patch's edge may be drawn twice, so look at `<name>_repair.png`; a lost
-  piece apart from the figure and colour, scale or anchor drift are not repaired yet.
+- **A kept piece apart from the figure** (a floating gem) is drawn from the nearest frame that shows it, placed by
+  its own track against the figure and the pixels round it, never onto or beside the figure; a frame where a like
+  piece drifted off its place is skipped (drawing it again would double it).
+- **Limits:** a mark that moved onto its patch's edge may be drawn twice, so look at `<name>_repair.png`; colour,
+  scale or anchor drift are not repaired yet.
 
 ## pixel-animate tools
 

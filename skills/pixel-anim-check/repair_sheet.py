@@ -38,8 +38,11 @@ its donor, the shift, the pixels drawn; each mark that found no donor; the fault
 A mark that moved onto its patch's edge is not read as a mark there, so it may be drawn a second time: look at
 <name>_repair.png before using the strip.
 A kept mark the check names drawn twice (doubled) has its copy painted over with the commonest colour round it.
-Not repaired here (named in the JSON as skipped): a lost piece apart from the figure, an outline gap, a frame of
-another size, a mark no frame shows near its place.
+A kept piece apart from the figure (a floating gem, a sparkle) is drawn from the nearest frame that shows it, placed
+by its own track against the figure and the pixels round it, never onto the figure or beside it; not where a like
+piece drifted off its place (drawing it again would double it).
+Not repaired here (named in the JSON as skipped): an outline gap, a frame of another size, a mark no frame shows
+near its place.
 Exit code: 0 nothing left to repair, 1 a mark still missing after the repair, 2 a usage error.
 """
 import copy
@@ -58,6 +61,7 @@ import pixel_anim_check as pac  # noqa: E402
 MATCH = 40                                                # colours this close in every channel align as one
 AROUND = 0.1                                              # the alignment window's reach past a mark, of the height
 MOVED = 2.5                                               # a like mark this many reaches from the place: moved
+PIECE_MOVED = 3                                           # a like piece this many of its reaches off: drifted, not lost
 NUDGE = 2                                                 # px tried round the placement for one that reads as a mark
 REPAIRED = ("keep", "lostmark", "doubled")
 
@@ -245,6 +249,109 @@ def _repair_part(fault, label, spec, frames, out, arrs, lut, repairs, skipped, k
                         "_key": _key(fault)})
 
 
+def _pose(a, anchor):
+    """(dy, dx, height): a pose's whole move from the drawing (its anchor against the keep list's) and its height."""
+    rows = np.nonzero(a.any(1))[0]
+    pr, pc = pac._anchor(a)
+    return pr - anchor[0], pc - anchor[1], int(rows.max() - rows.min() + 1) if len(rows) else a.shape[0]
+
+
+def _repair_piece(fault, label, spec, frames, out, arrs, lut, repairs, skipped, keys):
+    """A lost piece apart from the figure (a floating gem, a sparkle: kept() names it) drawn back from the nearest frame
+    that shows it (pac._pieces_found), with the pieces of its colour the donor draws within two reaches of it (a
+    sparkle drawn in bits). Placed by its own track: its place against the figure's anchor on the nearest frames
+    either side that show it, between them by how far each is round the loop, then matched on the pixels around it
+    within a pixel (_align), as it floats by what it hangs from. On two generated wizards that put the drawn piece
+    0.5 and 1.1 px off the erased one's centre, the model's own jitter of it from frame to frame being 0.7-1.6 px.
+    Never drawn onto the figure or another piece: every pixel on air, none beside the figure or a piece, the shifts
+    within NUDGE tried nearest first. Not drawn where the frame has a like piece no kept piece took within
+    PIECE_MOVED reaches (it drifted, and reads as lost): drawing it again would double it."""
+    feats = [f for f in spec.keep["features"] if f["keep"]]
+    fi = next(i for i, f in enumerate(feats) if f["id"] == fault["feature"])
+    feature = feats[fi]
+    anchor = tuple(spec.keep["anchor"])
+    rgb = np.array(spec.rgb(feature["colour"])[:3])
+    missing, n = set(fault["frames"]), len(frames)
+    shown = {}                                            # frame: the piece standing for it, and its place
+    for k in range(n):
+        if k not in missing and arrs[k].shape == arrs[0].shape:
+            dy, dx, h = _pose(arrs[k], anchor)
+            got = pac._pieces_found(feats, arrs[k], lut[arrs[k]], dy, dx, h, spec)
+            if fi in got:
+                ys, xs = got[fi]
+                pr, pc = pac._anchor(arrs[k])
+                shown[k] = (got[fi], (ys.mean() - pr, xs.mean() - pc), h)
+    for t in sorted(missing):
+        if not shown:
+            skipped.append({"mark": label, "frames": [t], "why": "no frame shows the piece near its place"})
+            continue
+        here = pac._arrays([out[t]], spec, keys)[0][0]
+        if here.shape != arrs[0].shape:
+            skipped.append({"mark": label, "frames": [t], "why": "a frame of another size"})
+            continue
+        ty, tx, height = _pose(here, anchor)
+        reach = pac.PIECE_WIDE * max(pac.PIECE_LEAST, pac.KEEP_REACH * height)
+        pr, pc = pac._anchor(here)
+        before = min(shown, key=lambda k: ((t - k) % n, k))
+        after = min(shown, key=lambda k: ((k - t) % n, k))
+        db, da = (t - before) % n, (after - t) % n
+        w = da / (db + da) if before != after else 1.0
+        rel = [w * shown[before][1][i] + (1 - w) * shown[after][1][i] for i in (0, 1)]
+        want = (pr + rel[0], pc + rel[1])                 # where its own track puts it
+        pieces = pac._blobs(here > 0)
+        figure = max(pieces, key=lambda q: len(q[0]))
+        others = [q for q in pieces if q is not figure]
+        taken = {(int(qy[0]), int(qx[0])) for qy, qx in pac._pieces_found(feats, here, lut[here], ty, tx, height,
+                                                                          spec).values()}
+        like = [q for q in others if (int(q[0][0]), int(q[1][0])) not in taken and len(q[0]) >= feature["px"] / 3
+                and (np.abs(lut[here[q]] - rgb).max(-1) < pac.MARK_CONTRAST).any()
+                and math.dist((q[0].mean(), q[1].mean()), want) <= PIECE_MOVED * reach]
+        if like:                                          # drifted, not lost: drawing it again would double it
+            q = min(like, key=lambda q: math.dist((q[0].mean(), q[1].mean()), want))
+            off = math.dist((q[0].mean(), q[1].mean()), want)
+            skipped.append({"mark": label, "frames": [t], "why": f"a like piece {off:.0f} px off its place at row "
+                            f"{int(q[0].min())}, column {int(q[1].min())}: drifted, not lost"})
+            continue
+        d = min(shown, key=lambda k: (min((k - t) % n, (t - k) % n), k))
+        (ys, xs), _, _ = shown[d]
+        cy, cx = ys.mean(), xs.mean()
+        dy_, dx_, dh = _pose(arrs[d], anchor)
+        theirs = {(int(y), int(x)) for i, (qy, qx) in pac._pieces_found(feats, arrs[d], lut[arrs[d]], dy_, dx_, dh,
+                                                                         spec).items() if i != fi
+                  for y, x in zip(qy.tolist(), qx.tolist())}
+        bits = pac._blobs(arrs[d] > 0)                    # its bits: the donor's pieces of its colour round it that
+        bits.remove(max(bits, key=lambda q: len(q[0])))   # no other kept piece took (a sparkle drawn in bits)
+        pixels = sorted({(int(y), int(x)) for qy, qx in bits
+                         if math.dist((qy.mean(), qx.mean()), (cy, cx)) <= 2 * reach
+                         and (np.abs(lut[arrs[d][qy, qx]] - rgb).max(-1) < pac.MARK_CONTRAST).any()
+                         and (int(qy[0]), int(qx[0])) not in theirs
+                         for y, x in zip(qy.tolist(), qx.tolist())} | set(zip(ys.tolist(), xs.tolist())))
+        guess = (round(want[0] - cy), round(want[1] - cx))
+        sy, sx, share = _align(frames[d], out[t], pixels, guess, 1, spec.rgb, height)
+        H, W = here.shape
+        near = pac._dilate(here > 0, 1)                   # beside the figure or a piece already there
+        best = None
+        for ny, nx in sorted(((sy + a, sx + b) for a in range(-NUDGE, NUDGE + 1) for b in range(-NUDGE, NUDGE + 1)),
+                             key=lambda s: (abs(s[0] - sy) + abs(s[1] - sx), s)):
+            if all(0 <= y + ny < H and 0 <= x + nx < W and not near[y + ny, x + nx] for y, x in pixels):
+                best = (ny, nx)
+                break
+        if best is None:
+            skipped.append({"mark": label, "frames": [t], "why": "no place apart from the figure near where it goes"})
+            continue
+        ny, nx = best
+        drawn = [[y + ny, x + nx] for y, x in pixels]
+        trial = [r[:] for r in out[t]]
+        for (y, x), (oy, ox) in zip(drawn, pixels):
+            trial[y][x] = frames[d][oy][ox]
+        was = _take(out, t, trial, drawn)
+        placed = "a piece apart, by its own track and the pixels around it"
+        if (ny, nx) != (sy, sx):
+            placed += f", nudged {ny - sy:+d}, {nx - sx:+d} off the figure"
+        repairs.append({"mark": label, "rule": "keep", "frame": t, "donor": d, "shift": [ny, nx], "placed": placed,
+                        "match": round(share, 2), "pixels": drawn, "_was": was, "_key": _key(fault)})
+
+
 def _move_back(out, t, move, spec, label, fault, repairs):
     """A kept mark frame t drew off its place (kept() names it moved, with its pixels and the shift that puts it
     back) moved back: its old place painted with the commonest colour round it that is neither air nor ink (its
@@ -402,8 +509,8 @@ def repair(frames, spec, name="idle", gaps=False):
                 continue                                  # drawing's in doubled a generated fighter's arm and leg
             _repair_part(fault, label, spec, frames, out, arrs, lut, repairs, skipped, keys)
             continue
-        if fault.get("kind", "mark") != "mark":
-            skipped.append({"mark": label, "frames": fault["frames"], "why": "a piece apart from the figure"})
+        if fault.get("kind") == "piece" and fault["rule"] == "keep":
+            _repair_piece(fault, label, spec, frames, out, arrs, lut, repairs, skipped, keys)
             continue
         centre, px, anchor = _place(fault, spec, arrs)
         feature = (next(f for f in spec.keep["features"] if f["id"] == fault["feature"])

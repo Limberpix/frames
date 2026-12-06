@@ -6,6 +6,22 @@ Versions are numbered major.minor.patch, and every update to main raises it: an 
 `python tools/version.py bump patch` before the commit. Claude Code gives installed users a new copy only when the
 version in `.claude-plugin/plugin.json` changes: commits pushed without it never reach them.
 
+## [0.1.7] - 2026-12-06
+
+### Added
+
+- **A lost piece drawn back.** `repair_sheet.py` skipped a kept piece apart from the figure. It now draws it from
+  the nearest frame that shows it, with that frame's pieces of its colour within two reaches (a sparkle drawn in
+  bits), placed by its own track (its place against the figure's anchor on the nearest frames either side that show
+  it, between them by loop distance) and then matched on the pixels round it within a pixel. Every drawn pixel lands
+  on air and touches neither the figure nor another piece (shifts within 2 px tried, nearest first); a frame where
+  none fits is skipped, saying so. Where the frame has a like piece that no kept piece took within three reaches,
+  it drifted and reads as lost, and drawing it again would double it: that frame is skipped, saying so (a gem
+  floating 9 px on its own, named lost on two frames, is left as it is). On a generated wizard's two sparkles,
+  erased in 56 frames: all drawn back, 0.5 px from the erased one's centre on average (0.85 at most), no pixel on
+  the figure, every other frame untouched; on a second wizard's sparkle in bits, 14 of 14 at 0.9 px (2.6 at most),
+  the model's own jitter of it being 0.7-1.6 px a frame. `tests/piece_losses.py` pins the repair too.
+
 ## [0.1.6] - 2026-12-06
 
 ### Fixed
