@@ -53,7 +53,7 @@ def locate(frame, feature, anchor, spec):
     if feature["kind"] == "part":                         # a limb: its pixels where the check puts it, if it shows
         t, l, b, r = feature["box"]
         oy, ox = round(cy - (t + b) / 2), round(cx - (l + r) / 2)
-        if pac._part_shows(lut[a], a > 0, feature, oy, ox) < pac.PART_HAVE:
+        if pac._part_held(lut[a], a > 0, feature, oy, ox) < pac.PART_HAVE:
             return None
         cells = [(int(y) + oy, int(x) + ox) for y, x in feature["cells"]]
         return {"part": True, "pixels": [(y, x) for y, x in cells if 0 <= y < a.shape[0] and 0 <= x < a.shape[1]]}

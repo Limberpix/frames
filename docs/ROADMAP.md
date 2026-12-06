@@ -39,7 +39,11 @@ A rule is kept because it helps find or repair such a loss, not because it is al
 - [x] Features not closed in by one patch (a hand, a leg, a tail, a staff): the parts thinner than the body, read
   off the drawing, kept, followed by their surroundings, named where under half their pixels show, and repaired
   from the nearest frame that shows them (321 of 387 erased part-frames named, no other).
-- [ ] The same for an accessory as thin as 2 px (a headband's tail), and by the frames' vote without a drawing.
+- [x] The same for an accessory whose colour tells it from what is round it (a headband's knot and tail): a frame
+  that loses the red and keeps the outline is named and repaired (a generated fighter's knot, erased or drawn in the
+  hair's colour, in 45 of 45 frames each way, where 39 and 20 were named before).
+- [ ] An accessory drawn in the colours round it (a tail in the hair's colour), judged by its shape alone; a 1-px
+  band across the head (no part, no mark); and parts read by the frames' vote without a drawing.
 - [ ] Losses read: a feature gone or added (mouth, eye, mark, accessory), colour drift, height and scale drift,
   anchor drift (feet, body centre), a part changing sides, outline gaps, stray specks, a background fringe, a part
   cut by the cell's edge.

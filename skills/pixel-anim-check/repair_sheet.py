@@ -210,7 +210,7 @@ def _from_drawing(feature, label, rule, t, out, spec, keys, lut, anchor, repairs
 
 
 def _repair_part(fault, label, spec, frames, out, arrs, lut, repairs, skipped, keys):
-    """A lost part (a limb, a tail: kept() names it) drawn back: from the nearest frame that shows it (pac._part_shows
+    """A lost part (a limb, a tail: kept() names it) drawn back: from the nearest frame that shows it (pac._part_held
     at PART_HAVE), its pixels where the check puts the part there copied to where the check puts it on the frame
     that lost it. Only the part's own pixels on the drawing are drawn, and a drawing the check still reads as lost is
     undone with the others."""
@@ -221,7 +221,7 @@ def _repair_part(fault, label, spec, frames, out, arrs, lut, repairs, skipped, k
         donor = None
         for d in sorted((d for d in range(n) if d not in missing), key=lambda d: (min((d - t) % n, (t - d) % n), d)):
             oy, ox = _part_offset(feature, arrs[d], lut, anchor)
-            if pac._part_shows(lut[arrs[d]], arrs[d] > 0, feature, oy, ox) >= pac.PART_HAVE:
+            if pac._part_held(lut[arrs[d]], arrs[d] > 0, feature, oy, ox) >= pac.PART_HAVE:
                 donor = (d, oy, ox)
                 break
         if donor is None:

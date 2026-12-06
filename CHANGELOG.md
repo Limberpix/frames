@@ -6,6 +6,23 @@ Versions are numbered major.minor.patch, and every update to main raises it: an 
 `python tools/version.py bump patch` before the commit. Claude Code gives installed users a new copy only when the
 version in `.claude-plugin/plugin.json` changes: commits pushed without it never reach them.
 
+## [0.1.5] - 2026-12-06
+
+### Added
+
+- **A thin accessory's colour lost.** A kept part was named missing only when under half its pixels showed: a
+  generated fighter's headband knot (11 red cells of its 27, the rest its outline and the hair's edge) whose red was
+  erased, or redrawn in the hair's colour, still showed 56-70 % by its outline, and was named only where the
+  cut-short test caught it (two frames side by side: never). A part now has a **core**: its cells 40 or more off
+  every colour the drawing draws within 2 px round it (the knot's red; none on a part drawn in the colours round
+  it). Under half the core shown is missing too, counted as the whole part is counted (colours under 100 apart, a
+  pixel of slack). The knot on three generated idles, in 15 frames each: erased to air 39 of 45 named, now 45;
+  redrawn in the hair's colour 20 of 45, now 45; all repaired, no other frame named, and the same with the drawing's
+  knot shaded in two colours. Its red recoloured 30 a channel or drawn a pixel lower is named nowhere. On the clean
+  frames of nine generated sheets, along the drawing's route and frame 0's, the faults are the same as before: a
+  core counted only in colours under 40 apart, or nearer each cell's own than any colour round it, named clean
+  frames of the painted wizards and the boy, and was dropped. New CI test `tests/accessory_losses.py` pins it.
+
 ## [0.1.4] - 2026-12-06
 
 ### Added

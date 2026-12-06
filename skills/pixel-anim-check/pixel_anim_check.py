@@ -1718,7 +1718,8 @@ PART_RIM, PART_OTHER = 0.5, 0.5                          # this share of its out
                                                           # another kept part: not it
 PART_CUT, PART_CUT_MOST = 0.7, 0.65                     # a part cut short: on a pose, under this share of what it
                                                           # shows on the poses either side, and under this share at most
-MARK_TWICE, MARK_PURE = 2, 0.7                            # a kept mark drawn twice: a piece in its colours the drawing
+PART_CORE = 6                                             # a part's core (_part_core): this many cells at least
+MARK_TWICE, MARK_PURE = 2, 0.7                          # a kept mark drawn twice: a piece in its colours the drawing
                                                           # has not, 3/4 to twice its px, closed in by one colour
                                                           # (this share of the pixels round it), this many times what
                                                           # the poses either side show; a mark under
@@ -1780,6 +1781,44 @@ def _part_shows(colours, shown, part, oy, ox, where=False, reach=None):
     if where:                                             # the pose's pixels the part stands for there
         return {(int(y), int(x)) for y, x, h in zip(ys, xs, hit) if h}
     return float(hit.mean()) if len(cells) else 1.0
+
+
+def _part_core(part):
+    """A bool per cell of a kept part, or None: its cells whose colour on the drawing is MARK_CONTRAST or more off
+    every colour the figure draws within 2 px round the part (its surroundings, the part's own cells aside),
+    PART_CORE of them at least and not all: what tells the part from what stays round it (a headband's red knot on
+    dark hair, its outline and the hair's edge aside). A part drawn in the colours round it has none, and is judged by
+    its shape. At KEEP_COLOUR off, a generated fighter's knot had none (its red is 94 off a purple in the hair)."""
+    ctx = part.get("context")
+    if ctx is None:
+        return None
+    t, l = ctx["box"][:2]
+    S, R = ctx["shown"], ctx["rgb"]
+    rel = part["cells"] - np.array([t, l])
+    m = np.zeros(S.shape, bool)
+    m[rel[:, 0], rel[:, 1]] = True
+    ring = _dilate(m, 2) & S & ~m
+    outside = np.unique(R[ring].reshape(-1, 3), axis=0)
+    if not len(outside):
+        return None
+    core = np.abs(part["cell_rgb"][:, None, :] - outside[None]).max(-1).min(1) >= MARK_CONTRAST
+    return core if PART_CORE <= int(core.sum()) < len(core) else None
+
+
+def _part_held(colours, shown, part, oy, ox):
+    """The share of a kept part a pose shows (_part_shows), or of its core (_part_core) if less: a frame that drops the
+    core and keeps the outline round it (a generated fighter's headband knot erased, or redrawn in the hair's colour) on
+    three sheets showed 56-70 % of the whole part, over PART_HAVE, and 27 % of its core at most (its darkest shade is
+    within KEEP_COLOUR of the hair). Counted as _part_shows counts, the core showed 54 % at least on the clean frames of
+    nine generated sheets (a wizard's feet, the whole part 59 %), and named no frame the part did not. Counted only in
+    colours nearer each core pixel's own than any colour round the part, or under MARK_CONTRAST off, it fell to 20-45 %
+    on painted wizards and named clean frames."""
+    share = _part_shows(colours, shown, part, oy, ox)
+    core = part.get("core")
+    if core is None:
+        return share
+    return min(share, _part_shows(colours, shown, {"cells": part["cells"][core], "cell_rgb": part["cell_rgb"][core]},
+                                  oy, ox))
 
 
 def _part_exact(colours, shown, part, cells):
@@ -2317,6 +2356,9 @@ def read_keep(raw):
                 care = np.ones(ctx["shown"].shape, bool)  # the part is followed by its surroundings alone: a pose
                 care[cells[:, 0] - t, cells[:, 1] - l] = False   # that lost it must not be matched by its loss
                 feats[-1]["context"] = dict(ctx, care=care)
+                core = _part_core(feats[-1])              # what tells it from what stays round it
+                if core is not None:
+                    feats[-1]["core"] = core
             if feats[-1]["kind"] == "piece" and feats[-1]["colour"] is None:
                 raise ValueError
         transient = []
@@ -2376,25 +2418,25 @@ def _mark_tones(feats, rgbs, spec, ink):
 def kept(loops, spec):
     """(with --keep) Every feature the keep list keeps shows on every frame of every loop but an action, near its place
     on the approved drawing, moved by the pose's median row and column against the drawing's, or for a mark whose
-    surroundings the list holds (features() writes them) by where those surroundings sit on the pose (_followed),
-    within KEEP_REACH of the figure's height: a "mark" as a mark a patch closes in (_pose_marks) near the feature's
-    colour (under KEEP_COLOUR off it) and a third to three times its px, each mark standing for the nearest feature
-    (the eye and the mouth beside it are told apart by place); a mark marked blink (the eye) as any mark up to three
-    times its px holding the eye colour or a near tone (_eye_tones), as a model draws the eye now as lid, white and
-    pupil, now as the lid alone (a generated fighter sheet: by colour and size it was named missing in 3 frames of 8
-    that all show it); a "part" (a limb) as PART_HAVE of its pixels drawn in their colours where its surroundings
-    put it (_part_shows); a "piece" as a third of its px in its colour. Fault for each feature missing, naming the
-    frames; a part shown, but whose exact share there (_part_exact) is under PART_CUT of both neighbouring poses'
-    and under PART_CUT_MOST, is named cut short (not in the travel loop, which poses its limbs otherwise each time);
-    a mark not at its place with a like mark up to KEEP_MOVED reaches off that the drawing does not draw there
-    itself (_drawn_there) is named drawn off its place, and the fault holds "moved" (its frames) and "moves"
-    (each frame's mark pixels and the shift that puts it back) for the repair. A feature marked blink may be gone in
-    one or two runs of poses of BLINK_POSES poses at most each (a blink: lids closing, then shut); an eye gone 7 poses
-    of 8 in one run was let pass as a blink before. Unlike lostmark, no majority is asked: the user said it stays. A
-    kept eye needs the eye colour (--eye, or the keep list's "eye"): without it no mark reads as the eye, and one
-    fault says so in place of the eye named lost in every frame. A kept mark drawn twice in a few poses (a third eye,
-    a doubled mouth: _doubled, MARK_TWICE, MARK_PURE) is a doubled fault holding "extra" (each frame's copy pixels)
-    for the repair to paint over."""
+    surroundings the list holds (features() writes them) by where those surroundings sit on the pose (_followed), within
+    KEEP_REACH of the figure's height: a "mark" as a mark a patch closes in (_pose_marks) near the feature's colour
+    (under KEEP_COLOUR off it) and a third to three times its px, each mark standing for the nearest feature (the eye
+    and the mouth beside it are told apart by place); a mark marked blink (the eye) as any mark up to three times its px
+    holding the eye colour or a near tone (_eye_tones), as a model draws the eye now as lid, white and pupil, now as the
+    lid alone (a generated fighter sheet: by colour and size it was named missing in 3 frames of 8 that all show it); a
+    "part" (a limb) as PART_HAVE of its pixels drawn in their colours where its surroundings put it (_part_shows), and
+    as much of its core, the cells in a colour nothing round it has (_part_held: a headband's knot whose red is lost
+    while its outline stays); a "piece" as a third of its px in its colour. Fault for each feature missing, naming the
+    frames; a part shown, but whose exact share there (_part_exact) is under PART_CUT of both neighbouring poses' and
+    under PART_CUT_MOST, is named cut short (not in the travel loop, which poses its limbs otherwise each time); a mark
+    not at its place with a like mark up to KEEP_MOVED reaches off that the drawing does not draw there itself
+    (_drawn_there) is named drawn off its place, and the fault holds "moved" (its frames) and "moves" (each frame's mark
+    pixels and the shift that puts it back) for the repair. A feature marked blink may be gone in one or two runs of
+    poses of BLINK_POSES poses at most each (a blink: lids closing, then shut); an eye gone 7 poses of 8 in one run was
+    let pass as a blink before. Unlike lostmark, no majority is asked: the user said it stays. A kept eye needs the eye
+    colour (--eye, or the keep list's "eye"): without it no mark reads as the eye, and one fault says so in place of the
+    eye named lost in every frame. A kept mark drawn twice in a few poses (a third eye, a doubled mouth: _doubled,
+    MARK_TWICE, MARK_PURE) is a doubled fault holding "extra" (each frame's copy pixels) for the repair to paint over."""
     keep = spec.keep
     feats = [f for f in (keep or {}).get("features", []) if f["keep"]]
     out = []
@@ -2459,7 +2501,7 @@ def kept(loops, spec):
                     continue
                 if f["kind"] == "part":                   # a limb: most of its pixels where its surroundings put it,
                     oy, ox = cy - (top + bottom) / 2, cx - (left + right) / 2   # or by its own shape farther off
-                    if _part_shows(colours, shown, f, oy, ox) >= PART_HAVE:
+                    if _part_held(colours, shown, f, oy, ox) >= PART_HAVE:
                         placed[fi] = (f["cells"] + np.array([round(oy), round(ox)]), False)
                         exact[fi][pi] = _part_exact(colours, shown, f, placed[fi][0])
                     else:

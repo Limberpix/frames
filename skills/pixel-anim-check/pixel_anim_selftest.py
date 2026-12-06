@@ -1311,7 +1311,68 @@ def keep_parts():
     out, log = rs.repair(cut, pac.Spec(**spec, keep=found))
     case("and drawn back whole", not [x for x in pac.check({"idle": out}, pac.Spec(**spec, keep=found))
                                       if x.startswith("keep:")], log["repairs"])
-    return ok & keep_swaying() & keep_walking()
+    return ok & keep_accessory() & keep_swaying() & keep_walking()
+
+
+KNOT = "#c8403a"
+
+
+def accessory_frame(knot=KNOT):
+    """A 64 px figure with a headband's knot on its back: a red knot 5 px wide and 3 tall, a strand 1 px wide
+    hanging from it, outlined, their outline more of the part than their red (a generated fighter's knot: 11 of
+    27). knot: its colour (None: erased, the outline left)."""
+    g = [[None] * 44 for _ in range(64)]
+    _disc(g, 22, 24, 12, 16, ROBE)
+    for y in range(38, 61):
+        for x in list(range(15, 19)) + list(range(25, 29)):
+            g[y][x] = ROBE
+    g[14][24] = EYE
+    cells = [(y, x) for y in range(16, 19) for x in range(5, 10)] + [(y, 6) for y in range(19, 25)]
+    for y, x in cells:
+        g[y][x] = KNOT
+    g = _outline(g)
+    for y, x in cells:
+        g[y][x] = knot
+    return g
+
+
+def keep_accessory():
+    """An accessory whose outline outnumbers nothing but its own colour (a headband's knot): kept as a part with a
+    core (_part_core), named when its colour is lost while its outline stays, whether erased to air or redrawn in
+    the robe's colour, in two frames apart or two side by side (the cut-short test needs a whole neighbour each side);
+    a knot drawn 30 off in a channel passes; the repair draws it back."""
+    ok = True
+
+    def case(name, cond, got):
+        nonlocal ok
+        print(f"keep     {name:52s} {'ok' if cond else 'WRONG'}" + ("" if cond else f"  ({got})"))
+        ok &= bool(cond)
+
+    base = accessory_frame()
+    spec = dict(eye=EYE, fps=10, style="redrawn")
+    found = pac.features(base, pac.Spec(**spec))
+    read = pac.read_keep(found)["features"]
+    knot = [f for f in read if f["kind"] == "part" and f["box"][1] < 12]
+    case("the knot is a kept part with a core", len(knot) == 1 and knot[0]["keep"] and "core" in knot[0],
+         [(f["kind"], f["box"], f["keep"], "core" in f) for f in read])
+    n = 12
+    frames = [[list(r) for r in base] for _ in range(n)]
+    lines = pac.check({"idle": frames}, pac.Spec(**spec, keep=found))
+    case("a loop holding it is clean", not [x for x in lines if x.startswith("keep:")], lines)
+    import repair_sheet as rs
+    for what, colour in (("erased, its outline left", None), ("redrawn in the robe's colour", ROBE)):
+        for at in ((2, 9), (4, 5)):
+            broken = [[list(r) for r in (accessory_frame(colour) if k in at else f)] for k, f in enumerate(frames)]
+            lines = pac.check({"idle": broken}, pac.Spec(**spec, keep=found))
+            where = pac.fault_frames([x for x in lines if x.startswith("keep:")], {"idle": broken}).get("idle", set())
+            case(f"its colour {what} in {at[0]}, {at[1]}: named there", where == set(at), lines)
+        out, log = rs.repair(broken, pac.Spec(**spec, keep=found))
+        case("  and drawn back, the other frames untouched", out == frames and len(log["repairs"]) == 2,
+             (log["repairs"], log["skipped"], [k for k in range(n) if out[k] != frames[k]]))
+    near = [[list(r) for r in (accessory_frame("#aa5e58") if k in (2, 9) else f)] for k, f in enumerate(frames)]
+    lines = pac.check({"idle": near}, pac.Spec(**spec, keep=found))
+    case("its colour 30 off in a channel passes", not [x for x in lines if x.startswith("keep:")], lines)
+    return ok
 
 
 def walking_frame(k, drop=()):

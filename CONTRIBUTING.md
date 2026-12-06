@@ -37,6 +37,7 @@ python skills/pixel-anim-check/fix_sheet.py --selftest
 python skills/pixel-anim-check/sheet_prompt.py --selftest
 python tests/ci_cases.py
 python tests/loss_matrix.py
+python tests/accessory_losses.py               # about 3 minutes
 python tests/known_losses_ci.py                # about 20 minutes; give one strip's name to run it alone
 python tests/manifest_test.py
 python tests/version_selftest.py
@@ -48,7 +49,9 @@ python tools/version.py check
 kept features in chosen frames: erased or recoloured far (lost: must be found and repaired), and recoloured a near
 tone, drawn a pixel lower or twice as wide (only redrawn: must pass). A change that finds less, names a frame it
 should not, or repairs less fails it.
-`tests/known_losses_ci.py` does the same for erased marks on six more generated idles in `tests/sheets`. Both pin
+`tests/known_losses_ci.py` does the same for erased marks on six more generated idles in `tests/sheets`, and
+`tests/accessory_losses.py` for a thin accessory (the fighter's headband knot) whose colour is lost while its outline
+stays. Both pin
 today's counts: one frame fewer found or repaired fails, and more is printed. When a change is meant to move those
 numbers, update the pins at the top and say why in the changelog.
 

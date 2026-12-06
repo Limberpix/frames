@@ -191,7 +191,9 @@ python -I ${CLAUDE_SKILL_DIR}/pixel_anim_check.py --loop idle=idle.png --loop mo
      near tone, as a frame may draw a mouth a few px low, onto the chin's outline. A kept mark not at its place but
      with a like mark up to 2.5 times as far off, one the drawing does not draw there itself, is named drawn off
      its place, not missing (a mouth that jumps reads as broken when the loop plays; it was not lost). A kept part (a limb) is missing where under
-     half its pixels show in their colours where its surroundings put it, unless turned round where it meets the
+     half its pixels show in their colours where its surroundings put it, or under half of its core (its cells 40
+     or more off every colour round it on the drawing, as a headband's red knot on dark hair: a knot whose red is
+     erased or drawn in the hair's colour keeps its outline, and so over half its pixels), unless turned round where it meets the
      figure (up to 35 degrees, as a walk swings its legs and arms) 80 % of it shows in near colours, its outside edge
      in the air and not on another kept part's pixels; the repair copies it from the nearest frame that shows it.
      A kept part that shows, but far less of it drawn exactly in place than on the poses either side (under 0.7 of
