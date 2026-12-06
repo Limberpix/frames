@@ -132,12 +132,13 @@ def _draw(frame, donor, pixels, dy, dx, spec):
     return drawn
 
 
-def _reads(frame, spec, keys, ink, rgbs, eye_codes, mark, want, reach):
-    """Whether frame now shows a mark like this one (half to twice its px, its colour: under KEEP_COLOUR off it, a
-    hole for a hole) within reach of want. Any mark of its size near there stopped the nudges before, though another
-    mark beside it (an eye beside a mouth) was what it read."""
+def _reads(frame, spec, keys, ink, rgbs, eye_codes, mark, want, reach, least=0):
+    """Whether frame now shows a mark like this one (half to twice its px, over least px, its colour: under
+    KEEP_COLOUR off it, a hole for a hole) within reach of want. Any mark of its size near there stopped the nudges
+    before, though another mark beside it (an eye beside a mouth) was what it read. least: a kept mark's third, which
+    kept() reads as the mark shrunk."""
     a = pac._arrays([frame], spec, keys)[0][0]
-    return any(math.dist(m["centre"], want) <= reach and mark["px"] / 2 <= m["px"] <= 2 * mark["px"]
+    return any(math.dist(m["centre"], want) <= reach and max(mark["px"] / 2, least + 1e-9) <= m["px"] <= 2 * mark["px"]
                and (m["code"] == 0) == (mark["code"] == 0)
                and (not mark["code"] or pac._contrast(rgbs[m["code"]], rgbs[mark["code"]]) < pac.KEEP_COLOUR)
                for m in pac._pose_marks(a, ink, rgbs, eye_codes, None))
@@ -564,6 +565,8 @@ def repair(frames, spec, name="idle", gaps=False):
                 continue
             donors = sorted((d for d in range(n) if d not in missing),
                             key=lambda d: (min((d - t) % n, (t - d) % n), d))
+            shrunk = feature is not None and not feature.get("blink")   # a kept mark at a third is it shrunk
+            least = feature.get("part", feature["px"]) / 3 if shrunk else 0
             gots = []                                     # every frame that shows the mark near its place, nearest
             for d in donors:                              # first: one whose mark does not read where it is drawn
                 rows = [y for y, r in enumerate(arrs[d]) if r.any()]   # gives way to the next
@@ -572,7 +575,8 @@ def repair(frames, spec, name="idle", gaps=False):
                 da = pac._anchor(arrs[d])
                 want, near = _looked_for(feature, arrs[d], lut, centre, da, anchor, height, reach)
                 marks = [m for m in pac._pose_marks(arrs[d], ink, rgbs, eye_codes, None)
-                         if math.dist(m["centre"], want) <= near and px / 3 <= m["px"] <= 3 * px]
+                         if math.dist(m["centre"], want) <= near and m["px"] <= 3 * px
+                         and (least < m["px"] if shrunk else px / 3 <= m["px"])]
                 if marks:
                     gots.append((d, min(marks, key=lambda m: math.dist(m["centre"], want)), reach, height))
             if not gots:
@@ -606,8 +610,8 @@ def repair(frames, spec, name="idle", gaps=False):
                         q for q in marks_t if not any(q is u for u in used)   # a piece on the patch's edge only as
                         and math.dist(q["centre"], there) <= MOVED * (   # near as kept() calls it moved
                             max(2.0, pac.KEEP_FINE * height) if q.get("edge") else reach)
-                        and mark["px"] / 2 <= q["px"] <= 2 * mark["px"]
-                        and (q["code"] == 0) == (mark["code"] == 0)
+                        and max(mark["px"] / 2, least + 1e-9) <= q["px"] <= 2 * mark["px"]   # not one kept()
+                        and (q["code"] == 0) == (mark["code"] == 0)                       # reads as it shrunk
                         and (not q["code"] or pac._contrast(rgbs[q["code"]], rgbs[mark["code"]]) < pac.KEEP_COLOUR)
                         and not (q.get("edge") and pac._drawn_there(   # an edge piece the donor draws there too
                             lut[arrs[d]], arrs[d] > 0, q["pixels"], rgbs[q["code"]], dy, dx, set(mark["pixels"]))
@@ -620,7 +624,7 @@ def repair(frames, spec, name="idle", gaps=False):
                                      key=lambda s: (abs(s[0] - dy) + abs(s[1] - dx), s)):
                     trial = [r[:] for r in out[t]]
                     drawn = _draw(trial, frames[d], mark["pixels"], ny, nx, spec)
-                    if drawn and _reads(trial, spec, keys, ink, rgbs, eye_codes, mark, want_t, near_t):
+                    if drawn and _reads(trial, spec, keys, ink, rgbs, eye_codes, mark, want_t, near_t, least):
                         best = (ny, nx, trial, drawn)
                         break
                 if best is not None:

@@ -1191,6 +1191,18 @@ def keep_list():
     lines, _ = run([face_frame(k, n, eyes=k != 5) for k in range(n)], found, glows_eye={"idle"})
     case("a blink (frame 5) passes", not lines, lines)
 
+    def shrunk(k, keep):                                  # the 3 px mouth drawn as its first keep px
+        f = face_frame(k, n)
+        mouth = [(y, x) for y, r in enumerate(f) for x, v in enumerate(r) if v == MOUTH]
+        for y, x in mouth[keep:]:
+            f[y][x] = SKIN
+        return f
+    lines, where = run([shrunk(k, 1) if k in (2, 9) else face_frame(k, n) for k in range(n)], found)
+    case("the mouth shrunk to a third (a dot) in 2 and 9 is named", where == {2, 9} and all(
+        x.startswith("keep:") for x in lines), lines)
+    lines, where = run([shrunk(k, 2) if k in (2, 9) else face_frame(k, n) for k in range(n)], found)
+    case("  shrunk to two thirds it is the mouth", not where, lines)
+
     def doubled(k):                                       # a second mouth drawn on the cheek beside the first
         f = face_frame(k, n)
         mouth = [(y, x) for y, r in enumerate(f) for x, v in enumerate(r) if v == MOUTH]

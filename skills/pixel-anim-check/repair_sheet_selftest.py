@@ -99,6 +99,18 @@ def run():
     case("a list without surroundings keeps the guard: a moved mouth not drawn twice", out == shifted and any(
         "not lost" in s["why"] for s in log["skipped"]), (log["repairs"], log["skipped"]))
 
+    def dot(k, keep):                                     # the 3 px mouth drawn as its first keep px
+        f = st.face_frame(k, N)
+        px = [(y, x) for y, r in enumerate(f) for x, v in enumerate(r) if v == st.MOUTH]
+        for y, x in px[keep:]:
+            f[y][x] = st.SKIN
+        return f
+    dots = [dot(k, 1 if k in (2, 9) else 2) for k in range(N)]   # 2 px on most frames, a dot on 2 and 9
+    out, log = rs.repair(dots, pac.Spec(eye=st.EYE, fps=10, style="redrawn", keep=blind))
+    case("a mouth shrunk to a dot is drawn back, not taken for it moved", sorted(
+        r["frame"] for r in log["repairs"]) == [2, 9] and not [f for f in log["after"] if f["rule"] == "keep"],
+        (log["skipped"], log["after"]))
+
     edged = [st.face_frame(k, N) for k in range(N)]
     for k in (2, 9):                                      # the mouth drawn 3 rows low, onto the chin's outline
         rows = [y for y, r in enumerate(edged[k]) if st.MOUTH in r]

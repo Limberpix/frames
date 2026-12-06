@@ -2537,8 +2537,9 @@ def kept(loops, spec):
     on the approved drawing, moved by the pose's median row and column against the drawing's, or for a mark whose
     surroundings the list holds (features() writes them) by where those surroundings sit on the pose (_followed), within
     KEEP_REACH of the figure's height: a "mark" as a mark a patch closes in (_pose_marks) near the feature's colour
-    (under KEEP_COLOUR off it) and a third to three times its px, each mark standing for the nearest feature (the eye
-    and the mouth beside it are told apart by place); a mark marked blink (the eye) as any mark up to three times its px
+    (under KEEP_COLOUR off it) and over a third to three times its px (one of a third or less is the mark shrunk: a
+    generated fighter's 3 px ear drawn as a dot), each mark standing for the nearest feature (the eye and the mouth
+    beside it are told apart by place); a mark marked blink (the eye) as any mark up to three times its px
     holding the eye colour or a near tone (_eye_tones), as a model draws the eye now as lid, white and pupil, now as the
     lid alone (a generated fighter sheet: by colour and size it was named missing in 3 frames of 8 that all show it); a
     "part" (a limb) as PART_HAVE of its pixels drawn in their colours where its surroundings put it (_part_shows), and
@@ -2612,7 +2613,7 @@ def kept(loops, spec):
                             if m["eye"]:
                                 into.append((d, fi, mi))
                             continue
-                        if m["px"] < f.get("part", f["px"]) / 3 or (want is None) != (m["code"] == 0):
+                        if m["px"] <= f.get("part", f["px"]) / 3 or (want is None) != (m["code"] == 0):
                             continue
                         if want is not None and _contrast(rgbs[m["code"]], want) >= KEEP_COLOUR:
                             continue

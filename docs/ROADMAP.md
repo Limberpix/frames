@@ -18,7 +18,7 @@ A rule is kept because it helps find or repair such a loss, not because it is al
 |---|---|---|
 | **Finding** | `pixel-anim-check --style redrawn`: `lostmark` (a mark inside a patch, such as a mouth, gone in some poses), `spots` (marks placed on the approved drawing), `gaps`, `apart`, `eye`, `palette`, `mark`, `vanish`. On a generated wizard idle it names the mouthless poses (9, 10, 13, 15) and the hat's lost specks exactly as the viewer did. Motion checks only warn in this style | Finding a loss without a reference or hand-placed marks; scale, colour and anchor drift as faults; a part changing sides; machine-readable output |
 | **Repairing** | `repair_sheet.py`: a lost mark drawn back from the nearest frame that has it, every other frame left as it is, a log and a before-and-after picture. `prepare_sheet.py`: a generated sheet keyed out, split, scaled, anchored and brought onto the drawing's grid | Colour drift repaired |
-| **Measuring** | One labelled sample (the generated wizard idle, 32 per-frame judgements). `tests/known_losses.py`: marks erased in chosen frames of real generated frames; on six generated sheets of two characters `keep` found 170 of 171 with no extra frame, the repair 171 of 171, pinned in CI by `tests/known_losses_ci.py` on the strips in `tests/sheets` | Losses labelled by a person on real sheets |
+| **Measuring** | One labelled sample (the generated wizard idle, 32 per-frame judgements). `tests/known_losses.py`: marks erased in chosen frames of real generated frames; on six generated sheets of two characters `keep` found 163 of 163 with no extra frame, the repair 163 of 163, pinned in CI by `tests/known_losses_ci.py` on the strips in `tests/sheets` | Losses labelled by a person on real sheets |
 
 ## 1. Purpose and rules
 
@@ -183,11 +183,15 @@ pixel-identical.
   piece in a kept mark's colours that the drawing has not, closed in by one colour (9 of 16, and the copy painted
   over). Still missed: a copy of a 1-px mark, of a speck under 1/40 of the figure's height a side (a painted
   robe's stars), and a copy that touches another mark (the blob's eyes, 4 px apart), which reads as that mark grown.
-- [ ] A mark halved, shrunk to a third or to a pixel, or turned a quarter is named in no frame; grown three times, in
-  every frame: whether each is lost is for a person to say first.
+- [ ] A mark halved or turned a quarter is named in no frame; grown three times, in every frame: whether each is
+  lost is for a person to say first. Shrunk to a third of its px or less (to a pixel) a kept mark is now named
+  lost (0.1.14): a generated fighter drew its 3 px ear as a dot in 3 of 16 frames, and a wizard's erased robe star
+  left a 4 px dim piece of its 12 that stood in for it.
 - [x] Known losses on real generated frames (`tests/known_losses.py`): a mark erased in chosen frames of a sheet an
   image model drew, so the model's noise is real and the answer known. Six generated sheets (a painted 160 px wizard,
-  a 48x64 fighter): `keep` 170 of 171 with no extra frame; the repair 171 of 171 (151 before 0.1.13, 142 before
+  a 48x64 fighter): `keep` 163 of 163 with no extra frame, the repair 163 of 163 (from 0.1.14 the fighter's ear
+  drawn as a dot is named on the clean sheets, so 8 fewer frames are erased; before it `keep` 170 of 171 and the
+  repair 171 of 171, 151 before 0.1.13, 142 before
   0.1.10; the 20 a robe star or speck the repair took for the lost mark moved, where the check had named it lost,
   or a nearest donor whose mark did not read where drawn; a mark the check names drawn off
   its place is moved back, so a 2 px robe speck the model draws 5-11 px off on every frame comes back too; each

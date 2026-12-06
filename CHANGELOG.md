@@ -6,6 +6,25 @@ Versions are numbered major.minor.patch, and every update to main raises it: an 
 `python tools/version.py bump patch` before the commit. Claude Code gives installed users a new copy only when the
 version in `.claude-plugin/plugin.json` changes: commits pushed without it never reach them.
 
+## [0.1.14] - 2026-12-06
+
+### Fixed
+
+- **A kept mark shrunk to a third is named lost.** A mark of a third of a kept mark's px stood in for it (the bound
+  was "a third or more"): a generated wizard's 12 px robe star, erased on a frame, left a 4 px dim piece of it
+  (88 off its colour) beside its place, and `keep` named the frame clean, the one erased frame of 171 it missed on
+  the six generated idles. A stand-in must now hold over a third of the mark's px (the eye, which a model draws as
+  lid alone, is read as before). On seven clean generated sheets, each mark of frame 0 kept alone (79 marks), the
+  only frames it names that it did not are a fighter's 3 px ear drawn as a single pixel (frames 2 and 3 of
+  `fighter_idle_01`, 2 of `fighter_idle_03`), an ear a person sees go and come back as the loop plays; the repair
+  draws it back. Those frames are no longer erased by `tests/known_losses_ci.py` (it erases what the clean sheet
+  holds), so 163 frames are due, not 171: `keep` names 163 of 163 and the repair puts back 163 of 163.
+- **The repair reads a shrunk mark as `keep` does.** A donor lends only a mark over that third, a drawing must read
+  over it to stop the nudges, and a like mark of a third or less is not taken for the kept mark moved: a mouth drawn
+  as a dot, with a list holding no surroundings, was named lost and then skipped as "drawn 0 px off its place".
+- Selftests: a mouth drawn as a dot in two frames is named lost there and drawn back; one drawn at two thirds passes.
+  ROADMAP's item on shrunk marks says so.
+
 ## [0.1.13] - 2026-12-06
 
 ### Fixed
