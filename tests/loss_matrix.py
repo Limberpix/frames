@@ -6,15 +6,16 @@ the two generated sheets in examples/generated, run along fix_sheet.py's route (
 
 Each kept feature is changed in chosen frames in one way at a time. Each kind of change has a truth:
   lost       the feature is gone from its place: the keep check must name those frames, and the repair bring it back
-  added      a second copy of a mark beside it (a third eye, a doubled mouth): some fault must name those frames
+  added      a second copy of a mark beside it (a third eye, a doubled mouth): some fault must name those frames,
+             and the repair take the copy off
   redrawn    only drawn another way: no frame may be named
   unjudged   whether it is lost is for a person to say first (half of it gone, a mark turned, shrunk to a third or
              to a pixel, grown three times): what the check does is printed, and pinned only so a change to it is
              seen
-For each kind and sheet: the frames changed, of them named, frames named that were not changed, and for a loss the
-frames repaired. The table gives each kind's share named over both sheets with its 95 % Wilson interval. The frames
-of one sheet share its model's habits, so the interval is narrower than the evidence: it counts frames, and there
-are two sheets.
+For each kind and sheet: the frames changed, of them named, frames named that were not changed, and for a loss or
+an addition the frames repaired. The table gives each kind's share named over both sheets with its 95 % Wilson
+interval. The frames of one sheet share its model's habits, so the interval is narrower than the evidence: it counts
+frames, and there are two sheets.
 
 Pins are today's counts: for a loss or an addition one frame fewer named or repaired fails, and one more frame named
 outside the change fails; for a redrawn or unjudged change, any change of count fails, as it moves the verdict
@@ -240,9 +241,14 @@ def run_sheet(name, eye, eye_at, folder):
             t[1] += len(pattern)
             t[2] += len(named & pattern)
             t[3] += len(named - pattern)
-            if truth == "lost" and named & pattern:
+            if truth in ("lost", "added") and named & pattern:
                 fixed, _ = rs.repair(broken, spec)
-                still = cc.keep_faults(pac.check({"idle": fixed}, spec), fixed, f["id"])
+                after = pac.check({"idle": fixed}, spec)
+                if truth == "added":
+                    still = set().union(*[s - clean_rules.get(r, set()) for r, s in by_rule(after, fixed).items()]
+                                        or [set()])
+                else:
+                    still = cc.keep_faults(after, fixed, f["id"])
                 t[4] += len((named & pattern) - still)
     return tally
 
@@ -259,17 +265,17 @@ def wilson(k, n, z=1.96):
 # (sheet, kind): (frames changed, named, named outside, repaired), today's counts. A row named 0 of a loss or an
 # addition is a rule the check lacks: a limb cut short to a third and a mark copied beside itself go unnamed.
 PINS = {
-    ("boy", "erased"): (14, 13, 0, 13),
+    ("boy", "erased"): (14, 14, 0, 14),
     ("boy", "recoloured far"): (6, 6, 0, 6),
     ("boy", "erased at the loop's seam"): (14, 14, 0, 14),
     ("boy", "erased three frames running"): (18, 17, 0, 17),
-    ("boy", "a limb cut short (a third left)"): (8, 0, 0, 0),
+    ("boy", "a limb cut short (a third left)"): (8, 8, 0, 8),
     ("boy", "moved a quarter of the height"): (6, 6, 0, 6),
-    ("boy", "copied beside itself"): (6, 0, 0, 0),
+    ("boy", "copied beside itself"): (6, 5, 0, 5),
     ("boy", "recoloured near"): (6, 0, 0, 0),
     ("boy", "a pixel lower"): (6, 0, 0, 0),
     ("boy", "twice as wide"): (6, 0, 0, 0),
-    ("boy", "half erased"): (14, 0, 0, 0),
+    ("boy", "half erased"): (14, 6, 0, 0),
     ("boy", "shrunk to a third"): (6, 0, 0, 0),
     ("boy", "turned a quarter"): (6, 0, 0, 0),
     ("boy", "shrunk to a pixel"): (6, 0, 0, 0),
@@ -280,7 +286,7 @@ PINS = {
     ("blob", "erased three frames running"): (6, 6, 0, 6),
     ("blob", "a limb cut short (a third left)"): (0, 0, 0, 0),
     ("blob", "moved a quarter of the height"): (10, 10, 0, 9),
-    ("blob", "copied beside itself"): (10, 0, 0, 0),
+    ("blob", "copied beside itself"): (10, 4, 0, 4),
     ("blob", "recoloured near"): (6, 0, 0, 0),
     ("blob", "a pixel lower"): (6, 0, 0, 0),
     ("blob", "twice as wide"): (6, 0, 0, 0),
@@ -335,7 +341,7 @@ def main():
     for kind, truth, *_ in KINDS:
         cases, due, named, extra, repaired = totals[kind]
         lo, hi = wilson(named, due)
-        rep = f"{repaired}/{named}" if truth == "lost" else ""
+        rep = f"{repaired}/{named}" if truth in ("lost", "added") else ""
         print(f"{kind:32} {truth:9} {cases:>5} {f'{named}/{due}':>9} {f'{lo:.0%}-{hi:.0%}':>15} {extra:>7} {rep:>9}")
     for e in errors:
         print("FAIL", e)

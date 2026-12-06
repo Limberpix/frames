@@ -193,7 +193,16 @@ python -I ${CLAUDE_SKILL_DIR}/pixel_anim_check.py --loop idle=idle.png --loop mo
      its place, not missing (a mouth that jumps reads as broken when the loop plays; it was not lost). A kept part (a limb) is missing where under
      half its pixels show in their colours where its surroundings put it, unless turned round where it meets the
      figure (up to 35 degrees, as a walk swings its legs and arms) 80 % of it shows in near colours, its outside edge
-     in the air and not on another kept part's pixels; the repair copies it from the nearest frame that shows it. On the generated wizard idle, the mouth's frames are exactly the four its reviewer named, and the
+     in the air and not on another kept part's pixels; the repair copies it from the nearest frame that shows it.
+     A kept part that shows, but far less of it drawn exactly in place than on the poses either side (under 0.7 of
+     both, and under 0.65 of its pixels), is named cut short (a limb cut to a third still fills the pixel of slack
+     with its stump); not in a walk, which poses its limbs otherwise each time. A kept mark drawn twice, a piece in
+     its colours beside it that the drawing has not, closed in by one colour, in a few poses (a third eye, a doubled
+     mouth), is a `doubled` fault; the repair paints the copy over with its patch's colour. A copy of a 1-px mark,
+     or one touching another mark (it reads as that mark grown), is not found, nor a speck's (a mark under 1/40 of
+     the figure's height a side: a painted robe draws new stars beside its old ones), nor one on a mark the frames
+     lose on more than one pose.
+     On the generated wizard idle, the mouth's frames are exactly the four its reviewer named, and the
      staff's sparkles, 16 `apart` faults without a list, give none.
   - Measured on six idle sheets an image model drew (two characters, `tests/known_losses.py`: each mark of the
     first frame erased in chosen frames of the real frames): `keep` named 170 of 171 erased frames and no other;
@@ -293,7 +302,8 @@ frame without the mark takes it from the nearest frame that has it. It places it
 beside a mouth), or else by matching the pixels around it, and draws it only over the patch's own pixels, never
 over air or an outline. A kept feature no frame shows is drawn from the approved drawing (the keep list holds its
 pixels), with the skin a pixel round a mark, where the check looks for it. Frames that lose nothing stay pixel for
-pixel. A kept mark the check names drawn off its place is moved back: its old place painted with its patch's
+pixel. A kept mark the check names drawn twice (`doubled`) has its copy painted over with its patch's colour.
+A kept mark the check names drawn off its place is moved back: its old place painted with its patch's
 colour, its own pixels drawn where the check looks for it (within a pixel). Without a keep list a mark drawn a few
 pixels off is left alone (it moved, it was not lost). A drawing or move the check still reads as lost or off is
 undone, and the prompt for a frame still holding a mark off its place asks to put it back. It writes

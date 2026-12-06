@@ -43,7 +43,7 @@ from PIL import Image  # noqa: E402
 
 SHEETS = [  # name, eye colour, the eye's place on the drawing, the faults a clean run names, and per kind of loss
     #           (frames changed, of them found, repaired)
-    ("boy", "#2b1e34", "23,20", set(), {"erased": (14, 13, 13), "recoloured far": (6, 6, 6)}),
+    ("boy", "#2b1e34", "23,20", set(), {"erased": (14, 14, 14), "recoloured far": (6, 6, 6)}),
     ("blob", "#222640", "4,7", {("planted", (2, 3, 4))}, {"erased": (10, 10, 9), "recoloured far": (10, 10, 10)}),
 ]
 REDRAWN_PX = 3

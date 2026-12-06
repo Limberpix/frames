@@ -37,6 +37,7 @@ its donor, the shift, the pixels drawn; each mark that found no donor; the fault
 <name>_repair.png (the frames before and after, a repaired frame framed in green). Their paths are printed.
 A mark that moved onto its patch's edge is not read as a mark there, so it may be drawn a second time: look at
 <name>_repair.png before using the strip.
+A kept mark the check names drawn twice (doubled) has its copy painted over with the commonest colour round it.
 Not repaired here (named in the JSON as skipped): a lost piece apart from the figure, an outline gap, a frame of
 another size, a mark no frame shows near its place.
 Exit code: 0 nothing left to repair, 1 a mark still missing after the repair, 2 a usage error.
@@ -58,7 +59,7 @@ MATCH = 40                                                # colours this close i
 AROUND = 0.1                                              # the alignment window's reach past a mark, of the height
 MOVED = 2.5                                               # a like mark this many reaches from the place: moved
 NUDGE = 2                                                 # px tried round the placement for one that reads as a mark
-REPAIRED = ("keep", "lostmark")
+REPAIRED = ("keep", "lostmark", "doubled")
 
 
 def _same(a, b, rgb):
@@ -277,6 +278,29 @@ def _move_back(out, t, move, spec, label, fault, repairs):
     return True
 
 
+def _paint_over(out, t, pixels, spec, label, fault, repairs):
+    """A second copy of a kept mark frame t drew beside it (kept() names it doubled, with its pixels) painted over
+    with the commonest colour round it that is neither air nor ink (its patch's). The check after the repair undoes
+    it if it still reads the mark drawn twice there."""
+    frame = out[t]
+    H, W = len(frame), len(frame[0])
+    own = {tuple(q) for q in pixels}
+    ring = [frame[y + a][x + b] for y, x in own for a in (-1, 0, 1) for b in (-1, 0, 1)
+            if (y + a, x + b) not in own and 0 <= y + a < H and 0 <= x + b < W and frame[y + a][x + b] is not None
+            and not spec.is_ink(frame[y + a][x + b])]
+    if not ring:
+        return False
+    fill = max(set(ring), key=ring.count)
+    changed = sorted([y, x] for y, x in own if frame[y][x] != fill)
+    was = [frame[y][x] for y, x in changed]
+    for y, x in changed:
+        frame[y][x] = fill
+    repairs.append({"mark": label, "rule": fault["rule"], "frame": t, "donor": "itself", "shift": [0, 0],
+                    "placed": "its second copy painted over with its patch's colour", "match": None,
+                    "pixels": changed, "_was": was, "_key": _key(fault)})
+    return True
+
+
 def _take(out, t, trial, drawn):
     """Frame t of out becomes trial, a copy with drawn's pixels changed; what those pixels were in out[t] just before
     (an earlier repair's too) is returned, for _undo. Taken off the sheet's frame instead, undoing this repair would
@@ -364,6 +388,12 @@ def repair(frames, spec, name="idle", gaps=False):
         if fault["rule"] not in REPAIRED or (fault["rule"] == "keep" and "feature" not in fault):
             continue                                      # (a keep list naming no eye colour: nothing to draw)
         label = fault.get("name") or f"{fault['rule']} at row {fault.get('row', fault.get('box', [0, 0])[0])}"
+        if fault["rule"] == "doubled":                    # drawn twice: the copy painted over, the mark left
+            for v in fault.get("extra", ()):
+                if not _paint_over(out, v["frame"], v["pixels"], spec, label, fault, repairs):
+                    skipped.append({"mark": label, "frames": [v["frame"]], "why": "drawn twice, and no patch round "
+                                    "its copy to paint it with"})
+            continue
         if fault.get("kind") == "part" and fault["rule"] == "keep":
             if fault.get("posed"):                        # a walk's limb posed otherwise reads as lost: drawing the
                 skipped.append({"mark": label, "frames": fault["frames"], "why": "a travel loop's limb not found as "
@@ -464,6 +494,8 @@ def repair(frames, spec, name="idle", gaps=False):
         repairs.remove(r)
         if r["donor"] == "itself":
             why = "moved back to its place, the check still read it off or lost there, so the move was undone"
+        elif r["rule"] == "doubled":
+            why = "its copy painted over, the check still read it drawn twice there, so the painting was undone"
         else:
             source = "the drawing" if r["donor"] == "drawing" else f"frame {r['donor']}"
             why = f"drawn from {source}, the check still read it lost there, so the drawing was undone"
@@ -487,7 +519,12 @@ def repair(frames, spec, name="idle", gaps=False):
 
 
 def _what(fault, frame=None):
-    """How a lost feature is named to a person or an image model; one a frame drew off its place, as moved."""
+    """How a lost feature is named to a person or an image model; one a frame drew off its place, as moved; one it
+    drew twice, as doubled."""
+    if fault["rule"] == "doubled":
+        top, left = fault["box"][:2]
+        return (f"{fault.get('name') or 'the mark'}, drawn twice: draw it once, at row {top}, column {left} of the "
+                f"approved drawing")
     if fault["rule"] == "keep":
         what = fault.get("name") or {"part": "the part", "piece": "the piece"}.get(fault.get("kind"), "the mark")
         top, left = fault["box"][:2]
@@ -513,7 +550,7 @@ def _redraw(faults, n, name):
         out.append({"frame": k, "missing": lost[k], "prompt": (
             f"Redraw only pose {k + 1} of the {n} in this {name} sprite sheet (counted from 1, left to right, row by "
             f"row). Keep the pose, the size, the position, the pixel grid, the palette and the outline as they are, "
-            f"and draw what it lost or moved exactly as in the approved drawing: {items}. Leave every other pose untouched.")})
+            f"and draw what it lost, moved or doubled exactly as in the approved drawing: {items}. Leave every other pose untouched.")})
     return out
 
 

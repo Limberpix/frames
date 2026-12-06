@@ -39,8 +39,10 @@ optional. Options:
                       and every part are kept, the rest listed unkept; without it the marks the frames hold in most
                       poses and every part. Name them, set "keep", add "transient" boxes for what comes and goes (a
                       staff's spark); nothing is checked
-  --keep PATH         that list, confirmed: every kept feature must show on every frame (keep, in place of lostmark),
-                      and a piece wholly inside a transient box is no apart fault
+  --keep PATH         that list, confirmed: every kept feature must show on every frame (keep, in place of lostmark;
+                      a kept part far less drawn than on the poses either side is cut short), no kept mark may be
+                      drawn twice beside itself (doubled), and a piece wholly inside a transient box is no apart
+                      fault
   --json PATH         also write the findings as JSON: each fault and warning with its rule, its loop, the frames it
                       names (0-based) and its text, for a repair step or another program to read
   --action NAME[:KIND[:DIR]]  that loop is an action: it may hold up to two keys (a wind-up and a follow-through),
@@ -1714,6 +1716,15 @@ PART_SWING, PART_SWUNG = 35, 0.8                         # a part not where its 
                                                           # colours;
 PART_RIM, PART_OTHER = 0.5, 0.5                          # this share of its outside edge air; over this share on
                                                           # another kept part: not it
+PART_CUT, PART_CUT_MOST = 0.7, 0.65                     # a part cut short: on a pose, under this share of what it
+                                                          # shows on the poses either side, and under this share at most
+MARK_TWICE, MARK_PURE = 2, 0.7                            # a kept mark drawn twice: a piece in its colours the drawing
+                                                          # has not, 3/4 to twice its px, closed in by one colour
+                                                          # (this share of the pixels round it), this many times what
+                                                          # the poses either side show; a mark under
+MARK_SPECK = 2                                            # this many grains (MARK_SCALE) a side is a speck, not judged:
+                                                          # a painted wizard's robe draws a new 3-5 px star beside a
+                                                          # kept one now and then
 KEEP_MOVED = 2.5                                          # a like mark this many reaches off: the feature moved, not lost
 KEEP_FINE = 0.016                                         # a mark followed by its surroundings is looked for this
                                                           # share of the figure's height from its place (2 px at least)
@@ -1769,6 +1780,22 @@ def _part_shows(colours, shown, part, oy, ox, where=False, reach=None):
     if where:                                             # the pose's pixels the part stands for there
         return {(int(y), int(x)) for y, x, h in zip(ys, xs, hit) if h}
     return float(hit.mean()) if len(cells) else 1.0
+
+
+def _part_exact(colours, shown, part, cells):
+    """The share of a kept part's pixels, placed at cells, a pose draws exactly there in a colour under MARK_CONTRAST
+    off the drawing's, the part slid a pixel either way at most to show most: unlike _part_shows, no pixel of slack,
+    so a limb cut to a third, whose stump and outline still fill a pixel round most of it, falls."""
+    H, W = shown.shape
+    best = 0.0
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            y, x = cells[:, 0] + dy, cells[:, 1] + dx
+            inside = (y >= 0) & (y < H) & (x >= 0) & (x < W)
+            yy, xx = np.clip(y, 0, H - 1), np.clip(x, 0, W - 1)
+            near = np.abs(colours[yy, xx] - part["cell_rgb"]).max(-1) < MARK_CONTRAST
+            best = max(best, float((inside & shown[yy, xx] & near).mean()) if len(cells) else 1.0)
+    return best
 
 
 def _part_rim(part):
@@ -2357,13 +2384,17 @@ def kept(loops, spec):
     pupil, now as the lid alone (a generated fighter sheet: by colour and size it was named missing in 3 frames of 8
     that all show it); a "part" (a limb) as PART_HAVE of its pixels drawn in their colours where its surroundings
     put it (_part_shows); a "piece" as a third of its px in its colour. Fault for each feature missing, naming the
-    frames; a mark not at its place with a like mark up to KEEP_MOVED reaches off that the drawing does not draw
-    there itself (_drawn_there) is named drawn off its place, and the fault holds "moved" (its frames) and "moves"
+    frames; a part shown, but whose exact share there (_part_exact) is under PART_CUT of both neighbouring poses'
+    and under PART_CUT_MOST, is named cut short (not in the travel loop, which poses its limbs otherwise each time);
+    a mark not at its place with a like mark up to KEEP_MOVED reaches off that the drawing does not draw there
+    itself (_drawn_there) is named drawn off its place, and the fault holds "moved" (its frames) and "moves"
     (each frame's mark pixels and the shift that puts it back) for the repair. A feature marked blink may be gone in
     one or two runs of poses of BLINK_POSES poses at most each (a blink: lids closing, then shut); an eye gone 7 poses
     of 8 in one run was let pass as a blink before. Unlike lostmark, no majority is asked: the user said it stays. A
     kept eye needs the eye colour (--eye, or the keep list's "eye"): without it no mark reads as the eye, and one
-    fault says so in place of the eye named lost in every frame."""
+    fault says so in place of the eye named lost in every frame. A kept mark drawn twice in a few poses (a third eye,
+    a doubled mouth: _doubled, MARK_TWICE, MARK_PURE) is a doubled fault holding "extra" (each frame's copy pixels)
+    for the repair to paint over."""
     keep = spec.keep
     feats = [f for f in (keep or {}).get("features", []) if f["keep"]]
     out = []
@@ -2392,6 +2423,8 @@ def kept(loops, spec):
         runs = _same_runs(figs)
         missing = {i: [] for i in range(len(feats))}
         moved = {i: {} for i in range(len(feats))}        # pose: px off, a like mark a little farther than reach
+        exact = {i: {} for i in range(len(feats))}        # pose: a part's exact share where its surroundings put it
+        twice = {i: {} for i in range(len(feats))}        # pose: the mark's px, and _doubled's piece, ring, pixels
         for pi, (k, _) in enumerate(runs):
             p = figs[k]
             rows = np.nonzero(p.any(1))[0]
@@ -2428,6 +2461,7 @@ def kept(loops, spec):
                     oy, ox = cy - (top + bottom) / 2, cx - (left + right) / 2   # or by its own shape farther off
                     if _part_shows(colours, shown, f, oy, ox) >= PART_HAVE:
                         placed[fi] = (f["cells"] + np.array([round(oy), round(ox)]), False)
+                        exact[fi][pi] = _part_exact(colours, shown, f, placed[fi][0])
                     else:
                         swung = _part_swung(colours, shown, f, oy, ox)
                         placed[fi] = None if swung is None else (swung, True)
@@ -2446,11 +2480,12 @@ def kept(loops, spec):
             for fi, at in placed.items():
                 if at is None:
                     missing[fi].append(pi)
-            used_f, used_m = set(), set()
+            used_f, used_m, took = set(), set(), {}
             for d, fi, mi in sorted(pairs):
                 if fi not in used_f and mi not in used_m:
                     used_f.add(fi)
                     used_m.add(mi)
+                    took[fi] = mi
             for d, fi, mi in sorted(wide):                # not here, but a like mark no other feature took is near,
                 f = feats[fi]                             # one the drawing does not draw there itself
                 if fi in used_f or mi in used_m or f["blink"] or not f.get("context") or not marks[mi]["code"]:
@@ -2471,7 +2506,43 @@ def kept(loops, spec):
             for fi, f in enumerate(feats):
                 if f["kind"] == "mark" and fi not in used_f:
                     missing[fi].append(pi)
+            for fi, mi in took.items():                   # a second like mark beside a kept one (a third eye); a
+                if feats[fi]["px"] >= (MARK_SPECK * height / MARK_SCALE) ** 2:   # speck's is the texture's own
+                    twice[fi][pi] = (marks[mi]["px"],) + _doubled(feats[fi], marks[mi], colours, shown, dy, dx, height)
         n = len(frames)
+        cut = {i: set() for i in range(len(feats))}       # a part shown, but far less of it than either side
+        if a != spec.move and len(runs) >= 4:             # (a travel loop poses its limbs otherwise each time)
+            for fi, got in exact.items():
+                for pi, share in got.items():
+                    side = [got.get((pi + j) % len(runs)) for j in (-1, 1)]
+                    if None not in side and share < PART_CUT_MOST and share < PART_CUT * min(side):
+                        cut[fi].add(pi)
+                        missing[fi] = sorted(missing[fi] + [pi])
+        for fi, got in twice.items():                     # a piece the poses either side have not, on a mark
+            f = feats[fi]                                 # read on every pose but one (one the frames lose more
+            if len(got) < len(runs) - 1:                  # often is named lost, and its strays are the frames' own)
+                continue
+            closed = {pi: v[1] for pi, v in got.items() if v[2] >= MARK_PURE}   # pose: a piece a patch closes in
+            opened = {pi: v[1] for pi, v in got.items() if v[0] >= f["px"] / 2}  # any piece, the mark drawn open
+            extra = {}
+            for pi, size in closed.items():
+                px, pixels = got[pi][0], got[pi][3]
+                side = [closed.get((pi + j) % len(runs), 0) for j in (-1, 1)]
+                alike = 1 + sum(1 for q, v in opened.items() if q != pi and 2 * v >= size)   # its texture, redrawn
+                if (len(runs) >= 3 and max(2, 0.75 * px) <= size <= 2 * px and size >= MARK_TWICE * max(side)
+                        and 3 * alike <= len(runs)):
+                    extra[pi] = pixels
+            if not extra:
+                continue
+            name = f["name"] or f"feature {f['id']}"
+            line = (f"doubled: {a} {name!r} (a kept {f['kind']} at row {f['box'][0]}, column {f['box'][1]} of the "
+                    f"approved drawing) is drawn twice in {', '.join(_pose_ref(a, runs, i, n) for i in sorted(extra))}"
+                    f": a second one beside it, in its colours, where the drawing has none: a frame adding what is "
+                    f"not there. Draw it once, in its place")
+            more = sorted(({"frame": (runs[i][0] + j) % n, "pixels": extra[i]} for i in extra
+                           for j in range(runs[i][1])), key=lambda v: v["frame"])
+            out.append(_PoseFault(line, a, (runs[i] for i in sorted(extra)), feature=f["id"], name=f["name"],
+                                  kind=f["kind"], box=f["box"], extra=more))
         for fi, gone in missing.items():
             f = feats[fi]
             times = sum(1 for i in gone if (i - 1) % len(runs) not in gone)
@@ -2480,7 +2551,8 @@ def kept(loops, spec):
                 continue
             name = f["name"] or f"feature {f['id']}"
             off = [i for i in gone if i in moved[fi]]
-            lost = [i for i in gone if i not in moved[fi]]
+            short = [i for i in gone if i in cut[fi]]
+            lost = [i for i in gone if i not in moved[fi] and i not in cut[fi]]
             said = []
             posed = f["kind"] == "part" and a == spec.move   # a travel loop poses its limbs otherwise than the drawing
             if lost and posed:
@@ -2488,18 +2560,66 @@ def kept(loops, spec):
                             f" (lost, or posed otherwise than the drawing, as a walk's limbs are: look at those frames)")
             elif lost:
                 said.append(f"is missing in {', '.join(_pose_ref(a, runs, i, n) for i in lost)}")
+            if short:
+                said.append(f"is cut short in {', '.join(_pose_ref(a, runs, i, n) for i in short)} (far less of it "
+                            f"drawn than on the poses either side)")
             if off:
                 said.append("is drawn off its place in " + ", ".join(
                     f"{_pose_ref(a, runs, i, n)} ({moved[fi][i][0]:.0f} px)" for i in off))
             line = (f"keep: {a} {name!r} (a kept {f['kind']} at row {f['box'][0]}, column {f['box'][1]} of the "
                     f"approved drawing) {' and '.join(said)}: a frame "
-                    f"{'dropping' if lost else 'moving'} what must stay. Draw it on every pose, in its place")
+                    f"{'dropping' if lost or short else 'moving'} what must stay. Draw it on every pose, in its place")
             moves = sorted(({"frame": (runs[i][0] + j) % n, "pixels": moved[fi][i][1], "shift": moved[fi][i][2]}
                             for i in off for j in range(runs[i][1])), key=lambda v: v["frame"])
             out.append(_PoseFault(line, a, (runs[i] for i in gone), feature=f["id"], name=f["name"],
                                   kind=f["kind"], box=f["box"], moved=[v["frame"] for v in moves], moves=moves,
                                   **({"posed": True} if posed else {})))
     return out
+
+
+def _doubled(f, m, colours, shown, dy, dx, height):
+    """(px, ring, [[row, column]]): the biggest 8-connected piece of a pose's pixels in a colour of the mark kept()
+    took for a kept mark f (m), under MARK_CONTRAST off one, on the drawing's surroundings of f (f["context"]) where
+    the drawing draws none of those colours within a pixel (f's own box on it aside), m's own pixels and the pixels
+    beside them aside too: a third eye or a doubled mouth a model drew, found whether or not it closes in as a mark of
+    its own. ring: the share of the pixels round it in one colour (its commonest, under MARK_CONTRAST off it): a copy
+    on a face is closed in by the skin (0.75-1 on two generated sheets), where a fold of a robe a model
+    shades anew each frame is not (0.5 at most)."""
+    ctx = f.get("context")
+    if ctx is None or not m["pixels"]:
+        return 0, 0.0, []
+    ct, cl = ctx["box"][:2]
+    R, S = ctx["rgb"], ctx["shown"]
+    top, left, bottom, right = f["box"]
+    cy, cx, _ = _kept_place(colours, shown, f, dy, dx, height)
+    oy, ox = round(cy - (top + bottom) / 2) + ct, round(cx - (left + right) / 2) + cl
+    H, W = shown.shape
+    h, w = S.shape
+    ys, xs = np.array([q[0] for q in m["pixels"]]), np.array([q[1] for q in m["pixels"]])
+    tones = np.unique(colours[ys, xs], axis=0)
+    y0, x0 = max(0, oy), max(0, ox)
+    y1, x1 = min(H, oy + h), min(W, ox + w)
+    if y1 <= y0 or x1 <= x0:
+        return 0, 0.0, []
+    win = colours[y0:y1, x0:x1]
+    like = shown[y0:y1, x0:x1] & (np.abs(win[:, :, None, :] - tones[None, None]).max(-1) < MARK_CONTRAST).any(-1)
+    drawn = S & (np.abs(R[:, :, None, :3] - tones[None, None]).max(-1) < MARK_CONTRAST).any(-1)
+    drawn[max(0, top - ct):bottom - ct + 1, max(0, left - cl):right - cl + 1] = False   # f itself: its own pixels
+    drawn = _dilate(drawn, 1)[y0 - oy:y1 - oy, x0 - ox:x1 - ox]
+    mine = np.zeros((H, W), bool)
+    mine[ys, xs] = True
+    mine = _dilate(mine, 1)[y0:y1, x0:x1]
+    pieces = _blobs(like & ~drawn & ~mine)
+    if not pieces:
+        return 0, 0.0, []
+    py, px = max(pieces, key=lambda q: len(q[0]))
+    piece = np.zeros((H, W), bool)
+    piece[py + y0, px + x0] = True
+    ry, rx = np.nonzero(_dilate(piece, 1) & ~piece)
+    round_it = [tuple(colours[y, x]) if shown[y, x] else None for y, x in zip(ry, rx)]
+    most = max(set(round_it), key=round_it.count)
+    ring = 0.0 if most is None else sum(1 for c in round_it if c is not None and _contrast(c, most) < MARK_CONTRAST)
+    return len(py), ring / max(1, len(round_it)), [[int(y + y0), int(x + x0)] for y, x in zip(py, px)]
 
 
 def _longest_run(idx, n):

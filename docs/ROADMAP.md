@@ -155,9 +155,12 @@ pixel-identical.
 - [x] A detection matrix (`tests/loss_matrix.py`): fifteen kinds of change to each kept feature of the two sheets,
   each with its truth, the share named with a 95 % interval, and its counts pinned. Lost at the loop's seam, three
   frames running, or moved a quarter of the figure's height: named 24 of 24, 23 of 24 and 16 of 16, and repaired.
-- [ ] A limb cut short to a third of itself is named in 0 of 8 frames (`keep` reads a part as shown while its
-  surroundings still match), and a mark copied beside itself (a third eye, a doubled mouth) in 0 of 16: no rule
-  looks for a feature added.
+- [x] A limb cut short to a third of itself, named in 0 of 8 frames: `keep` now names a kept part far less drawn
+  exactly where its surroundings put it than on the poses either side (8 of 8, and repaired).
+- [x] A mark copied beside itself (a third eye, a doubled mouth), named in 0 of 16 frames: `doubled` now names a
+  piece in a kept mark's colours that the drawing has not, closed in by one colour (9 of 16, and the copy painted
+  over). Still missed: a copy of a 1-px mark, of a speck under 1/40 of the figure's height a side (a painted
+  robe's stars), and a copy that touches another mark (the blob's eyes, 4 px apart), which reads as that mark grown.
 - [ ] A mark halved, shrunk to a third or to a pixel, or turned a quarter is named in no frame; grown three times, in
   every frame: whether each is lost is for a person to say first.
 - [x] Known losses on real generated frames (`tests/known_losses.py`): a mark erased in chosen frames of a sheet an

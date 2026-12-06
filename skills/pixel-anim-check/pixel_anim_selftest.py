@@ -1190,6 +1190,24 @@ def keep_list():
     case("the mouth gone in 6 of 10 frames is still named", where == {1, 2, 3, 4, 6, 7}, sorted(where))
     lines, _ = run([face_frame(k, n, eyes=k != 5) for k in range(n)], found, glows_eye={"idle"})
     case("a blink (frame 5) passes", not lines, lines)
+
+    def doubled(k):                                       # a second mouth drawn on the cheek beside the first
+        f = face_frame(k, n)
+        mouth = [(y, x) for y, r in enumerate(f) for x, v in enumerate(r) if v == MOUTH]
+        w = max(x for _, x in mouth) - min(x for _, x in mouth) + 2
+        side = next(s for s in (w, -w) if all(f[y][x + s] == SKIN for y, x in mouth))
+        for y, x in mouth:
+            f[y][x + side] = MOUTH
+        return f
+    clean = [face_frame(k, n) for k in range(n)]
+    twice = [doubled(k) if k in (3, 7) else face_frame(k, n) for k in range(n)]
+    lines, where = run(twice, found)
+    case("a mouth drawn twice in frames 3 and 7 is named there", where == {3, 7} and all(
+        x.startswith("doubled:") for x in lines), lines)
+    import repair_sheet as rs
+    out, log = rs.repair(twice, pac.Spec(**base, keep=found))
+    case("and its copy painted over, the other frames untouched", out == clean and len(log["repairs"]) == 2,
+         (log["repairs"], log["skipped"]))
     sparked = [_sparked(face_frame(k, n), k) for k in range(n)]
     lines, where = run(sparked, found)
     case("an undeclared spark is apart where it shows", where == {3, 4, 5} and all(
@@ -1280,6 +1298,19 @@ def keep_parts():
     out, log = rs.repair(broken, pac.Spec(**spec, keep=found))
     case("and drawn back, the other frames untouched", out == frames and len(log["repairs"]) == 2,
          (log["repairs"], log["skipped"]))
+    short = [[None] * 44 for _ in range(64)]              # the arm drawn half as long, its outline closed round it
+    for y, r in enumerate(g):
+        for x, v in enumerate(r):
+            short[y][x] = None if v == SKIN and x >= 36 else v
+    short = _outline(short)
+    cut = [[list(r) for r in (short if k in (2, 9) else f)] for k, f in enumerate(frames)]
+    lines = pac.check({"idle": cut}, pac.Spec(**spec, keep=found))
+    where = pac.fault_frames([x for x in lines if x.startswith("keep:")], {"idle": cut}).get("idle", set())
+    case("an arm half as long in frames 2 and 9 is named cut there", where == {2, 9} and any(
+        "cut short" in x for x in lines), lines)
+    out, log = rs.repair(cut, pac.Spec(**spec, keep=found))
+    case("and drawn back whole", not [x for x in pac.check({"idle": out}, pac.Spec(**spec, keep=found))
+                                      if x.startswith("keep:")], log["repairs"])
     return ok & keep_swaying() & keep_walking()
 
 

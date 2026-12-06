@@ -152,7 +152,7 @@ cut into whole frames).
 | `--name NAME` | the stem of the written files (default `anim`) |
 | `--no-preview` | run the same checks and print the same diagnostics and tracks without writing a PNG or GIF |
 | `--features` | list what must stay, checking nothing: the marks of the approved drawing (`--ref`, else the first frame: eyes, a mouth, studs; kept) and the small pieces apart from it (sparks, motes; not kept), numbered on `<name>_features.png` and written to `<name>_features.json` in `--out` (in its `anim-previews` folder when `--out` is a frame folder). With `--eye` the list records the eye colour (`"eye"`), so a later `--keep` run reads the kept eyes without `--eye`. With only `--action` loops and no `--eye`, every mark is kept. Edit the list with the user: names, `keep`, and `transient` boxes for what comes and goes on purpose |
-| `--keep PATH` | that list, confirmed: `keep` names each kept feature in every frame it is missing from (in place of `lostmark`). An eye-coloured one may blink: gone in one or two runs of 2 poses at most. A list that keeps the eye but names no eye colour (written without `--eye`, and none given now) is one `keep` fault saying so. With `--ref`, a list read off a drawing of another size is a usage error. A piece wholly inside a transient box is no `apart` fault |
+| `--keep PATH` | that list, confirmed: `keep` names each kept feature in every frame it is missing from (in place of `lostmark`), and a kept part cut short where far less of it is drawn in place than on the poses either side (not in a travel loop). An eye-coloured one may blink: gone in one or two runs of 2 poses at most. A list that keeps the eye but names no eye colour (written without `--eye`, and none given now) is one `keep` fault saying so. With `--ref`, a list read off a drawing of another size is a usage error. A piece wholly inside a transient box is no `apart` fault. `doubled` names a kept mark drawn twice in a few frames: a piece in its colours beside it that the drawing has not, closed in by one colour |
 | `--json PATH` | also write the findings as JSON: each fault and warning with its rule, its loop, the 0-based frames it names and its text; `lostmark` adds the lost mark's place and size, `spots` its group. `findings(loops, Spec(...))` returns the same from Python. It may not be an input, nor `<out>/<name>_check.json`, where the pictures' list goes |
 | `--action NAME[:KIND[:DIR]]` | that loop is an action: up to two keys (a wind-up and a follow-through) may be held, each up to 13 frames. `strike` (with a direction) has its phases judged; `jump` is not asked to keep to the ground |
 | `--spots PATH` | (with `--ref`, the approved drawing at the loops' scale) a JSON file `{"group": [[row, column], ...]}` naming the drawing's small marks by eye (a hat's specks, a mouth): `spots` names every pose of a loop other than an action showing fewer of a group's marks at their place. A mark that changed colour or became a pinhole still counts |
@@ -185,7 +185,8 @@ Every frame of every loop must be the same size, with the figure kept in place r
 
 `size`, `empty`, `apart`, `eye`, `outline`, `ground`, `jump`, `still`, `shimmer`, `frozen`, `stiff`, `choppy`,
 `uneven`, `lurch`, `snap`, `tick`, `hop`, `vanish`, `shallow`, `reshape`, `planted` (an idle's feet sliding off
-the first frame's place), and with their options `palette`, `mark`, `spots` (`--spots`) and `keep` (`--keep`);
+the first frame's place), and with their options `palette`, `mark`, `spots` (`--spots`), and `keep` and `doubled`
+(`--keep`: a kept feature missing, a kept limb cut short, a kept mark drawn twice beside itself);
 `--style redrawn` adds `lostmark` (a mark a patch closes in, gone in some poses) and `gaps` (an outline broken in
 short stretches). Warnings (`warn:` lines) add `skate`, `gait`, `boil`, the action checks, `split` (the torso moved as two
 bands with a 1-px step between them), `hitch` (the head or a part stepping 1 px alone after a long hold), `seam`
@@ -475,7 +476,8 @@ instead of `--frame`.
   It is drawn only over the patch's own pixels, never over air or an outline.
 - **What else it draws:** a kept mark the check names drawn off its place is moved back (its old place painted
   with its patch's colour); a kept limb (a part) is copied from the nearest frame that shows it; a kept feature no
-  frame shows is drawn from the approved drawing's own pixels, which the keep list holds.
+  frame shows is drawn from the approved drawing's own pixels, which the keep list holds; a kept mark drawn twice
+  (`doubled`) has its copy painted over with its patch's colour.
 - **What it will not do:** draw a mark that moved within its patch (it is a few pixels off, not lost), draw a limb
   into a walk (`--move`: a limb posed otherwise reads as lost, and drawing it in would double it), or keep a
   drawing the check still reads as lost (it is undone). Each frame it could not mend gets a prompt to redraw that

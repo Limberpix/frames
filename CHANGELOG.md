@@ -6,6 +6,38 @@ Versions are numbered major.minor.patch, and every update to main raises it: an 
 `python tools/version.py bump patch` before the commit. Claude Code gives installed users a new copy only when the
 version in `.claude-plugin/plugin.json` changes: commits pushed without it never reach them.
 
+## [0.1.4] - 2026-12-06
+
+### Added
+
+- **A limb cut short.** `keep` named a kept part missing only when under half its pixels showed (within a pixel,
+  in near colours): a limb cut to a third still showed 55-77 %, its stump and the body beside it filling the pixel
+  of slack. It now also reads each pose's exact share (no slack, colours under 40 apart, the part slid a pixel at
+  most) and names a part **cut short** where that share is under 0.7 of both neighbouring poses' and under 0.65,
+  outside a travel loop. On the boy, cut frames show 0.18-0.35 against 0.24-0.97 clean; on six generated sheets no
+  clean pose falls under 0.8 of its neighbours. The matrix's limb cut to a third: 0 of 8 named, now 8 of 8, all
+  repaired; an erased limb the boy's sheet still half showed is named too (erased 14 of 14 there, was 13).
+- **A mark drawn twice: `doubled`.** No rule looked for a feature added. With a keep list, a kept mark's pose is
+  now searched for the biggest piece in that mark's colours on the drawing's surroundings of it where the drawing
+  draws none of them, the mark itself and the pixels beside it aside. A copy on a face is closed in by the skin
+  (0.75-1 of the pixels round it one colour); a robe fold a model shades anew each frame is not (0.5 at most), and
+  pieces that size showing on over a third of the poses are the mark's own texture. `doubled` names a piece 3/4 to
+  twice the mark's px, closed in by one colour (0.7), twice what the poses either side show. A mark under two
+  grains of the figure a side (its height / 40: 4 px on a 160 px wizard) is a speck and not judged: a painted
+  wizard's robe draws a new 3-5 px star beside a kept one now and then. Nor is a mark the frames lose on more than
+  one pose (a wizard's gold trim, read on 6 of 8, has gold pieces as big beside it on half of them). The matrix's copies:
+  0 of 16 named, now 9 of 16 (the boy's eyes 5 of 6, the blob 4 of 10); clean frames of both sheets and of the
+  six generated sheets give none. The repair paints the copy over with its patch's colour (9 of 9 in the matrix),
+  undone if the check still reads it twice. Missed: a 1-px mark's copy, a copy touching another mark, and a
+  copy of a speck (a 2 px mouth on a 160 px figure).
+
+### Changed
+
+- `tests/loss_matrix.py` counts the repair for an added mark too, and its pins rise with the two rules: the
+  boy's limb cut short (8, 8 repaired), copies (5 of 6 and 4 of 10, all repaired), erased (14 of 14), and the
+  unjudged half-erased limbs now named cut short in 6 of 14 frames. `tests/ci_cases.py`: the boy's erased frames
+  found and repaired 14 of 14 (was 13).
+
 ## [0.1.3] - 2026-12-06
 
 ### Added
