@@ -23,8 +23,9 @@ For each lost mark and each frame without it:
 Of the shifts within 2 px of that place, the nearest where the drawn mark reads as a mark at its place is used (a
 shift a pixel off can spill it out of its patch). A frame with a like mark (half to twice its px, its colour) within
 2.5 reaches of that place is not drawn on: the
-mark moved there and was read as lost, and drawing it again would double it. Then the frames are checked again,
-and a drawing the check still reads as lost in its frame is undone (it did not take, and may have doubled a mark
+mark moved there and was read as lost, and drawing it again would double it; unless the drawing reads a like mark
+of its own there (a keep list's mark, not the eye), as the check does before calling it lost. Then the frames are
+checked again, and a drawing the check still reads as lost in its frame is undone (it did not take, and may have doubled a mark
 the check could not see).
 
 --gaps also closes the outline's gaps on every frame, as the check's gaps reads them (a run of 1-4 coloured edge
@@ -247,6 +248,39 @@ def _repair_part(fault, label, spec, frames, out, arrs, lut, repairs, skipped, k
         repairs.append({"mark": label, "rule": "keep", "frame": t, "donor": d, "shift": [ty - oy, tx - ox],
                         "placed": "a part, by its surroundings", "match": None, "pixels": drawn, "_was": was,
                         "_key": _key(fault)})
+
+
+def _drawing_draws(feature, a, lut, q, rgbs, anchor, spec):
+    """Whether a kept mark's drawing (its surroundings in the keep list) reads a like mark of its own (pac._pose_marks,
+    under MARK_CONTRAST off q's colour, outside the kept mark's box) where the pose a has q, laid as kept() lays the
+    surroundings (pac._kept_place): over half of q's pixels within 1 px of it. Then q is the drawing's (a stroke of the
+    hair's shine beside it, another mark), not the kept mark drawn off its place, and the kept one, which kept() named
+    lost, is drawn back beside it. The outline or the hair's edge a mark moved along is no mark, so it never stands in
+    (drawing the mark back there would double it); and never for the eye, which kept() never calls moved."""
+    ctx = feature.get("context")
+    if ctx is None or not q["code"] or feature.get("blink"):
+        return False
+    rows = np.nonzero(a.any(1))[0]
+    if not len(rows):
+        return False
+    pr, pc = pac._anchor(a)
+    cy, cx, _ = pac._kept_place(lut[a], a > 0, feature, pr - anchor[0], pc - anchor[1],
+                                int(rows.max() - rows.min() + 1))
+    top, left, bottom, right = feature["box"]
+    ct, cl = ctx["box"][:2]
+    oy, ox = cy - (top + bottom) / 2 + ct, cx - (left + right) / 2 + cl
+    codes, d = {}, np.zeros(ctx["shown"].shape, int)
+    for y, x in zip(*np.nonzero(ctx["shown"])):
+        d[y, x] = codes.setdefault(tuple(int(v) for v in ctx["rgb"][y, x]), len(codes) + 1)
+    drgbs = {c: rgb for rgb, c in codes.items()}
+    ink = {c for rgb, c in codes.items() if spec.is_ink("#%02x%02x%02x" % rgb)}
+    want = np.array(rgbs[q["code"]][:3])
+    theirs = {(y, x) for m in pac._pose_marks(d, ink, drgbs, set(), None)
+              if m["code"] and np.abs(np.array(drgbs[m["code"]]) - want).max() < pac.MARK_CONTRAST
+              for y, x in m["pixels"] if not (top <= y + ct <= bottom and left <= x + cl <= right)}
+    hit = sum(any((round(y - oy) + i, round(x - ox) + j) in theirs for i in (-1, 0, 1) for j in (-1, 0, 1))
+              for y, x in q["pixels"])
+    return hit > len(q["pixels"]) / 2
 
 
 def _pose(a, anchor):
@@ -549,8 +583,8 @@ def repair(frames, spec, name="idle", gaps=False):
             tones = ({q for q, v in rgbs.items() if q not in ink and pac._contrast(v[:3], rgbs[mark["code"]][:3])
                       < pac.MARK_CONTRAST} if mark["code"] and feature is None else set())
             # by the vote, the mark moved onto its patch's edge; a keep list's is the check's to call ("moved")
-            marks_t = pac._pose_marks(pac._arrays([out[t]], spec, keys)[0][0], ink, rgbs, eye_codes, None,
-                                      edge_codes=tones)
+            here = pac._arrays([out[t]], spec, keys)[0][0]
+            marks_t = pac._pose_marks(here, ink, rgbs, eye_codes, None, edge_codes=tones)
             by, used = _landmarks(mark, marks_d, marks_t, guess, reach, rgbs, round(AROUND * height) + 4)
             placed = "by the marks beside it"
             if by is not None:
@@ -567,13 +601,13 @@ def repair(frames, spec, name="idle", gaps=False):
                      and (q["code"] == 0) == (mark["code"] == 0)
                      and (not q["code"] or pac._contrast(rgbs[q["code"]], rgbs[mark["code"]]) < pac.KEEP_COLOUR)
                      and not (q.get("edge") and pac._drawn_there(   # an edge piece the donor draws there too: not it
-                         lut[arrs[d]], arrs[d] > 0, q["pixels"], rgbs[q["code"]], dy, dx, set(mark["pixels"])) >= 0.5)]
+                         lut[arrs[d]], arrs[d] > 0, q["pixels"], rgbs[q["code"]], dy, dx, set(mark["pixels"])) >= 0.5)
+                     and not (feature is not None and _drawing_draws(feature, here, lut, q, rgbs, anchor, spec))]
             if moved:                                     # drawn a few px off, not lost: drawing it again doubles it
                 q = min(moved, key=lambda q: math.dist(q["centre"], there))
                 skipped.append({"mark": label, "frames": [t], "why": f"drawn {math.dist(q['centre'], there):.0f} px "
                                 f"off its place at row {q['box'][0]}, column {q['box'][1]}, not lost"})
                 continue
-            here = pac._arrays([out[t]], spec, keys)[0][0]
             want_t, near_t = _looked_for(feature, here, lut, centre, pac._anchor(here), anchor, height, reach)
             best = None
             for ny, nx in sorted(((dy + a, dx + b) for a in range(-NUDGE, NUDGE + 1) for b in range(-NUDGE, NUDGE + 1)),

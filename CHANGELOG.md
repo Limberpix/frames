@@ -6,6 +6,21 @@ Versions are numbered major.minor.patch, and every update to main raises it: an 
 `python tools/version.py bump patch` before the commit. Claude Code gives installed users a new copy only when the
 version in `.claude-plugin/plugin.json` changes: commits pushed without it never reach them.
 
+## [0.1.10] - 2026-12-06
+
+### Fixed
+
+- **A lost mark drawn back beside a like mark the drawing draws.** Before drawing a lost mark back, the repair skips
+  a frame with a like mark within 2.5 reaches of the place, as the mark may have moved there (drawing it again would
+  double it). But a like mark the drawing draws there too is the drawing's own (a stroke of the hair's shine beside
+  a lost one, another mark), and the check, which tells them apart, had named the mark lost: the repair skipped it
+  anyway, as "drawn 3 px off its place, not lost". It now asks what the check asks, whether the drawing reads a like
+  mark of its own there (in its surroundings the keep list holds, laid as the check lays them), and then draws the
+  lost mark back. The outline or the hair's edge a mark moved along is no mark, so it never stands in, and the eye,
+  which the check never calls moved, keeps the old guard. On the six generated idles of `tests/known_losses_ci.py`
+  the repair puts back 151 of 171 erased marks, 142 before (fighters 66 to 71 of 72, wizards 76 to
+  80 of 99), the frame the list was read off now repaired like the others; the pins are raised with it.
+
 ## [0.1.9] - 2026-12-06
 
 ### Added

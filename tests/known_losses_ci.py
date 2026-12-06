@@ -26,12 +26,12 @@ sys.path.insert(0, HERE)
 import known_losses as kl  # noqa: E402
 
 SHEETS = [  # strip, frame width, (erased frames due, named by keep, repaired)
-    ("fighter_idle_01", 48, (19, 19, 18)),
+    ("fighter_idle_01", 48, (19, 19, 19)),
     ("fighter_idle_02", 48, (21, 21, 21)),
-    ("fighter_idle_03", 48, (32, 32, 27)),
-    ("wizard_idle_01", 160, (35, 34, 27)),
-    ("wizard_idle_02", 160, (35, 35, 29)),
-    ("wizard_idle_03", 160, (29, 29, 20)),
+    ("fighter_idle_03", 48, (32, 32, 31)),
+    ("wizard_idle_01", 160, (35, 34, 28)),
+    ("wizard_idle_02", 160, (35, 35, 30)),
+    ("wizard_idle_03", 160, (29, 29, 22)),
 ]
 
 
