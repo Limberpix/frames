@@ -168,7 +168,8 @@ pixel-identical.
   pupil's side (the white taken off the approved drawing): named on no pose of that sheet; its pupil painted over
   beside the white, or the eye erased with its white, is still named. On the idles the eye is one mark of brow,
   white and pupil, and its pupil painted over left the brow standing for it: a white with no pupil beside it (on
-  any side but the brow's) is now no eye, named and drawn back on all three idles.
+  any side but the brow's) is now no eye, named and drawn back on all three idles; so is the brow left alone, a
+  dash a pixel high, when the white and the pupil are painted over.
 
 ## 5. Measuring
 

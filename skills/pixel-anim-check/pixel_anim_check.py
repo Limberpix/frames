@@ -240,6 +240,8 @@ MARK_ON_PATCH, MARK_SIZE = 0.4, 0.25                     # a mark's rim on its p
 LINE_MARK = 2                                            # the least px of a mark only the outline helps close in
 MARK_CONTRAST, MARK_SCALE = 40, 80                       # a mark's least channel difference from its patch (a grain
                                                          # speck is a near tone) and least px, 1 per this many rows
+BROW_OFF = 30                                            # a drawn eye's brow: a dark this far (a channel) off its
+                                                         # pupil's; a generated fighter's is 36 off; a shaded pupil less
 SPOT_PX, SPOT_HUE, SPOT_SAT, SPOT_INK = 3, 1 / 8, 0.15, 45   # spots: a mark's most px; a patch tone's hue reach (of
 SPOT_PAD, SPOT_REACH, SPOT_TOL, SPOT_DROP = 8, 12, 1, 0.4    # the circle), least saturation; ink's lightness; the
                                                              # window round a group, its search, a mark's slack in
@@ -1987,11 +1989,13 @@ def _part_overlap(colours, shown, part, cells, other, other_cells):
 
 def _eye_white(f, eye):
     """A kept eye's white on the approved drawing (the surroundings the keep list holds), as (its colour, the sides
-    a pupil may lie on, its px): the lightest colour in the eye's box, when it is lighter than the patch round it (the
-    box's ring, commonest colour) and MARK_CONTRAST off the eye colour (eye, RGB); the 4-way steps from its pixels
-    but those to an eye-toned neighbour that is not the nearest the eye colour (the brow over a generated fighter's
-    white: a pupil may look down or back, the brow stays where it is); and the box's pixels of its tone. None
-    without one, or with no eye-toned neighbour beside it."""
+    a pupil may lie on, its px, whether a brow lies beside it): the lightest colour in the eye's box, when it is
+    lighter than the patch round it (the box's ring, commonest colour) and MARK_CONTRAST off the eye colour (eye,
+    RGB); the 8-way steps from its pixels but those toward an eye-toned neighbour in another dark than the one
+    nearest the eye colour (BROW_OFF or more off it: the brow over a generated fighter's white, 36 off its pupil; a
+    pupil may look down or back, the brow stays where it is; a pupil shaded in two darks, a generated blob's 3 off
+    each other, has none); the box's pixels of its tone; and whether there is such a brow. None without one, or
+    with no eye-toned neighbour beside it."""
     ctx = f.get("context")
     if ctx is None or not f.get("blink") or eye is None:
         return None
@@ -2010,19 +2014,21 @@ def _eye_white(f, eye):
     light, patch = max((at(*q) for q in inner), key=lum), max(set(ring), key=ring.count)
     if lum(light) <= lum(patch) or off(light) < MARK_CONTRAST:
         return None
-    steps, px = {}, 0
+    steps, px = {}, 0                                     # step: (its neighbours' least off the eye colour, colour)
     for y, x in inner:
         if max(abs(a - b) for a, b in zip(at(y, x), light)) >= MARK_CONTRAST:
             continue
         px += 1
         for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)):
             if seen(y + a, x + b) and off(at(y + a, x + b)) < MARK_CONTRAST:
-                steps[(a, b)] = min(steps.get((a, b), 999), off(at(y + a, x + b)))
+                steps[(a, b)] = min(steps.get((a, b), (999, None)), (off(at(y + a, x + b)), at(y + a, x + b)))
     if not steps:
         return None
-    least = min(steps.values())
-    brow = {q for q, v in steps.items() if v > least}
-    return np.array(light), [q for q in ((1, 0), (-1, 0), (0, 1), (0, -1)) if q not in brow], px
+    pupil = min(steps.values())[1]                        # the neighbour nearest the eye colour; a brow is another dark
+    brow = {q for q, (_, c) in steps.items() if max(abs(a - b) for a, b in zip(c, pupil)) >= BROW_OFF}
+    sides = [(a, b) for a in (-1, 0, 1) for b in (-1, 0, 1) if (a, b) != (0, 0)   # a diagonal toward no brow
+             and (a, b) not in brow and (a, 0) not in brow and (0, b) not in brow]
+    return np.array(light), sides, px, bool(brow)
 
 
 def _white_eye(p, colours, white, eye_codes, cy, cx, reach):
@@ -2034,7 +2040,7 @@ def _white_eye(p, colours, white, eye_codes, cy, cx, reach):
     (the outline's edge is no pupil), with those pixels, as one mark (holding the eye), or None. A white left with its
     pupil gone, an eye erased with its white, or one drawn over three times as large (more than three times the
     drawing's white px of its tone within reach: an eye grown into the outline) gives none."""
-    tone, steps, px = white
+    tone, steps, px, _ = white
     eyed = np.isin(p, list(eye_codes))
     near = (np.abs(colours - tone).max(-1) < MARK_CONTRAST) & ~eyed
     H, W = p.shape
@@ -2043,35 +2049,38 @@ def _white_eye(p, colours, white, eye_codes, cy, cx, reach):
         return None
     pad = np.pad(p > 0, 1)
     walled = pad[:-2, 1:-1] & pad[2:, 1:-1] & pad[1:-1, :-2] & pad[1:-1, 2:]   # no air 4 ways
-    got = set()
+    got, codes = set(), []
     for y, x in zip(*np.nonzero(near)):
         if math.dist((y, x), (cy, cx)) > reach:
             continue
         side = [(y + a, x + b) for a, b in steps
                 if 0 <= y + a < H and 0 <= x + b < W and eyed[y + a, x + b] and walled[y + a, x + b]]
-        if side:
-            got |= {(int(y), int(x))} | {(int(a), int(b)) for a, b in side}
+        if side:                                          # a diagonal pupil tells the white, but is not counted
+            got |= {(int(y), int(x))} | {(int(q), int(r)) for q, r in side if q == y or r == x}   # in its px
+            codes += [int(p[q, r]) for q, r in side]
     if not got:
         return None
     ys, xs = [q[0] for q in got], [q[1] for q in got]
-    codes = [int(p[q]) for q in got if eyed[q]]
     return {"box": (min(ys), min(xs), max(ys), max(xs)), "centre": (float(np.mean(ys)), float(np.mean(xs))),
             "px": len(got), "code": max(set(codes), key=codes.count), "eye": True, "white": True,
             "pixels": sorted(got)}
 
 
 def _blank_eye(m, p, colours, white, eye_codes):
-    """True when the eye's mark m holds its white (white: _eye_white's colour and steps) but no pixel of the white's
-    tone has an eye-toned pixel with no air beside it on a side a pupil may lie (not the brow's): the pupil painted
-    over, the white and the brow above it left (a generated fighter's eye mark is brow, white and pupil, and its
-    brow stood in for the eye). A mark without the white (a lid, a pupil drawn alone) is judged by its tone as
-    before."""
-    tone, steps, _ = white
+    """True when the eye's mark m is no eye for a kept eye drawn with a white (white: _eye_white's): it holds pixels
+    of the white's tone, none with an eye-toned pixel with no air beside it on a side a pupil may lie (not the
+    brow's): the pupil painted over, the white and the brow above it left; or, the drawing's white having a brow
+    beside it, it holds none and lies on one row: the brow left alone, the white and the pupil painted over (a
+    generated fighter's eye mark is brow, white and pupil, and its brow stood in for the eye), or lids shut to a
+    dash (a blink, which BLINK_POSES lets pass). A mark without the white over more rows (a pupil drawn without
+    one: the fighter's plain sheet, on one pose), or any without the white where the drawing has no brow (a
+    generated blob's eyes, shut to a dash on one pose), is judged by its tone as before."""
+    tone, steps, _, browed = white
     H, W = p.shape
     whites = [(y, x) for y, x in m["pixels"] if np.abs(colours[y, x] - tone).max() < MARK_CONTRAST
               and p[y, x] not in eye_codes]
-    if not whites:
-        return False
+    if not whites:                                        # the brow alone: a dash a pixel high
+        return browed and len({y for y, _ in m["pixels"]}) == 1
     for y, x in whites:
         for a, b in steps:
             q, r = y + a, x + b
@@ -2708,6 +2717,12 @@ def kept(loops, spec):
                               if m["eye"] and not m.get("white")    # with no pupil beside it is no eye
                               and _blank_eye(m, p, colours, whites[fi], eye_codes)}
                              if whites[fi] is not None and eye_codes else set())
+                    dashes = [marks[mi] for mi in blank if marks[mi]["box"][0] == marks[mi]["box"][2]
+                              and math.dist(marks[mi]["centre"], (cy, cx)) <= reach]
+                    blank -= {mi for mi in blank if any(          # a dash under another (a brow over an eye drawn
+                        marks[mi] is not u and 0 < marks[mi]["box"][0] - u["box"][0] <= 2   # without its white,
+                        and marks[mi]["box"][1] <= u["box"][3] and u["box"][1] <= marks[mi]["box"][3]   # a row or
+                        for u in dashes) and marks[mi]["box"][0] == marks[mi]["box"][2]}   # two lower) is the eye
                     if whites[fi] is not None and eye_codes and not any(   # an eye no patch closes in
                             m["eye"] and not m.get("white") and mi not in blank
                             and math.dist(m["centre"], (cy, cx)) <= reach for mi, m in enumerate(marks)):

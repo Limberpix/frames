@@ -6,6 +6,29 @@ Versions are numbered major.minor.patch, and every update to main raises it: an 
 `python tools/version.py bump patch` before the commit. Claude Code gives installed users a new copy only when the
 version in `.claude-plugin/plugin.json` changes: commits pushed without it never reach them.
 
+## [0.1.17] - 2026-12-06
+
+### Fixed
+
+- **An eye whose white and pupil are painted over is named lost, though its brow stays.** On the three generated
+  fighter idles the brow left alone, a dark dash, still stood for the eye, and `keep` named no frame. Where the
+  approved drawing has a brow beside the eye's white (an eye-toned neighbour of the white in another dark, BROW_OFF
+  = 30 or more off the pupil's; the fighter's is 36 off), a mark on the pose holding no white and lying on one row
+  is now no eye: the white and the pupil painted over in three runs are named exactly there on all three idles and
+  the plain sheet (none named before), and the repair draws them back, the other frames untouched; in two runs it
+  passes as a blink, as lids shut to a dash do. Such a dash a row or two under another (a pupil drawn without its
+  white under the brow) is the eye, and so is a pupil without its white over more rows (the plain sheet's, on one
+  pose). An eye drawn shut to a dash on five poses of eight, the brow gone too, is now named there: no blink is
+  that long. An eye with no brow on the drawing is judged as before (a generated blob's, shut to a dash on one
+  pose, a blink; a pupil shaded in two darks under BROW_OFF apart has no brow).
+- A pupil may lie diagonal to its white, away from the brow: a pupil two pixels high, its lower pixel diagonal to
+  the white, is still the eye. An eye read by its white counts such a pixel toward no px.
+
+### Added
+
+- Selftest: an eye with a brow over it, its white and pupil painted over in three frames, is named there and drawn
+  back.
+
 ## [0.1.16] - 2026-12-06
 
 ### Fixed
