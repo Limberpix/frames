@@ -1430,6 +1430,13 @@ def keep_band():
     near = [[list(r) for r in (band_frame("#aa5e58") if k in (2, 9) else f)] for k, f in enumerate(frames)]
     lines = pac.check({"idle": near}, pac.Spec(**spec, keep=found))
     case("its colour 30 off in a channel passes", not [x for x in lines if x.startswith("keep:")], lines)
+    half = band_frame(BAND_HAIR)                          # lost on every pose, one drawing a part of it
+    for x in range(19, 25):
+        half[11][x] = KNOT
+    capped = [[list(r) for r in (half if k == 0 else band_frame(BAND_HAIR))] for k in range(n)]
+    out, log = rs.repair(capped, pac.Spec(**spec, keep=found))
+    case("lost on all poses but one with half of it: drawn from the drawing", out[1:] == frames[1:] and out[0] == half
+         and {r["donor"] for r in log["repairs"]} == {"drawing"}, (log["repairs"][:2], log["skipped"][:2]))
     return ok
 
 

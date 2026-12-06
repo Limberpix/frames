@@ -25,8 +25,8 @@ shift a pixel off can spill it out of its patch). A frame with a like mark (half
 2.5 reaches of that place is not drawn on: the
 mark moved there and was read as lost, and drawing it again would double it; unless the drawing reads a like mark
 of its own there (a keep list's mark, not the eye), as the check does before calling it lost. Then the frames are
-checked again, and a drawing the check still reads as lost in its frame is undone (it did not take, and may have doubled a mark
-the check could not see).
+checked again, and a drawing the check still reads as lost in its frame is undone (it did not take, and may have
+doubled a mark the check could not see).
 
 --gaps also closes the outline's gaps on every frame, as the check's gaps reads them (a run of 1-4 coloured edge
 pixels with edge ink at both ends) in the colour of the ink beside them: a model that breaks the outline at random
@@ -62,6 +62,7 @@ import pixel_anim_check as pac  # noqa: E402
 MATCH = 40                                                # colours this close in every channel align as one
 AROUND = 0.1                                              # the alignment window's reach past a mark, of the height
 MOVED = 2.5                                               # a like mark this many reaches from the place: moved
+BAND_DONOR = 0.9                                          # a band's donor holds this share of it (pac._part_held)
 PIECE_MOVED = 3                                           # a like piece this many of its reaches off: drifted, not lost
 NUDGE = 2                                                 # px tried round the placement for one that reads as a mark
 REPAIRED = ("keep", "lostmark", "doubled")
@@ -218,7 +219,10 @@ def _repair_part(fault, label, spec, frames, out, arrs, lut, repairs, skipped, k
     """A lost part (a limb, a tail: kept() names it) drawn back: from the nearest frame that shows it (pac._part_held
     at PART_HAVE), its pixels where the check puts the part there copied to where the check puts it on the frame
     that lost it. Only the part's own pixels on the drawing are drawn, and a drawing the check still reads as lost is
-    undone with the others."""
+    undone with the others. A band's donor holds BAND_DONOR of it: a thin row copied from a pose that draws part of
+    it reads as lost again (a generated fighter's headband, lost on 7 of 8 poses, the eighth holding 64 % of it, was
+    left as it was); with no such pose it is drawn from the approved drawing, as on clean idles every pose held all
+    of it."""
     feature = next(f for f in spec.keep["features"] if f["id"] == fault["feature"])
     anchor = tuple(spec.keep["anchor"])
     missing, n = set(fault["frames"]), len(frames)
@@ -226,7 +230,8 @@ def _repair_part(fault, label, spec, frames, out, arrs, lut, repairs, skipped, k
         donor = None
         for d in sorted((d for d in range(n) if d not in missing), key=lambda d: (min((d - t) % n, (t - d) % n), d)):
             oy, ox = _part_offset(feature, arrs[d], lut, anchor)
-            if pac._part_held(lut[arrs[d]], arrs[d] > 0, feature, oy, ox) >= pac.PART_HAVE:
+            if pac._part_held(lut[arrs[d]], arrs[d] > 0, feature, oy, ox) >= (
+                    BAND_DONOR if feature.get("band") else pac.PART_HAVE):
                 donor = (d, oy, ox)
                 break
         if donor is None:

@@ -6,6 +6,17 @@ Versions are numbered major.minor.patch, and every update to main raises it: an 
 `python tools/version.py bump patch` before the commit. Claude Code gives installed users a new copy only when the
 version in `.claude-plugin/plugin.json` changes: commits pushed without it never reach them.
 
+## [0.1.11] - 2026-12-06
+
+### Fixed
+
+- **A band lost on nearly every pose drawn back.** A lost part is copied from the nearest pose that holds half of it.
+  For a band, a thin row, a pose drawing part of it is no donor: copied, it reads as lost again, and the repair
+  undid it. On the generated fighter sheet asked for plainly, whose headband is lost on 7 of 8 poses and the eighth
+  holds 64 % of it, nothing was drawn. A band's donor now holds 90 % of it (every pose of three clean idles holds
+  all of it), and with none the band is drawn from the approved drawing: all 7 frames hold it again.
+  `tests/band_losses.py` pins it, and a selftest draws a band lost on every pose but one that keeps half of it.
+
 ## [0.1.10] - 2026-12-06
 
 ### Fixed

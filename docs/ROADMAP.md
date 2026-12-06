@@ -160,7 +160,7 @@ pixel-identical.
   checked with 0 faults and a purple cap for a red headband): `fix_sheet.py` runs no drift reading against the
   drawing, and one that names such a sheet without naming an idle's own motion is not there yet. Where the design
   drops a kept feature it is named now: the headband, read as a band, is lost on 7 of the 8 poses of the plain
-  sheet (`tests/sheets/fighter_plain_01.png`); the repair does not draw it there, as no pose holds it whole.
+  sheet (`tests/sheets/fighter_plain_01.png`), and drawn back on all 7 from the approved drawing.
 
 ## 5. Measuring
 

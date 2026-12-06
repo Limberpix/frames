@@ -15,8 +15,9 @@ that is more runs than a blink is let pass, so the eye is rightly named there to
 
 Pins: the band is one kept band; on the idles every changed frame named (15 of 15), none other, and every named
 frame holding the band again after repair_sheet.py, which leaves the frames it was not asked to touch as they were;
-the redraws that must pass named in no frame; on the plain sheet the band named in PLAIN_PIN frames at least. Before
-0.1.9 the band was read as nothing and none of these was named.
+the redraws that must pass named in no frame; on the plain sheet the band named in PLAIN_PIN frames at least, and
+repaired in every one (drawn from the approved drawing: no pose holds it whole). Before 0.1.9 the band was read as
+nothing and none of these was named; before 0.1.11 the plain sheet's was not repaired.
 Exit 0 when every pin holds, 1 when one does not.
 """
 import contextlib
@@ -141,9 +142,14 @@ def run():
         print(f"{name}: " + "; ".join(said) + f" ({time.time() - start:.0f} s)", flush=True)
     plain = pac.load(os.path.join(HERE, "sheets", "fighter_plain_01.png"), frame=48)
     got = named(plain, spec).get(fid, set())
-    print(f"fighter_plain_01: the band named in {len(got)} of {len(plain)} frames {sorted(got)}")
+    out, _ = rs.repair(plain, spec)
+    back = got - named(out, spec).get(fid, set())
+    print(f"fighter_plain_01: the band named in {len(got)} of {len(plain)} frames {sorted(got)}, repaired in "
+          f"{len(back)}")
     if len(got) < PLAIN_PIN:
         errors.append(f"fighter_plain_01: the band named in {len(got)} frames, pinned {PLAIN_PIN}")
+    if len(back) < len(got):
+        errors.append(f"fighter_plain_01: the band repaired in {len(back)} of {len(got)} frames named")
     for e in errors:
         print("FAIL", e)
     print("band_losses: all hold" if not errors else f"band_losses: {len(errors)} failed")
