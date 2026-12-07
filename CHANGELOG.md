@@ -6,6 +6,15 @@ Versions are numbered major.minor.patch, and every update to main raises it: an 
 `python tools/version.py bump patch` before the commit. Claude Code gives installed users a new copy only when the
 version in `.claude-plugin/plugin.json` changes: commits pushed without it never reach them.
 
+## [0.1.24] - 2026-12-07
+
+### Added
+
+- **A cut of the promo video at the top of the README.** `docs/img/promo.gif`: 18 seconds of the one-minute promo
+  video, looping, without its sound (480x270, 4.0 MB). A generated knight's sheet with the mouth gone in 3 of 8
+  frames, the check finding the frames, the repair drawing the mouth back from a frame that kept it, a fox's
+  drawing cut into parts and walking, the logo. It sits under the badges, above the two generated idles.
+
 ## [0.1.23] - 2026-12-07
 
 ### Fixed
