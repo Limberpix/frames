@@ -6,6 +6,13 @@ Versions are numbered major.minor.patch, and every update to main raises it: an 
 `python tools/version.py bump patch` before the commit. Claude Code gives installed users a new copy only when the
 version in `.claude-plugin/plugin.json` changes: commits pushed without it never reach them.
 
+## [0.1.27] - 2026-12-07
+
+### Changed
+
+- **The line under the README's promo cut is gone.** The cut plays with no caption and no download link under it;
+  `docs/video/limberpix_promo.mp4` stays in the repository.
+
 ## [0.1.26] - 2026-12-07
 
 ### Fixed
