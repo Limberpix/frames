@@ -12,8 +12,10 @@ is changed in 11 sets of frames: each frame alone, 2 and 5, 3 and 4 (side by sid
 neighbour each side), and 1, 4 and 6. The same runs on the drawing with two of the knot's red pixels drawn in its
 darker shade, so that the part's core (pixel_anim_check._part_core) is not one colour's pixels; and on the drawing
 and the strips with the knot's reds repainted in the hair's tones (a tail in the hair's colour: a part with no core,
-judged by its shape), erased to air; and on a strip an image model drew from that drawing
-(tests/sheets/fighter_tail_idle_01.png, its tail swinging in the wind), each frame's own tail erased to air.
+judged by its shape), erased to air, the drawing and the strips repainted the same way or one of them its reds
+alone (its outline's purple left: a pose a model drew a tone off the drawing's), recoloured 30 a channel; and on a
+strip an image model drew from that drawing (tests/sheets/fighter_tail_idle_01.png, its tail swinging in the wind),
+each frame's own tail erased to air.
 
 Pins, per strip and kind: every changed frame named (15 of 15), none other named, every named frame holding the knot
 again after repair_sheet.py, which leaves the frames it was not asked to touch as they were; the redraws that must
@@ -21,7 +23,8 @@ pass named in no frame. Before the core (0.1.5) the knot redrawn in the hair's c
 15, and erased to air in 13 of 15 (two frames side by side missed); the hair-coloured tail erased to air was named
 in 13 of 15 before two poses side by side were judged together (0.1.18: frames 3 and 4 missed); on the generated
 tail strip, every frame its tail was erased from (14 of 14) named, none other (5 of 14 before 0.1.18: the erased
-tail found turned onto the hair).
+tail found turned onto the hair); the hair-coloured tail recoloured 30 a channel, with the drawing or the strips
+repainted in the reds alone, named in no frame (one frame of fighter_idle_03 named cut short each way before 0.1.20).
 Exit 0 when every pin holds, 1 when one does not.
 """
 import contextlib
@@ -69,6 +72,12 @@ def drawing(shaded, tail=False):
     elif tail:
         hair_tail(rows)
     return rows
+
+
+def reds_tail(fr):
+    """The frame's knot's reds alone repainted in the hair's tones (TONES), the rest of it as it was."""
+    for y, x in knot(fr):
+        fr[y][x] = TONES.get(fr[y][x], fr[y][x])
 
 
 def hair_tail(fr):
@@ -179,13 +188,15 @@ def named(frames, spec, fid):
 
 def run():
     errors = []
-    for shaded, tail in ((False, False), (True, False), (False, True)):
+    for shaded, tail, strips in ((False, False, None), (True, False, None), (False, True, hair_tail),
+                                 (False, "reds", hair_tail), (False, True, reds_tail)):
         cand = pac.features(drawing(shaded, tail), pac.Spec(fps=8, style="redrawn", eye=EYE, eye_at=EYE_AT))
         keep = dict(cand, features=[dict(f, name=f"feature {f['id']}") for f in cand["features"]], transient=[])
         read = pac.read_keep(keep)["features"]
         part = [f for f in read if f["kind"] == "part" and f["keep"] and f["box"][2] < 25 and not f.get("band")]
-        label = "shaded drawing" if shaded else "hair-tail drawing" if tail else "drawing"
-        if len(part) != 1 or (part[0].get("core") is not None) == tail:
+        label = ("shaded drawing" if shaded else "drawing" if not tail else "hair-tail drawing" + (
+            ", its reds alone" if tail == "reds" else ", the strips' reds alone" if strips is reds_tail else ""))
+        if len(part) != 1 or (part[0].get("core") is not None) == bool(tail):
             errors.append(f"{label}: the knot is not one kept part {'without' if tail else 'with'} a core: "
                           f"{[(f['box'], f.get('core') is not None) for f in part]}")
             continue
@@ -195,15 +206,16 @@ def run():
             start = time.time()
             frames = pac.load(os.path.join(HERE, "sheets", name + ".png"), frame=48)
             knots = [knot(fr) for fr in frames]
-            if tail:
+            if strips:
                 for fr in frames:
-                    hair_tail(fr)
+                    strips(fr)
             clean = named(frames, spec, fid)
             if clean:
                 errors.append(f"{name} ({label}): the clean strip has kept faults {clean}")
                 continue
             said = []
-            kinds = ({"erased to air": LOST["erased to air"], **REDRAWN} if tail
+            kinds = ({"erased to air": LOST["erased to air"], **REDRAWN} if tail is True and strips is hair_tail
+                     else {"recoloured 30 a channel": recolour_near} if tail
                      else {**LOST, **(REDRAWN if not shaded else {})})
             for kind, change in kinds.items():
                 due = hit = extra = held = 0
@@ -237,7 +249,7 @@ def run():
                 if extra:
                     errors.append(f"{name} ({label}): the knot {kind}: {extra} frames named that were not changed")
             print(f"{name} ({label}): " + "; ".join(said) + f" ({time.time() - start:.0f} s)", flush=True)
-        if tail:
+        if tail is True and strips is hair_tail:
             errors += generated_tail()
     for e in errors:
         print("FAIL", e)

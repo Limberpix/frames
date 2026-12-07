@@ -6,6 +6,25 @@ Versions are numbered major.minor.patch, and every update to main raises it: an 
 `python tools/version.py bump patch` before the commit. Claude Code gives installed users a new copy only when the
 version in `.claude-plugin/plugin.json` changes: commits pushed without it never reach them.
 
+## [0.1.20] - 2026-12-07
+
+### Fixed
+
+- **A part recoloured on one frame is no longer named cut short there.** The cut-short test counts a part's pixels
+  a pose draws exactly in place in a colour under 40 off the drawing's. A hair-coloured tail the model drew about 30
+  a channel off the drawing's tones, recoloured 30 a channel more on one frame, showed 59 and 63 % there against
+  85-96 % either side and was named (one frame of fighter_idle_03 with the drawing or the strips repainted in the
+  knot's reds alone). A pose that draws the part whole in colours shifted as one is now judged with the shift taken
+  out (the median shift over what it draws there, 40 a channel at most), when that shows 0.65 of it or more: 74 and
+  93 %, named in no frame. A tolerance of 80 for every pose lost erased tails (13 of 15 and 12 of 14), its slide
+  onto the hair's dark tones counting; an erased tail whose shift moves it onto the hair shows 52 % with it (37 %
+  exactly), under 0.65, and is still named.
+
+### Added
+
+- tests/accessory_losses.py: the hair-coloured tail recoloured 30 a channel with the drawing or the strips repainted
+  in the knot's reds alone (its outline's purple left), named in no frame.
+
 ## [0.1.19] - 2026-12-07
 
 ### Fixed

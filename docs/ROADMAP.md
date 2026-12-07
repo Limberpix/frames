@@ -53,8 +53,10 @@ A rule is kept because it helps find or repair such a loss, not because it is al
 - [x] A band along a column or slanting (a strap, a sash): a strap slanting over a fighter's tunic, listed unkept
   and ticked, painted over in the tunic's colour on two idles an image model drew with it, 30 of 30 frames named and
   repaired (none before: it was read as nothing).
-- [ ] Parts read by the frames' vote without a drawing. A part with no core recoloured 30 a channel on one frame can read cut short there (its exact share counts colours
-  under MARK_CONTRAST off the drawing's: a hair-coloured tail whose outline keeps the drawing's purple, 59 %).
+- [x] A part recoloured on one frame is not cut short there: a pose that draws it whole in colours shifted as one
+  is judged with the shift taken out (a hair-coloured tail drawn a tone off the drawing's, recoloured 30 a channel:
+  59 % exactly, 74 % with the shift out, named on one frame each way before, none now).
+- [ ] Parts read by the frames' vote without a drawing.
 - [ ] Losses read: a feature gone or added (mouth, eye, mark, accessory), colour drift, height and scale drift,
   anchor drift (feet, body centre), a part changing sides, outline gaps, stray specks, a background fringe, a part
   cut by the cell's edge.

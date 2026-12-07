@@ -1919,17 +1919,28 @@ def _cut_pair(got, pi, n):
 def _part_exact(colours, shown, part, cells):
     """The share of a kept part's pixels, placed at cells, a pose draws exactly there in a colour under MARK_CONTRAST
     off the drawing's, the part slid a pixel either way at most to show most: unlike _part_shows, no pixel of slack,
-    so a limb cut to a third, whose stump and outline still fill a pixel round most of it, falls."""
+    so a limb cut to a third, whose stump and outline still fill a pixel round most of it, falls. A pose that draws
+    the part whole in colours shifted as one (the median shift over what it draws there, MARK_CONTRAST a channel at
+    most, taken out) shows that share instead when it is PART_CUT_MOST or more: a hair-coloured tail drawn 30 a
+    channel off the drawing's tones on one pose, recoloured 30 a channel, showed 59 and 63 % exactly against 85-96 %
+    either side and was named cut short; with the shift taken out, 74 and 93 %. A tail erased, its outline left, the
+    shift moving it onto the hair round it, showed 52 % (37 % exactly) and stays cut short."""
     H, W = shown.shape
-    best = 0.0
+    if not len(cells):
+        return 1.0
+    best = recoloured = 0.0
     for dy in (-1, 0, 1):
         for dx in (-1, 0, 1):
             y, x = cells[:, 0] + dy, cells[:, 1] + dx
             inside = (y >= 0) & (y < H) & (x >= 0) & (x < W)
             yy, xx = np.clip(y, 0, H - 1), np.clip(x, 0, W - 1)
-            near = np.abs(colours[yy, xx] - part["cell_rgb"]).max(-1) < MARK_CONTRAST
-            best = max(best, float((inside & shown[yy, xx] & near).mean()) if len(cells) else 1.0)
-    return best
+            there = inside & shown[yy, xx]
+            off = colours[yy, xx] - part["cell_rgb"]
+            best = max(best, float((there & (np.abs(off).max(-1) < MARK_CONTRAST)).mean()))
+            if there.any():                               # the part's colours shifted as one (a recolour)
+                shift = np.clip(np.median(off[there], 0), -MARK_CONTRAST, MARK_CONTRAST)
+                recoloured = max(recoloured, float((there & (np.abs(off - shift).max(-1) < MARK_CONTRAST)).mean()))
+    return max(best, recoloured if recoloured >= PART_CUT_MOST else 0.0)
 
 
 def _part_rim(part):
