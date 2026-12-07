@@ -10,10 +10,14 @@ two sash idles). Each part the vote keeps on the clean strip (a hand, a leg, the
 erased to air in each frame of PATTERNS, its pixels there being that frame's piece (pixel_anim_check._limbs: what an
 opening takes off the body) lying most within 2 px of the part; a frame where the opening takes none off there is
 left out. The keep list is read again off each broken strip, so a part erased from frame 0 must be read off another
-pose. Pins per strip: the erased frames named (any kept feature naming them), and frames a part names that were not
-erased and that the clean strip's check does not name. Before 0.1.21 the parts were read off frame 0 alone: a part
-erased there was not read, and no frame named for it (92 of 148 erased frames named over the six strips, 20
-frames a part named that were not erased; today 155 of 159, and 19).
+pose. With no drawing and no eye no mark is kept, and on the clean strips none names a frame (before 0.1.22 the
+marks the frames hold in 60 % of their poses were kept: hair highlights and trouser shading the model redraws
+elsewhere each frame, and a fighter's ear drawn smaller on some, named 22 frames over the six). Pins per strip:
+the erased frames named (any kept feature naming them), and frames a part names that were not erased and that no
+part names on the clean strip. Before 0.1.21 the parts were read off frame 0 alone: a part
+erased there was not read, and no frame named for it (92 of 148 erased frames named over the six strips, 37
+frames a part named that were not erased; today 152 of 159, and 32). Since 0.1.22 no mark is kept with no drawing and
+no eye, so an erased frame a mark on the part named (a trouser's shading on an erased leg) is no longer counted.
 Exit 0 when every pin holds, 1 when one does not.
 """
 import copy
@@ -29,12 +33,12 @@ import pixel_anim_check as pac  # noqa: E402
 
 PATTERNS = [(0,), (3,), (6,), (2, 5), (0, 1)]
 SHEETS = [  # strip, (erased frames due, named, frames a part names that were not erased: at most)
-    ("fighter_idle_01", (28, 28, 0)),
-    ("fighter_idle_02", (33, 33, 4)),
-    ("fighter_idle_03", (21, 21, 0)),
+    ("fighter_idle_01", (28, 28, 7)),
+    ("fighter_idle_02", (33, 31, 5)),
+    ("fighter_idle_03", (21, 21, 5)),
     ("fighter_tail_idle_01", (25, 25, 4)),
     ("fighter_sash_idle_01", (24, 22, 3)),
-    ("fighter_sash_idle_02", (28, 26, 8)),
+    ("fighter_sash_idle_02", (28, 25, 8)),
 ]
 SPEC = pac.Spec(fps=8, style="redrawn")
 
@@ -72,7 +76,9 @@ def run():
     for name, (pin_due, pin_named, pin_extra) in SHEETS:
         start = time.time()
         frames = pac.load(os.path.join(HERE, "sheets", name + ".png"), frame=48)
-        clean, _, cand = judged(frames)
+        every, clean, cand = judged(frames)
+        if any(f["kind"] == "mark" and f["keep"] for f in cand["features"]) or every - clean:
+            errors.append(f"{name}: with no drawing and no eye a mark is kept or names a frame of the clean strip")
         due = hit = extra = 0
         for part in [f for f in cand["features"] if f["kind"] == "part" and f["keep"] and not f.get("band")]:
             pieces = own(frames, part)

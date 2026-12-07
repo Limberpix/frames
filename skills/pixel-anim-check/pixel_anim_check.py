@@ -38,8 +38,8 @@ optional. Options:
                       <name>_features.png and written to <name>_features.json in --out. With --eye the face's marks
                       and every part are kept, the rest listed unkept; without it the marks the frames hold in most
                       poses and every part. Without --ref the parts of every pose are read, kept where most poses
-                      hold them. Name them, set "keep", add "transient" boxes for what comes and goes (a staff's
-                      spark); nothing is checked
+                      hold them, and without --ref and --eye no mark is kept (tick the face's). Name them, set "keep",
+                      add "transient" boxes for what comes and goes (a staff's spark); nothing is checked
   --keep PATH         that list, confirmed: every kept feature must show on every frame (keep, in place of lostmark;
                       a kept part far less drawn than on the poses either side is cut short), no kept mark may be
                       drawn twice beside itself (doubled), and a piece wholly inside a transient box is no apart
@@ -2525,8 +2525,11 @@ def features(ref, spec, loops=None, drawn=True):
     too: each distinct pose's parts that lie under half within 2 px of one already read join the frame's, each
     followed by its own pose's surroundings, and a part the frames hold in LOST_HAVE of their poses is kept, one
     held in fewer listed unkept if it is the frame's own and dropped if not (a generated fighter's hand, leg or tail
-    erased in frame 0 is read off the next pose, and its loss there named). The user names them, flips keep, and lists in "transient" the boxes where things
-    come and go on purpose; then --keep judges it."""
+    erased in frame 0 is read off the next pose, and its loss there named). With no drawing and no eye, no mark is
+    kept: nothing tells the face's marks from a texture's (on ten generated idles the vote kept a fighter's ear and a
+    wizard's mouth, each dropped on some frames, and hair highlights, trouser shading and robe stars the model
+    redraws elsewhere each frame, named on 1-3 frames each); they are listed for the user to tick. The user names
+    them, flips keep, and lists in "transient" the boxes where things come and go on purpose; then --keep judges it."""
     keys = {}
     (a,), ink = _arrays([ref], spec, keys)
     colour_of = {code: colour for colour, code in keys.items()}
@@ -2646,13 +2649,19 @@ def features(ref, spec, loops=None, drawn=True):
         ticked += (f"; no drawing: the parts of every pose, kept where the frames hold them in {LOST_HAVE:.0%} of "
                    f"their poses")
         out["ticked"] = ticked
-    if eye is None and loops and any(a not in spec.actions for a in loops):   # actions alone: no rest to vote,
+    if eye is None and not drawn and loops:               # no drawing, no eye: no mark kept, none told from texture
+        for f in feats:
+            if f["kind"] == "mark":
+                f["keep"] = False
+        out["ticked"] = ("no mark (no drawing and no eye: tick the ones that must stay, or give --eye to keep the "
+                         "face's), and every part thinner than the body") + ticked[ticked.find(";"):] * (";" in ticked)
+    elif eye is None and loops and any(a not in spec.actions for a in loops):   # actions alone: no rest to vote,
         held = _held(loops, spec, out)                                          # and every mark stays kept
         for f in feats:
             if f["kind"] == "mark":                       # a part keeps its own: seen when lost, or not judged
                 f["keep"] = held.get(f["id"], 0) >= LOST_HAVE
         out["ticked"] = (f"the marks the frames hold in {LOST_HAVE:.0%} of their poses (give --eye to keep the face), "
-                         f"and every part thinner than the body") + ("" if drawn else ticked[ticked.index(";"):])
+                         f"and every part thinner than the body")
     return out
 
 

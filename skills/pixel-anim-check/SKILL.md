@@ -173,7 +173,7 @@ python -I ${CLAUDE_SKILL_DIR}/pixel_anim_check.py --loop idle=idle.png --loop mo
      than the body (a limb, a hand, a tail, a staff; kept) and each small piece apart from the figure (a spark, a
      mote; not kept), numbered on `<name>_features.png` and written to `<name>_features.json` in `--out`. Kept: with
      `--eye`, the marks of the patches near the eye (the face), the rest unkept, whatever the frames show (a model
-     that drops an eye in half the frames must not untick it); without it, the marks the frames hold in most poses.
+     that drops an eye in half the frames must not untick it); without it, the marks the frames hold in most poses; with neither `--ref` nor `--eye`, no mark (nothing tells a face's from a texture's: tick them).
      Every part is kept: a limb lost is what a player sees first; a band across the figure (a headband between the hair and the face) beside the face. `fix_sheet.py` reads a painted drawing (over 64
      colours) brought onto the strip's palette (`<name>_drawing.png`), and the eye colour likewise.
   2. Show the picture to the user. Name what they keep, set `"keep": false` on what is shading or texture, and add

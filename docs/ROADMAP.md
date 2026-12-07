@@ -59,7 +59,8 @@ A rule is kept because it helps find or repair such a loss, not because it is al
 - [x] Parts read by the frames' vote without a drawing: every pose's parts read, a part the first frame lacks off
   the pose most like the others that have it, kept where the frames hold it in 60 % of their poses (six generated
   fighter idles, every part erased in chosen frames, frame 0 among them: 155 of 159 named, 92 of 148 before, as a
-  part frame 0 lost was not read).
+  part frame 0 lost was not read). With no eye too, no mark is kept: nothing measured told the face's marks from a
+  texture's the model redraws elsewhere each frame, which the vote kept and named on 22 clean frames.
 - [ ] Losses read: a feature gone or added (mouth, eye, mark, accessory), colour drift, height and scale drift,
   anchor drift (feet, body centre), a part changing sides, outline gaps, stray specks, a background fringe, a part
   cut by the cell's edge.

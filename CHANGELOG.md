@@ -6,6 +6,26 @@ Versions are numbered major.minor.patch, and every update to main raises it: an 
 `python tools/version.py bump patch` before the commit. Claude Code gives installed users a new copy only when the
 version in `.claude-plugin/plugin.json` changes: commits pushed without it never reach them.
 
+## [0.1.22] - 2026-12-07
+
+### Changed
+
+- **With no drawing and no eye, no mark is kept by default.** `--features` without `--ref` and `--eye` kept the
+  marks the frames hold in 60 % of their poses. On the generated idles that kept hair highlights, trouser and tunic
+  shading and robe stars the model redraws elsewhere each frame, beside a fighter's ear drawn smaller on some frames
+  and a wizard's mouth dropped on some: each named on 1-3 frames of the clean strips (22 frames over the six fighter
+  idles). Nothing measured told the face's marks from a texture's (their size, how many poses hold them, how much of
+  their colour is round them), so the marks are now listed unkept, to tick, or kept by `--eye` as the face's. The
+  parts stay kept where the frames hold them. With a drawing, or with the eye, nothing changes. Tried and dropped:
+  voting the face's marks when the eye is given (the alarms fell from 27 frames to 10, and an ear erased in chosen
+  frames was named in 21 of 33 instead of 33).
+
+### Fixed
+
+- tests/vote_losses.py counted a part's frames named outside the erased ones against what any feature named on the
+  clean strip, so marks' alarms there hid some: it counts against what the parts name there now (37 such frames over
+  the six strips before 0.1.21, 32 now), and pins that no mark is kept and none names a clean frame.
+
 ## [0.1.21] - 2026-12-07
 
 ### Fixed
