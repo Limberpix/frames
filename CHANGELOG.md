@@ -6,6 +6,19 @@ Versions are numbered major.minor.patch, and every update to main raises it: an 
 `python tools/version.py bump patch` before the commit. Claude Code gives installed users a new copy only when the
 version in `.claude-plugin/plugin.json` changes: commits pushed without it never reach them.
 
+## [0.1.23] - 2026-12-07
+
+### Fixed
+
+- **fix_sheet.py takes the keep list `--features` wrote.** The quick start's second run
+  (`--keep out/idle_features.json --out out --name idle`, as the README, the usage guide, the examples and the skill
+  give it) stopped with `would write over an input: out/idle_features.json` and exit code 2: the guard for inputs
+  named as outputs counted every file any run writes, and a run with `--keep` writes neither the list nor its
+  picture. The guard now counts what the run at hand writes (prepare's files, with `--features` the list, its
+  picture and the painted drawing's copy, otherwise the repair's and the check's), so the list is read and left as
+  it is; a keep list named as the repair's log is still refused. Found on a generated knight's sheet, and the same
+  on examples/generated's boy.
+
 ## [0.1.22] - 2026-12-07
 
 ### Changed

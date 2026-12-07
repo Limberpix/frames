@@ -68,6 +68,24 @@ def run():
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             both = fs.main(base + ["--features", "--keep", keep])
         case("--features with --keep is a usage error", both == 2, both)
+        own = os.path.join(d, "face_features.json")          # the quick start: the list --features wrote, edited in
+        with open(own, "w", encoding="utf-8") as fh:         # place and given back with the same --out and --name
+            json.dump(found, fh)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            code = fs.main(base + ["--keep", own])
+        with open(own, encoding="utf-8") as fh:
+            same = json.load(fh) == found
+        case("the list --features wrote is taken as --keep, unchanged", code == 0 and same
+             and "face: 0 fault(s)" in out.getvalue(), (code, same, out.getvalue()[-300:]))
+        log = os.path.join(d, "face_repair.json")            # a list named as what the repair writes is still refused
+        with open(log, "w", encoding="utf-8") as fh:
+            json.dump(found, fh)
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            over = fs.main(base + ["--keep", log])
+        with open(log, encoding="utf-8") as fh:
+            same = json.load(fh) == found
+        case("a keep list named as the repair's log is refused", over == 2 and same, (over, same))
 
         painted = pst._rgba(truth[0]).astype(int)          # every pixel a tone of its own: over 64 colours
         i = np.arange(painted[..., 0].size).reshape(painted.shape[:2])

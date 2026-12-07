@@ -92,8 +92,10 @@ def main(argv):
             args += ["--grid", got["--grid"]]
         _validate(got)                                    # before prepare writes anything
         inputs = [src, got["--ref"]] + ([got["--keep"]] if "--keep" in got else [])
-        for tail in WRITES:                               # the steps guard their own inputs, not the user's: a
-            t = os.path.join(folder, name + tail)         # painted hero_drawing.png given as --ref was written over
+        # the steps guard their own inputs, not the user's: a painted hero_drawing.png given as --ref was written
+        # over. Only what this run writes counts: the list --features wrote is the next run's --keep
+        for tail in PREPARED + (LISTED if "--features" in flags else REPAIRED):
+            t = os.path.join(folder, name + tail)
             if any(os.path.exists(t) and os.path.exists(s) and os.path.samefile(t, s) for s in inputs):
                 raise ValueError(f"would write over an input: {t} (choose another --out or --name)")
     except ValueError as e:
@@ -144,8 +146,10 @@ def _validate(got):
             raise ValueError(f"--keep {got['--keep']} is not JSON") from None
 
 
-WRITES = ("_strip.png", "_ref.png", "_prepare.json", "_drawing.png", "_features.json", "_features.png",
-          "_repaired.png", "_fixed.png", "_repair.json", "_repair.png", "_check.png", "_check.gif", "_check.json")
+PREPARED = ("_strip.png", "_ref.png", "_prepare.json")    # what every run writes,
+LISTED = ("_drawing.png", "_features.json", "_features.png")   # a --features run,
+REPAIRED = ("_repaired.png", "_fixed.png", "_repair.json", "_repair.png", "_check.png", "_check.gif",
+            "_check.json")                                # and a repair run
 
 
 def _snapped(got, strip):

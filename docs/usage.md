@@ -430,8 +430,9 @@ needs no `--eye`. With `--keep` (or neither) it prepares the sheet (`<name>_stri
 (`<name>_fixed.png`, `<name>_repair.json`, `<name>_repair.png`) and runs the check on the fixed strip in `--style
 redrawn`, with its contact sheet and GIF. `--grid`, `--gaps`, `--move`, `--eye`, `--eye-at`, `--ink`, `--effects`,
 `--shadow` and `--fps` are passed on; with a painted drawing the colours are brought onto the strip's palette first
-(a line says so). Every option is checked before anything is written, and an output that would write over the
-sheet, the drawing or the keep list is a usage error. The exit code is the check's.
+(a line says so). Every option is checked before anything is written, and an output of the run that would write
+over the sheet, the drawing or the keep list is a usage error; the list `--features` wrote is not one, a run with
+`--keep` reads it and leaves it as it is. The exit code is the check's.
 
 ### prepare_sheet.py
 
