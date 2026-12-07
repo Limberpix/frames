@@ -56,7 +56,10 @@ A rule is kept because it helps find or repair such a loss, not because it is al
 - [x] A part recoloured on one frame is not cut short there: a pose that draws it whole in colours shifted as one
   is judged with the shift taken out (a hair-coloured tail drawn a tone off the drawing's, recoloured 30 a channel:
   59 % exactly, 74 % with the shift out, named on one frame each way before, none now).
-- [ ] Parts read by the frames' vote without a drawing.
+- [x] Parts read by the frames' vote without a drawing: every pose's parts read, a part the first frame lacks off
+  the pose most like the others that have it, kept where the frames hold it in 60 % of their poses (six generated
+  fighter idles, every part erased in chosen frames, frame 0 among them: 155 of 159 named, 92 of 148 before, as a
+  part frame 0 lost was not read).
 - [ ] Losses read: a feature gone or added (mouth, eye, mark, accessory), colour drift, height and scale drift,
   anchor drift (feet, body centre), a part changing sides, outline gaps, stray specks, a background fringe, a part
   cut by the cell's edge.

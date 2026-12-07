@@ -116,6 +116,9 @@ jobs:
       - name: A band across the head lost on generated idles is found and repaired
         run: python -I -B $PYW tests/band_losses.py
 
+      - name: Parts lost on generated idles are found with no drawing
+        run: python -I -B $PYW tests/vote_losses.py
+
       - name: Examples match the selftests' creatures
         run: python -I examples/make_examples.py --verify
 

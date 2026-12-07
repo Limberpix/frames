@@ -37,8 +37,9 @@ optional. Options:
                       parts thinner than its body (limbs, a tail, a staff) and the pieces apart from it, numbered on
                       <name>_features.png and written to <name>_features.json in --out. With --eye the face's marks
                       and every part are kept, the rest listed unkept; without it the marks the frames hold in most
-                      poses and every part. Name them, set "keep", add "transient" boxes for what comes and goes (a
-                      staff's spark); nothing is checked
+                      poses and every part. Without --ref the parts of every pose are read, kept where most poses
+                      hold them. Name them, set "keep", add "transient" boxes for what comes and goes (a staff's
+                      spark); nothing is checked
   --keep PATH         that list, confirmed: every kept feature must show on every frame (keep, in place of lostmark;
                       a kept part far less drawn than on the poses either side is cut short), no kept mark may be
                       drawn twice beside itself (doubled), and a piece wholly inside a transient box is no apart
@@ -2489,10 +2490,10 @@ def _merged(marks, reach):
     return out
 
 
-def _held(loops, spec, found):
-    """{feature id: the share of the distinct poses the keep check finds it in}, every mark of found judged at once
-    (kept()), over the loops that are not actions."""
-    marks = [dict(f, keep=True) for f in found["features"] if f["kind"] == "mark"]
+def _held(loops, spec, found, kind="mark"):
+    """{feature id: the share of the distinct poses the keep check finds it in}, every feature of found of that kind
+    judged at once (kept()), over the loops that are not actions."""
+    marks = [dict(f, keep=True) for f in found["features"] if f["kind"] == kind]
     if not marks:
         return {}
     judge = copy.copy(spec)
@@ -2506,7 +2507,7 @@ def _held(loops, spec, found):
     return {k: 1 - v / total for k, v in gone.items()} if total else {}
 
 
-def features(ref, spec, loops=None):
+def features(ref, spec, loops=None, drawn=True):
     """The keep list's candidates, read from the approved drawing (a frame): {"size": [w, h], "anchor": [row, column],
     "features": [...], "transient": [], "ticked": how keep was set}. Each feature {"id", "name": "", "keep", "kind",
     "box": [top, left, bottom, right], "px", "colour", "blink"}: kind "mark" is a mark a patch closes in (a mouth,
@@ -2520,7 +2521,11 @@ def features(ref, spec, loops=None):
     fighter sheet the model drops an eye in 4 frames of 8, and a majority would have unkept that eye; a share of the
     figure's height from the eye took a tall wizard's hat and collar marks in, as its face is a third of a chibi's).
     Without it, given the loops, a mark the frames hold in LOST_HAVE of their poses, all judged at once (_held), is
-    kept; with neither, every mark. The user names them, flips keep, and lists in "transient" the boxes where things
+    kept; with neither, every mark. With no drawing (drawn False: ref is a frame of the loops) the parts are voted
+    too: each distinct pose's parts that lie under half within 2 px of one already read join the frame's, each
+    followed by its own pose's surroundings, and a part the frames hold in LOST_HAVE of their poses is kept, one
+    held in fewer listed unkept if it is the frame's own and dropped if not (a generated fighter's hand, leg or tail
+    erased in frame 0 is read off the next pose, and its loss there named). The user names them, flips keep, and lists in "transient" the boxes where things
     come and go on purpose; then --keep judges it."""
     keys = {}
     (a,), ink = _arrays([ref], spec, keys)
@@ -2540,20 +2545,49 @@ def features(ref, spec, loops=None):
         codes = a[ys, xs].tolist()
         found.append({"kind": "piece", "box": [int(ys.min()), int(xs.min()), int(ys.max()), int(xs.max())],
                       "px": len(ys), "colour": colour_of[max(set(codes), key=codes.count)], "blink": False})
-    lut = np.full((int(a.max()) + 1, 3), -999, int)
+    limbs = [(a, ys, xs, False) for ys, xs in _limbs(a)]  # the parts thinner than the body: limbs, a tail, a staff
+    if not drawn and loops:                               # no drawing: the poses' own parts the frame lacks
+        have = np.zeros(a.shape, bool)
+        for _, ys, xs, _ in limbs:
+            have[ys, xs] = True
+        have = _dilate(have, 2)
+        groups = []                                       # [(near: the members' cells within 2 px, members)]
+        for name, fr in loops.items():
+            if name in spec.actions or len(fr[0]) != a.shape[0] or len(fr[0][0]) != a.shape[1]:
+                continue
+            arrs, _ = _arrays(fr, spec, keys)
+            for k, _ in _same_runs(arrs):
+                for ys, xs in _limbs(arrs[k]):
+                    if have[ys, xs].mean() >= 0.5:
+                        continue
+                    m = np.zeros(a.shape, bool)
+                    m[ys, xs] = True
+                    g = next((g for g in groups if g[0][ys, xs].mean() >= 0.5), None)
+                    if g is None:
+                        groups.append([_dilate(m, 2), []])
+                        g = groups[-1]
+                    g[0] |= _dilate(m, 2)
+                    g[1].append((arrs[k], ys, xs, _dilate(m, 1)))
+        for _, members in groups:                         # each read off the pose most like the others that have it
+            best = max(members, key=lambda q: sum(int((q[3] & o[3]).sum()) / int((q[3] | o[3]).sum())
+                                                  for o in members))
+            limbs.append((best[0], best[1], best[2], True))
+        colour_of = {code: colour for colour, code in keys.items()}
+        rgbs = {code: spec.rgb(colour) for colour, code in keys.items()}
+    lut = np.full((len(keys) + 1, 3), -999, int)
     for code, rgb in rgbs.items():
         lut[code] = rgb[:3]
-    for ys, xs in _limbs(a):                              # the parts thinner than the body: limbs, a tail, a staff
-        codes = a[ys, xs].tolist()
+    for pose, ys, xs, other in limbs:
+        codes = pose[ys, xs].tolist()
         box = (int(ys.min()), int(xs.min()), int(ys.max()), int(xs.max()))
-        gone = (a > 0).copy()
+        gone = (pose > 0).copy()
         gone[ys, xs] = False
         cells = np.stack([ys, xs], 1)
-        seen = _part_shows(lut[a], gone, {"cells": cells, "cell_rgb": lut[a][ys, xs]}, 0, 0) < PART_HAVE
+        seen = _part_shows(lut[pose], gone, {"cells": cells, "cell_rgb": lut[pose][ys, xs]}, 0, 0) < PART_HAVE
         found.append({"kind": "part", "box": list(box), "px": len(ys), "blink": False, "seen": seen,
                       "colour": colour_of[max(set(codes), key=codes.count)],
                       "cells": [[int(y), int(x)] for y, x in zip(ys.tolist(), xs.tolist())],
-                      "context": _context(a, colour_of, box, height)})
+                      "context": _context(pose, colour_of, box, height), **({"other": True} if other else {})})
     taken = np.zeros(a.shape, bool)                       # a band across the figure: no mark, no part (_bands)
     for y, x in [q for m in marks for q in m["pixels"]] + [q for f in found for q in f.get("cells", [])]:
         taken[y, x] = True
@@ -2599,13 +2633,26 @@ def features(ref, spec, loops=None):
              for i, (f, k) in enumerate(zip(found, keep))]
     out = {"size": [int(a.shape[1]), int(a.shape[0])], "anchor": [round(v, 2) for v in _anchor(a)],
            "features": feats, "transient": [], "ticked": ticked, **({"eye": spec.eye} if spec.eye else {})}
+    if not drawn and loops and any(a not in spec.actions for a in loops):   # no drawing: the parts voted
+        held = _held(loops, spec, {**out, "features": [f for f in feats if not f.get("band")]}, "part")
+        feats = [f for f in feats if f["kind"] != "part" or f.get("band") or not f.get("other")
+                 or held.get(f["id"], 0) >= LOST_HAVE]
+        for i, f in enumerate(feats):
+            if f["kind"] == "part" and not f.get("band"):
+                f["keep"] = f["keep"] and held.get(f["id"], 0) >= LOST_HAVE
+            f.pop("other", None)
+            f["id"] = i + 1
+        out["features"] = feats
+        ticked += (f"; no drawing: the parts of every pose, kept where the frames hold them in {LOST_HAVE:.0%} of "
+                   f"their poses")
+        out["ticked"] = ticked
     if eye is None and loops and any(a not in spec.actions for a in loops):   # actions alone: no rest to vote,
         held = _held(loops, spec, out)                                          # and every mark stays kept
         for f in feats:
             if f["kind"] == "mark":                       # a part keeps its own: seen when lost, or not judged
                 f["keep"] = held.get(f["id"], 0) >= LOST_HAVE
         out["ticked"] = (f"the marks the frames hold in {LOST_HAVE:.0%} of their poses (give --eye to keep the face), "
-                         f"and every part thinner than the body")
+                         f"and every part thinner than the body") + ("" if drawn else ticked[ticked.index(";"):])
     return out
 
 
@@ -5260,7 +5307,7 @@ def main(argv):
                 if any(os.path.exists(t) and os.path.exists(src) and os.path.samefile(t, src) for src in sources):
                     raise ValueError(f"--features would write over an input: {t}")
             drawing = ref if ref is not None else next(iter(loops.values()))[0]
-            found = features(drawing, spec, loops)
+            found = features(drawing, spec, loops, drawn=ref is not None)
             with open(targets[0], "w", encoding="utf-8", newline="\n") as fh:
                 json.dump(found, fh, indent=1)
                 fh.write("\n")

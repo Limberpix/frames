@@ -167,7 +167,7 @@ python -I ${CLAUDE_SKILL_DIR}/pixel_anim_check.py --loop idle=idle.png --loop mo
     second and gets the warning.
 - **A keep list says what must stay, and what may come and go.** A spark leaving a staff, a twinkle, a mote is
   meant to vanish; the mouth and the eyes are not. Pixels alone cannot tell them apart, so ask the user:
-  1. `--features` (with `--ref`, else the first frame) lists the candidates and checks nothing: each mark a patch
+  1. `--features` (with `--ref`, else the first frame, its parts then read off every pose and kept where most poses hold them) lists the candidates and checks nothing: each mark a patch
      closes in (an eye, a mouth, a stud; a patch is a colour and its near tones, so a face painted in three skins
      still closes in its mouth; marks nearer each other than the keep check's reach are one) and each part thinner
      than the body (a limb, a hand, a tail, a staff; kept) and each small piece apart from the figure (a spark, a

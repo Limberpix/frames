@@ -6,6 +6,24 @@ Versions are numbered major.minor.patch, and every update to main raises it: an 
 `python tools/version.py bump patch` before the commit. Claude Code gives installed users a new copy only when the
 version in `.claude-plugin/plugin.json` changes: commits pushed without it never reach them.
 
+## [0.1.21] - 2026-12-07
+
+### Fixed
+
+- **With no drawing, a part the first frame lost is still read and named.** `--features` without `--ref` read the
+  keep list off the first frame, so a hand, a leg or a tail the model dropped there was not listed, and its loss
+  named in no frame. The parts are now read off every distinct pose too: a pose's part that lies under half within
+  2 px of one already read joins the list, read off the pose most like the others that have it (the most overlap),
+  with that pose's surroundings, and a part the frames hold in 60 % of their poses is kept; the first frame's own
+  part held in fewer is listed unkept, another pose's dropped. On the six generated fighter idles, every part erased
+  to air in chosen frames (frame 0 among them), the list read again off each broken strip: 155 of 159 erased frames
+  named (92 of 148 before), 19 frames a part named that were not erased (20 before), and no clean strip of the ten
+  in tests/sheets names a frame it did not before. With a drawing nothing changes.
+
+### Added
+
+- tests/vote_losses.py, run by CI: those counts pinned.
+
 ## [0.1.20] - 2026-12-07
 
 ### Fixed
