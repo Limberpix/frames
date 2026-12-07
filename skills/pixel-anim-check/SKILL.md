@@ -197,9 +197,9 @@ python -I ${CLAUDE_SKILL_DIR}/pixel_anim_check.py --loop idle=idle.png --loop mo
      or more off every colour round it on the drawing, as a headband's red knot on dark hair: a knot whose red is
      erased or drawn in the hair's colour keeps its outline, and so over half its pixels), unless turned round where it meets the
      figure (up to 35 degrees, as a walk swings its legs and arms) 80 % of it shows in near colours, its outside edge
-     in the air and not on another kept part's pixels; the repair copies it from the nearest frame that shows it. A kept band (a row of one colour, 6 px or more, 1-2 tall, no patch closing it in) counts only in colours nearer its own than any round it: a red headband redrawn in the skin under it is lost. It is copied only from a pose holding 90 % of it, else drawn from the drawing. A pose a repair leaves cut short (its neighbours now hold the whole part) is drawn in a second pass.
+     in the air and not on another kept part's pixels (a part with no core, drawn in the colours round it, not sunk in what it would join: an erased hair-coloured tail is not found turned onto the head); the repair copies it from the nearest frame that shows it. A kept band (a row of one colour, 6 px or more, 1-2 tall, no patch closing it in) counts only in colours nearer its own than any round it: a red headband redrawn in the skin under it is lost. It is copied only from a pose holding 90 % of it, else drawn from the drawing. A pose a repair leaves cut short (its neighbours now hold the whole part) is drawn in a second pass.
      A kept part that shows, but far less of it drawn exactly in place than on the poses either side (under 0.7 of
-     both, and under 0.65 of its pixels), is named cut short (a limb cut to a third still fills the pixel of slack
+     both, and under 0.65 of its pixels; or two poses side by side, each under 0.55 of the whole poses either side of the pair), is named cut short (a limb cut to a third still fills the pixel of slack
      with its stump); not in a walk, which poses its limbs otherwise each time. A kept mark drawn twice, a piece in
      its colours beside it that the drawing has not, closed in by one colour, in a few poses (a third eye, a doubled
      mouth), is a `doubled` fault; the repair paints the copy over with its patch's colour. A copy of a 1-px mark,

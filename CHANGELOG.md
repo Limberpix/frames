@@ -6,6 +6,36 @@ Versions are numbered major.minor.patch, and every update to main raises it: an 
 `python tools/version.py bump patch` before the commit. Claude Code gives installed users a new copy only when the
 version in `.claude-plugin/plugin.json` changes: commits pushed without it never reach them.
 
+## [0.1.18] - 2026-12-07
+
+### Fixed
+
+- **An accessory drawn in the colours round it (a tail in the hair's colour) is named lost by its shape.** Such a
+  part has no core (no cell 40 or more off every colour round it), so a frame that erases it and keeps its outline
+  still shows over half of it within a pixel of slack. Two ways it went unnamed are closed:
+  - Erased from two frames side by side, each was held against the other in the cut-short test, and neither was
+    named. Two poses side by side are now named cut short when each shows exactly under 0.55 of what the whole poses
+    either side of the pair show (PART_CUT_PAIR). On the three generated fighter idles with the knot repainted in
+    the hair's tones, the tail erased to air is named in 15 of 15 frames on each (13 before) and repaired in all.
+    Passing any short pose to the next named a generated boy's clean idle (a hand at 50, 36 and 48 % on three poses
+    running); at PART_CUT (0.7) the repair redrew two poses of that hand it had not been asked to touch.
+  - On three idles an image model drew with a hair-coloured tail (swinging in the wind), the tail erased to air was
+    found turned round its joint onto the hair's round back. A part with no core found turned is now that mass, not
+    the part, when under 0.15 of it lies on the pose's thin pieces (what an opening takes off the body) and over 0.25
+    of the pixels round it are drawn in its colours (PART_INTO_THIN, PART_INTO_JOIN; the best turn decides, and the
+    ring is taken round the turned cells closed a pixel, so a turn's holes are no ring): erased tails named in 15, 14
+    and 14 of 15 frames (8, 5 and 11 before; the two left: one frame whose tail the opening did not take off to
+    erase, one erased 9 px of it), no other frame named. Limbs found turned on walks stay found (legs 47-82 % thin,
+    an arm against the body 5 % thin and 19 % joined).
+
+### Added
+
+- tests/accessory_losses.py: the knot repainted in the hair's tones on the drawing and the strips (a part with no
+  core), erased to air: named and repaired in 15 of 15 frames on each idle; recoloured 30 a channel or drawn a pixel
+  lower, named in none. And `tests/sheets/fighter_tail_idle_01.png`, an idle an image model drew from that drawing
+  (its tail swinging in the wind), each frame's own tail erased to air: 14 of 14 named and repaired, none other (5
+  without the turned-part rule).
+
 ## [0.1.17] - 2026-12-06
 
 ### Fixed

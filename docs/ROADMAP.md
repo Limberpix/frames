@@ -45,8 +45,14 @@ A rule is kept because it helps find or repair such a loss, not because it is al
 - [x] A 1-px band across the head (no part, no mark): a row of one colour across the figure that no patch closes
   in, kept beside the face, judged in colours nearer its own than any round it (a generated fighter's headband
   redrawn in the hair's or the face's colour: 90 of 90 frames named and repaired, none before).
-- [ ] An accessory drawn in the colours round it (a tail in the hair's colour), judged by its shape alone; a band
-  along a column or slanting (a strap, a sash); and parts read by the frames' vote without a drawing.
+- [x] An accessory drawn in the colours round it (a tail in the hair's colour), judged by its shape alone: two
+  poses side by side named cut short against the whole poses round them, and a part with no core not found turned
+  onto what it would join (an erased tail onto the hair). The fighter's knot in the hair's tones erased, 45 of 45
+  frames named and repaired (39 before); three idles an image model drew with such a tail swinging, erased, 43 of 45
+  (24 with the pair alone; the two left were not erased whole).
+- [ ] A band along a column or slanting (a strap, a sash); and parts read by the frames' vote without a drawing.
+  A part with no core recoloured 30 a channel on one frame can read cut short there (its exact share counts colours
+  under MARK_CONTRAST off the drawing's: a hair-coloured tail whose outline keeps the drawing's purple, 59 %).
 - [ ] Losses read: a feature gone or added (mouth, eye, mark, accessory), colour drift, height and scale drift,
   anchor drift (feet, body centre), a part changing sides, outline gaps, stray specks, a background fringe, a part
   cut by the cell's edge.

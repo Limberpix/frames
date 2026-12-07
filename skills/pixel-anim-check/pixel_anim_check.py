@@ -1740,6 +1740,11 @@ PART_RIM, PART_OTHER = 0.5, 0.5                          # this share of its out
                                                           # another kept part: not it
 PART_CUT, PART_CUT_MOST = 0.7, 0.65                     # a part cut short: on a pose, under this share of what it
                                                           # shows on the poses either side, and under this share at most
+PART_CUT_PAIR = 0.55                                      # two poses side by side cut short: each under this share of
+                                                          # what the whole poses either side of the pair show
+PART_INTO_THIN, PART_INTO_JOIN = 0.15, 0.25              # a part with no core found turned is what it would join
+                                                          # (_swung_into): under this share on thin pieces, over this
+                                                          # share of its ring in its colours
 PART_CORE = 6                                             # a part's core (_part_core): this many cells at least
 BAND_LONG, BAND_THICK = 6, 2                              # a band (_bands): its least length and most thickness, px
 MARK_TWICE, MARK_PURE = 2, 0.7                          # a kept mark drawn twice: a piece in its colours the drawing
@@ -1889,6 +1894,25 @@ def _part_held(colours, shown, part, oy, ox):
                                   oy, ox))
 
 
+def _cut_pair(got, pi, n):
+    """Whether pose pi and a pose beside it both show a kept part cut short (got: {pose: _part_exact share}): each
+    under PART_CUT_MOST and under PART_CUT_PAIR of what the poses just outside the pair show, both of those whole
+    (PART_CUT_MOST or more). A hair-coloured tail erased from two frames side by side, its outline left, showed
+    30-41 % exactly there, 85-100 % on the others (46 % of them at most): held against the pose beside it alone, each
+    was held against the other, and neither was named. A generated boy's hand, there on every frame, showed 53 and
+    48 % on two poses with 84 % and more either side (63 %), once the repair had drawn back the pose before them: at
+    PART_CUT the repair redrew them. Passing any pose under PART_CUT_MOST to the next named the boy's clean idle (the
+    hand at 50, 36 and 48 % on three poses running)."""
+    for step in (-1, 1):
+        mate, outer = got.get((pi + step) % n), [got.get((pi - step) % n), got.get((pi + 2 * step) % n)]
+        if mate is None or None in outer or min(outer) < PART_CUT_MOST:
+            continue
+        low = max(got[pi], mate)
+        if low < PART_CUT_MOST and low < PART_CUT_PAIR * min(outer):
+            return True
+    return False
+
+
 def _part_exact(colours, shown, part, cells):
     """The share of a kept part's pixels, placed at cells, a pose draws exactly there in a colour under MARK_CONTRAST
     off the drawing's, the part slid a pixel either way at most to show most: unlike _part_shows, no pixel of slack,
@@ -1937,6 +1961,43 @@ def _part_joint(part):
     return (float(ys.mean()) + t, float(xs.mean()) + l) if len(ys) else None
 
 
+def _thin(shown):
+    """The pose's pixels outside its biggest piece's body: those an opening of PART_OPEN of its height takes off that
+    piece (as _limbs takes a part off the drawing, a limb, a tail or a staff), and every other piece."""
+    pieces = _blobs(shown)
+    if not pieces:
+        return shown
+    ys, xs = max(pieces, key=lambda q: len(q[0]))
+    m = np.zeros(shown.shape, bool)
+    m[ys, xs] = True
+    r = max(1, round(PART_OPEN * (int(ys.max()) - int(ys.min()) + 1)))
+    return shown & ~(_dilate(~_dilate(~m, r), r) & m)
+
+
+def _swung_into(colours, shown, thin, part, cells):
+    """Whether a part drawn in the colours round it (no core), found turned at cells, is what it would join, not the
+    part: under PART_INTO_THIN of it on the pose's thin pieces (_thin), and over PART_INTO_JOIN of the pixels round
+    it (air counted) drawn in its colours (under MARK_CONTRAST off one), so it runs on into the same mass; the ring
+    is taken round the turned cells closed a pixel, so the holes a turn leaves inside them are no ring. On three
+    generated idles, a hair-coloured tail erased (the hair's round back left) was found turned onto the head in 8
+    frames (each turn tried 0 % thin, 33-56 % joined): of 15 frames erased per idle, 8, 5 and 11 were named, and at
+    these bounds 15, 14 and 14 (the two left: one frame whose tail the opening did not take off to erase, one erased
+    9 px of it). Limbs found turned on walks: legs 47-82 % thin, an arm on the body 5 % thin and 19 % joined."""
+    H, W = shown.shape
+    inside = (cells[:, 0] >= 0) & (cells[:, 0] < H) & (cells[:, 1] >= 0) & (cells[:, 1] < W)
+    yy, xx = np.clip(cells[:, 0], 0, H - 1), np.clip(cells[:, 1], 0, W - 1)
+    if (inside & thin[yy, xx]).mean() >= PART_INTO_THIN:
+        return False
+    m = np.zeros(shown.shape, bool)
+    m[yy[inside], xx[inside]] = True
+    m |= ~_dilate(~_dilate(m, 1), 1)                      # closed: a turn's holes inside it filled
+    ring = _dilate(m, 1) & ~m
+    alike = np.zeros(shown.shape, bool)
+    for c in np.unique(part["cell_rgb"].reshape(-1, 3), axis=0):
+        alike |= np.abs(colours - c).max(-1) < MARK_CONTRAST
+    return (ring & shown & alike).sum() > PART_INTO_JOIN * max(1, ring.sum())
+
+
 def _part_swung(colours, shown, part, oy, ox):
     """The part's cells as a pose draws it, or None: a kept part its surroundings do not show where they sit (a limb
     swinging, as a walk's legs and arms do) turned round where it meets the figure (_part_joint) up to PART_SWING
@@ -1951,6 +2012,7 @@ def _part_swung(colours, shown, part, oy, ox):
     jy, jx = joint
     rim = _part_rim(part)
     H, W = shown.shape
+    thin = None if part.get("band") or part.get("core") is not None else _thin(shown)
     best = None
     for deg in range(-PART_SWING, PART_SWING + 1, 5):
         c, sn = math.cos(math.radians(deg)), math.sin(math.radians(deg))
@@ -1973,7 +2035,9 @@ def _part_swung(colours, shown, part, oy, ox):
                     if (~inside | ~shown[np.clip(y, 0, H - 1), np.clip(x, 0, W - 1)]).mean() < PART_RIM:
                         continue
                 best = (key, at)
-    return best[1] if best else None
+    if best is None or (thin is not None and _swung_into(colours, shown, thin, part, best[1])):
+        return None                                       # the best turn decides: sunk in what it would join, the
+    return best[1]                                        # part is not there (a weaker turn may clip a speck)
 
 
 def _part_overlap(colours, shown, part, cells, other, other_cells):
@@ -2652,16 +2716,17 @@ def kept(loops, spec):
     as much of its core, the cells in a colour nothing round it has (_part_held: a headband's knot whose red is lost
     while its outline stays); a "piece" as a piece apart from the figure near its place holding its colour
     (_pieces_found). Fault for each feature missing, naming the frames; a part shown, but whose exact share there
-    (_part_exact) is under PART_CUT of both neighbouring poses' and under PART_CUT_MOST, is named cut short (not in the
-    travel loop, which poses its limbs otherwise each time); a mark not at its place with a like mark up to KEEP_MOVED
-    reaches off that the drawing does not draw there itself (_drawn_there) is named drawn off its place, and the fault
-    holds "moved" (its frames) and "moves" (each frame's mark pixels and the shift that puts it back) for the repair. A
-    feature marked blink may be gone in one or two runs of poses of BLINK_POSES poses at most each (a blink: lids
-    closing, then shut); an eye gone 7 poses of 8 in one run was let pass as a blink before. Unlike lostmark, no
-    majority is asked: the user said it stays. A kept eye needs the eye colour (--eye, or the keep list's "eye"):
-    without it no mark reads as the eye, and one fault says so in place of the eye named lost in every frame. A kept
-    mark drawn twice in a few poses (a third eye, a doubled mouth: _doubled, MARK_TWICE, MARK_PURE) is a doubled fault
-    holding "extra" (each frame's copy pixels) for the repair to paint over."""
+    (_part_exact) is under PART_CUT of both neighbouring poses' (or, with a pose beside it, under PART_CUT_PAIR of the
+    whole poses either side of the pair: _cut_pair) and under PART_CUT_MOST, is named cut short (not in the travel
+    loop, which poses its limbs otherwise each time); a mark not at its place with a like mark up to KEEP_MOVED
+    reaches off that the drawing does not draw there itself (_drawn_there) is named drawn off its place, and the
+    fault holds "moved" (its frames) and "moves" (each frame's mark pixels and the shift that puts it back) for the
+    repair. A feature marked blink may be gone in one or two runs of poses of BLINK_POSES poses at most each (a
+    blink: lids closing, then shut); an eye gone 7 poses of 8 in one run was let pass as a blink before. Unlike
+    lostmark, no majority is asked: the user said it stays. A kept eye needs the eye colour (--eye, or the keep
+    list's "eye"): without it no mark reads as the eye, and one fault says so in place of the eye named lost in
+    every frame. A kept mark drawn twice in a few poses (a third eye, a doubled mouth: _doubled, MARK_TWICE,
+    MARK_PURE) is a doubled fault holding "extra" (each frame's copy pixels) for the repair to paint over."""
     keep = spec.keep
     feats = [f for f in (keep or {}).get("features", []) if f["keep"]]
     out = []
@@ -2802,7 +2867,8 @@ def kept(loops, spec):
             for fi, got in exact.items():
                 for pi, share in got.items():
                     side = [got.get((pi + j) % len(runs)) for j in (-1, 1)]
-                    if None not in side and share < PART_CUT_MOST and share < PART_CUT * min(side):
+                    if share < PART_CUT_MOST and (None not in side and share < PART_CUT * min(side)
+                                                  or _cut_pair(got, pi, len(runs))):
                         cut[fi].add(pi)
                         missing[fi] = sorted(missing[fi] + [pi])
         for fi, got in twice.items():                     # a piece the poses either side have not, on a mark
