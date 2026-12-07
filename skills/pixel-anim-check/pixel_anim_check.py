@@ -1821,22 +1821,25 @@ def _part_shows(colours, shown, part, oy, ox, where=False, reach=None):
 
 
 def _bands(a, ink, rgbs, taken):
-    """The bands across a figure (an int array): [(ys, xs)], each a 4-connected piece of one colour, not ink, along a
-    row, BAND_LONG px long or more and BAND_THICK rows at most, with no air round it (8 ways) and MARK_CONTRAST or more
-    off every colour beside it but the outline's, none of it taken (a mark, a part). A headband across a fighter's
-    head (9 px, row 10) lies between the hair and the face: neither patch closes it in, so it is no mark, and inside
-    the figure it is no part either. Along a column, a painted wizard's frame gave two shading lines its other frames
-    redraw elsewhere (a side view's headbands, belts and collars run across it)."""
+    """The bands across a figure (an int array): [(ys, xs)], each an 8-connected piece of one colour, not ink, along a
+    row, a column or a slant: BAND_LONG px long or more and BAND_THICK px thick at most (no pixel of it with the 8
+    round it all its own, and BAND_THICK px for each px of its length at most), with no air round it (8 ways) and
+    MARK_CONTRAST or more off every colour beside it but the outline's, none of it taken (a mark, a part). A headband
+    across a fighter's head (9 px, row 10) lies between the hair and the face: neither patch closes it in, so it is no
+    mark, and inside the figure it is no part either; nor is a strap slanting over its tunic from the shoulder to the
+    hip (10 rows, 2 px a row)."""
     out = []
     for c in np.unique(a).tolist():
         if not c or c in ink:
             continue
-        for ys, xs in _comps4(a == c):
-            h, w = int(ys.max() - ys.min() + 1), int(xs.max() - xs.min() + 1)
-            if w < BAND_LONG or h > BAND_THICK or taken[ys, xs].any():
+        for ys, xs in _blobs(a == c):
+            long = max(int(ys.max() - ys.min() + 1), int(xs.max() - xs.min() + 1))
+            if long < BAND_LONG or len(ys) > BAND_THICK * long or taken[ys, xs].any():
                 continue
             m = np.zeros(a.shape, bool)
             m[ys, xs] = True
+            if (m & ~_dilate(~m, 1)).any():               # a pixel with the 8 round it its own: thicker than a band
+                continue
             ring = _dilate(m, 1) & ~m
             beside = [v for v in np.unique(a[ring]).tolist() if v not in ink]
             if (a[ring] == 0).any() or any(_contrast(rgbs[v], rgbs[c]) < MARK_CONTRAST for v in beside):

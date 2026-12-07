@@ -6,6 +6,24 @@ Versions are numbered major.minor.patch, and every update to main raises it: an 
 `python tools/version.py bump patch` before the commit. Claude Code gives installed users a new copy only when the
 version in `.claude-plugin/plugin.json` changes: commits pushed without it never reach them.
 
+## [0.1.19] - 2026-12-07
+
+### Fixed
+
+- **A band along a column or slanting is read.** A band was a row of one colour only, so a strap slanting over a
+  tunic (a sash, a bandolier) was read as nothing, and a frame that lost it was named in none. A band is now an
+  8-connected piece of one colour 6 px or more long along a row, a column or a slant, 2 px thick at most (no pixel
+  with the 8 round it all its own, and 2 px for each px of its length at most), with the same tests as before round
+  it. Away from the face it is listed unkept (clothing), to tick. On two idles an image model drew from the fighter
+  with a leather strap from the front shoulder to the back hip, the strap ticked and painted over in the tunic's
+  colour is named and repaired in 15 of 15 frames on each, no other frame named; recoloured 30 a channel, named in
+  none. The headband reads as before; a tunic's shading line along a column is now listed too, unkept.
+
+### Added
+
+- tests/band_losses.py: the strap case, on `tests/sheets/fighter_sash_idle_01.png` and `_02.png`, and a strap down
+  a column read as one band.
+
 ## [0.1.18] - 2026-12-07
 
 ### Fixed

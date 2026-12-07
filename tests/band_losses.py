@@ -19,6 +19,15 @@ the redraws that must pass named in no frame; on the plain sheet the band named 
 repaired in every one (drawn from the approved drawing: no pose holds it whole), the band named in no frame after.
 Before 0.1.9 the band was read as nothing and none of these was named; before 0.1.11 the plain sheet's was not
 repaired; before 0.1.12 the frame drawing part of it was named cut short once its neighbours were drawn.
+
+A band slanting over the tunic: the drawing with a leather strap from the front shoulder to the back hip (sash_drawing,
+2 px a row over 10 rows) and two idles an image model drew from it (tests/sheets/fighter_sash_idle_01 and 02). The
+strap is listed as a band, unkept (clothing, away from the face), and ticked here; each frame's own strap (its pixels
+within SASH_NEAR of the strap's colour) painted over in the tunic's colour in the 11 sets of frames above, and
+recoloured 30 a channel. Pins: the strap named and repaired in every frame painted over (15 of 15 a strip), no frame
+named on the clean strips, none recoloured, and a strap drawn down a column (sash_drawing(upright=True)) read as a
+band too (beside the tunic's shading line down its back, listed unkept as well). Before 0.1.19 a band ran along a
+row only and the strap was read as nothing.
 Exit 0 when every pin holds, 1 when one does not.
 """
 import contextlib
@@ -43,6 +52,10 @@ SHEETS = ("fighter_idle_01", "fighter_idle_02", "fighter_idle_03")
 EYE, EYE_AT, HAIR, SKIN, RED = "#3a1a14", (35, 12), "#463457", "#dc9f70", "#c8403a"
 PATTERNS = [(k,) for k in range(8)] + [(2, 5), (3, 4), (1, 4, 6)]
 PLAIN_PIN = 7                                             # measured: 7 of 8 (frame 1 draws a part of it)
+SASH, TUNIC, SASH_NEAR = (140, 90, 50), "#46a08f", 45
+SASH_ROWS = {21: (27, 28), 22: (26, 27), 23: (26, 27), 24: (25, 26), 25: (25, 26), 26: (24, 25), 27: (24, 25),
+             28: (23, 24), 29: (23, 24), 30: (23, 24)}
+SASH_SHEETS = ("fighter_sash_idle_01", "fighter_sash_idle_02")
 
 
 def drawing():
@@ -53,6 +66,79 @@ def drawing():
         with Image.open(os.path.join(d, "fighter_art.png")) as im:
             a = np.array(im.convert("RGBA"))
     return [[None if q[3] < 128 else "#%02x%02x%02x" % tuple(int(v) for v in q[:3]) for q in r] for r in a]
+
+
+def sash_drawing(upright=False):
+    """The drawing with the strap over the tunic, slanting as the sheets were asked for, or down a column."""
+    fr = drawing()
+    rows = {y: (25, 26) for y in SASH_ROWS} if upright else SASH_ROWS
+    for y, xs in rows.items():
+        for x in xs:
+            fr[y][x] = "#%02x%02x%02x" % SASH
+    return fr
+
+
+def strap(fr):
+    """A frame's own strap: its pixels over the tunic within SASH_NEAR of the strap's colour."""
+    return {(y, x) for y in range(17, 34) for x in range(18, 31)
+            if fr[y][x] is not None and pac._contrast(pac.hexrgb(fr[y][x])[:3], SASH) < SASH_NEAR}
+
+
+def recolour_strap(fr):
+    for y, x in strap(fr):
+        r, g, b = pac.hexrgb(fr[y][x])[:3]
+        fr[y][x] = "#%02x%02x%02x" % (max(0, r - 30), min(255, g + 30), min(255, b + 30))
+
+
+def sash_case(errors):
+    """The strap slanting over the tunic, lost on the two idles drawn from its drawing; and one down a column read."""
+    spec = pac.Spec(fps=8, style="redrawn", eye=EYE, eye_at=EYE_AT)
+    upright = [f for f in pac.features(sash_drawing(True), spec)["features"] if f.get("band") and f["box"][0] > 15]
+    if [21, 25, 30, 26] not in [f["box"] for f in upright]:
+        errors.append(f"a strap down a column not read as a band: the bands {[f['box'] for f in upright]}")
+    cand = pac.features(sash_drawing(), spec)
+    straps = [f for f in cand["features"] if f.get("band") and f["box"][0] > 15]
+    if len(straps) != 1 or straps[0]["keep"] or straps[0]["px"] != 20:
+        errors.append(f"the strap read as {[(f['box'], f['px'], f['keep']) for f in straps]}, not one unkept band "
+                      f"of 20 px")
+        return
+    fid = straps[0]["id"]
+    keep = dict(cand, transient=[], features=[dict(f, name=f"feature {f['id']}", keep=f["keep"] or f["id"] == fid)
+                                              for f in cand["features"]])
+    spec = pac.Spec(fps=8, style="redrawn", eye=EYE, eye_at=EYE_AT, keep=keep)
+    for name in SASH_SHEETS:
+        start = time.time()
+        frames = pac.load(os.path.join(HERE, "sheets", name + ".png"), frame=48)
+        clean = named(frames, spec)
+        if clean:
+            errors.append(f"{name}: the clean strip has kept faults {clean}")
+            continue
+        due = hit = extra = held = near = 0
+        for pattern in PATTERNS:
+            broken, shifted = copy.deepcopy(frames), copy.deepcopy(frames)
+            for k in pattern:
+                for y, x in strap(broken[k]):
+                    broken[k][y][x] = TUNIC
+                recolour_strap(shifted[k])
+            got = named(broken, spec)
+            due += len(pattern)
+            hit += len(got.get(fid, set()) & set(pattern))
+            extra += len((set().union(*got.values()) if got else set()) - set(pattern))
+            if got.get(fid):
+                out, _ = rs.repair(broken, spec)
+                if any(out[k] != broken[k] for k in range(len(frames)) if k not in pattern):
+                    errors.append(f"{name} {pattern}: the repair changed a frame it was not asked to touch")
+                held += len((got[fid] & set(pattern)) - named(out, spec).get(fid, set()))
+            near += len(set().union(*named(shifted, spec).values()) if named(shifted, spec) else set())
+        print(f"{name}: the strap painted over: named {hit} of {due}, {extra} extra, repaired {held}; recoloured 30 a "
+              f"channel: {near} frames named ({time.time() - start:.0f} s)", flush=True)
+        for what, have in (("named", hit), ("repaired", held)):
+            if have < due:
+                errors.append(f"{name}: the strap painted over: {what} {have} of {due}, pinned {due}")
+        if extra:
+            errors.append(f"{name}: the strap painted over: {extra} frames named that were not changed")
+        if near:
+            errors.append(f"{name}: the strap recoloured 30 a channel named {near} frames, pinned 0")
 
 
 def band(fr):
@@ -154,6 +240,7 @@ def run():
         errors.append(f"fighter_plain_01: the band repaired in {len(back)} of {len(got)} frames named")
     if left:
         errors.append(f"fighter_plain_01: the band named after the repair in frames {sorted(left)}, pinned none")
+    sash_case(errors)
     for e in errors:
         print("FAIL", e)
     print("band_losses: all hold" if not errors else f"band_losses: {len(errors)} failed")
