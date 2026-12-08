@@ -6,6 +6,13 @@ Versions are numbered major.minor.patch, and every update to main raises it: an 
 `python tools/version.py bump patch` before the commit. Claude Code gives installed users a new copy only when the
 version in `.claude-plugin/plugin.json` changes: commits pushed without it never reach them.
 
+## [0.1.29] - 2026-12-08
+
+### Fixed
+
+- **The README's version badge follows the version again.** 0.1.28 was committed without it, so the badge
+  still said 0.1.27 and the version check failed.
+
 ## [0.1.28] - 2026-12-08
 
 ### Added
