@@ -6,6 +6,16 @@ Versions are numbered major.minor.patch, and every update to main raises it: an 
 `python tools/version.py bump patch` before the commit. Claude Code gives installed users a new copy only when the
 version in `.claude-plugin/plugin.json` changes: commits pushed without it never reach them.
 
+## [0.1.37] - 2026-12-08
+
+### Changed
+- **Limberpix Frames, in the Limberpix organization.** The project moved from `therwn/limberpix` to
+  [Limberpix/frames](https://github.com/Limberpix/frames) and takes the name Limberpix Frames, one product of the
+  Limberpix family; the old address redirects. The README, the docs and the plugin's homepage, repository and
+  marketplace command name the new address (`/plugin marketplace add Limberpix/frames`), and the logo reads
+  Limberpix Frames (`docs/brand/limberpix-frames-logo.png`). The plugin keeps its name, `limberpix`, so installed
+  copies update and the skills stay `limberpix:pixel-animate` and `limberpix:pixel-anim-check`.
+
 ## [0.1.36] - 2026-12-08
 
 ### Changed

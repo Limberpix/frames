@@ -1,10 +1,10 @@
 # Roadmap
 
-## What Limberpix is for
+## What Limberpix Frames is for
 
 An image model draws a pixel character's sprite sheet, say a 10-frame idle, and it does not hold the character
 from frame to frame: in frames 2 and 9 the mouth is gone, in another a hat speck, an eye or a stretch of outline.
-Limberpix finds those losses and repairs them, so the sheet can go into a game.
+Limberpix Frames finds those losses and repairs them, so the sheet can go into a game.
 
 It is a quality and repair layer on top of any generator: an image model, a sprite tool, a video model. It runs
 locally, gives the same answer for the same input, spends no credits, and says which frame lost what and what it

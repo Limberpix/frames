@@ -1,9 +1,9 @@
 {
   "name": "limberpix",
   "owner": {
-    "name": "therwn"
+    "name": "Limberpix"
   },
-  "description": "Pixel-art sprite animation skills for Claude Code: find and repair what a generated sprite sheet loses between frames, animate creatures from one drawing, and check the motion before anyone sees it.",
+  "description": "Limberpix Frames: pixel-art sprite animation skills for Claude Code: find and repair what a generated sprite sheet loses between frames, animate creatures from one drawing, and check the motion before anyone sees it.",
   "plugins": [
     {
       "name": "limberpix",

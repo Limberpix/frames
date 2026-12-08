@@ -1,6 +1,6 @@
 # Asking an image model for a sheet that keeps its character
 
-Limberpix repairs what a generated sheet loses. Fewer losses to repair start with the request. This page is how to
+Limberpix Frames repairs what a generated sheet loses. Fewer losses to repair start with the request. This page is how to
 ask an image model for a pixel-art sheet of an approved drawing so that its poses keep the drawing's design, size,
 grid and face. It does not decide the motion: say that in your own words.
 

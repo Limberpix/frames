@@ -182,7 +182,7 @@ Choose the way by the drawing you start from:
 **At game size** every pixel of the drawing is a pixel of the sprite, so nothing may be resampled: a pixel turned
 or scaled a fraction comes out as a new tone, and the texture crawls. Move the drawing's own pixels instead. The
 working example is `examples/showcase/` in this repo (each creature's `*_rig.py`, and its `animate.py` docstring
-for the loops); where only `skills/` was copied, it is at https://github.com/therwn/limberpix/tree/main/examples/showcase.
+for the loops); where only `skills/` was copied, it is at https://github.com/Limberpix/frames/tree/main/examples/showcase.
 - **Place every part at whole-pixel offsets.** A fractional place needs resampling.
 - **Bend a leg, a neck or a tail row by row between its joints:** the rows at one joint move by that joint's offset,
   the rows at the next by its own, the rows between by the mix, each row rounded to whole pixels; a row moved down

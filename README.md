@@ -1,16 +1,17 @@
 <h1 align="center">
-  <img src="docs/brand/limberpix-logo.png" width="560" alt="Limberpix — Animate &amp; Check">
+  <img src="docs/brand/limberpix-frames-logo.png" width="560" alt="Limberpix Frames">
 </h1>
 
 <p align="center">
   <b>Fix what an image model's sprite sheet loses between frames.</b><br>
-  Agent skills for pixel-art animation, for Claude Code and Codex.
+  Agent skills for pixel-art animation, for Claude Code and Codex.<br>
+  <sub>Part of <a href="https://github.com/Limberpix"><b>Limberpix</b></a>, a family of pixel-art tools for games.</sub>
 </p>
 
 <p align="center">
-  <a href="https://github.com/therwn/limberpix/actions/workflows/selftest.yml"><img src="https://img.shields.io/github/actions/workflow/status/therwn/limberpix/selftest.yml?branch=main&style=flat-square&label=selftest" alt="selftest"></a>
+  <a href="https://github.com/Limberpix/frames/actions/workflows/selftest.yml"><img src="https://img.shields.io/github/actions/workflow/status/Limberpix/frames/selftest.yml?branch=main&style=flat-square&label=selftest" alt="selftest"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="License: MIT"></a>
-  <img src="https://img.shields.io/badge/version-0.1.36-informational?style=flat-square" alt="Version 0.1.36">
+  <img src="https://img.shields.io/badge/version-0.1.37-informational?style=flat-square" alt="Version 0.1.37">
   <img src="https://img.shields.io/badge/python-3.11%2B-3776ab?style=flat-square&logo=python&logoColor=white" alt="Python 3.11+">
   <img src="https://img.shields.io/badge/NumPy-013243?style=flat-square&logo=numpy&logoColor=white" alt="NumPy">
   <img src="https://img.shields.io/badge/Pillow-imaging-6d4aff?style=flat-square" alt="Pillow">
@@ -19,7 +20,7 @@
   <img src="https://img.shields.io/badge/Codex-skills-10a37f?style=flat-square&logo=openai&logoColor=white" alt="Codex skills">
   <img src="https://img.shields.io/badge/runs-locally%20%C2%B7%20no%20credits-2ea44f?style=flat-square" alt="Runs locally, no credits">
   <img src="https://img.shields.io/badge/tested%20on-Windows%20%C2%B7%20Linux-lightgrey?style=flat-square" alt="Tested on Windows and Linux">
-  <a href="https://github.com/therwn/limberpix/commits/main"><img src="https://img.shields.io/github/last-commit/therwn/limberpix?style=flat-square" alt="Last commit"></a>
+  <a href="https://github.com/Limberpix/frames/commits/main"><img src="https://img.shields.io/github/last-commit/Limberpix/frames?style=flat-square" alt="Last commit"></a>
 </p>
 
 <p align="center">
@@ -47,7 +48,7 @@
 ## ✦ How it works
 
 An image model draws a 10-frame idle and does not hold the character: the mouth is gone in frames 2 and 9, an eye
-in another. Limberpix finds those losses and draws them back from the frames that kept them.
+in another. Limberpix Frames finds those losses and draws them back from the frames that kept them.
 
 <table>
   <tr>
@@ -148,7 +149,7 @@ Every example with the commands that rebuild it: [examples/README.md](examples/R
 **Claude Code** (plugin):
 
 ```
-/plugin marketplace add therwn/limberpix
+/plugin marketplace add Limberpix/frames
 /plugin install limberpix@limberpix
 ```
 
@@ -160,13 +161,13 @@ Every example with the commands that rebuild it: [examples/README.md](examples/R
 `$pixel-anim-check`:
 
 ```
-$skill-installer install https://github.com/therwn/limberpix/tree/main/skills/pixel-animate and https://github.com/therwn/limberpix/tree/main/skills/pixel-anim-check
+$skill-installer install https://github.com/Limberpix/frames/tree/main/skills/pixel-animate and https://github.com/Limberpix/frames/tree/main/skills/pixel-anim-check
 ```
 
 **Any agent:** copy `skills/*` into its skills folder (`~/.claude/skills/`, `~/.codex/skills/`, or a project's
 `.claude/skills/`). A copy does not update itself: copy again after every pull.
 
-**Command line only:** `git clone https://github.com/therwn/limberpix` and run the scripts with Python.
+**Command line only:** `git clone https://github.com/Limberpix/frames` and run the scripts with Python.
 
 </details>
 
@@ -203,4 +204,4 @@ not rank motion. The full list of limits: [docs/usage.md](docs/usage.md#limitati
 | [docs/ROADMAP.md](docs/ROADMAP.md) | What is done and what is next |
 | [CHANGELOG.md](CHANGELOG.md) · [CONTRIBUTING.md](CONTRIBUTING.md) | Changes, and how to change it |
 
-<p align="center"><sub>MIT License © 2026 therwn · The <a href="docs/brand/LICENSE.md">brand policy</a> covers the Limberpix name and logo.</sub></p>
+<p align="center"><sub>MIT License © 2026 therwn · The <a href="docs/brand/LICENSE.md">brand policy</a> covers the Limberpix and Limberpix Frames names and logo.</sub></p>

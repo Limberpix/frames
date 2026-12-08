@@ -2,13 +2,13 @@
 
 ## Name and logo
 
-Using the Limberpix name or logo as branding for a fork, modified distribution, product, or service requires prior
+Using the Limberpix name (or a product name built on it, such as Limberpix Frames) or logo as branding for a fork, modified distribution, product, or service requires prior
 written permission from the rights holder. Permission is also required for uses that imply sponsorship, affiliation,
 or endorsement by Limberpix. You may use the name in plain text to identify the original project accurately.
 
 ## Logo artwork
 
-This policy governs [the Limberpix logo artwork](limberpix-logo.png). The artwork is excluded from the repository's
+This policy governs [the Limberpix Frames logo artwork](limberpix-frames-logo.png). The artwork is excluded from the repository's
 [MIT software license](../../LICENSE). To the extent protected by copyright, all rights in the artwork are reserved.
 Copying, adapting, or distributing the artwork requires prior written permission from the rights holder.
 

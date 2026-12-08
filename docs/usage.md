@@ -1,4 +1,4 @@
-# Using Limberpix
+# Using Limberpix Frames
 
 The full reference for the two skills and their command-line tools. The [README](../README.md) has the short version.
 Every command here runs from the repo root, and each is one line, so it pastes into bash, PowerShell and cmd alike.
@@ -43,7 +43,7 @@ Both skills work with any engine or art tool: they read and write plain PNGs and
 **1. As a Claude Code plugin (recommended).** Inside Claude Code:
 
 ```
-/plugin marketplace add therwn/limberpix
+/plugin marketplace add Limberpix/frames
 /plugin install limberpix@limberpix
 ```
 
@@ -52,27 +52,27 @@ Plugin skills are namespaced, so they show up as `limberpix:pixel-animate` and `
 **2. As Codex skills.** In Codex, ask its skill installer for the two folders, then start a new turn:
 
 ```
-$skill-installer install https://github.com/therwn/limberpix/tree/main/skills/pixel-animate and https://github.com/therwn/limberpix/tree/main/skills/pixel-anim-check
+$skill-installer install https://github.com/Limberpix/frames/tree/main/skills/pixel-animate and https://github.com/Limberpix/frames/tree/main/skills/pixel-anim-check
 ```
 
 They land in `~/.codex/skills/` (or `$CODEX_HOME/skills`). Or copy them there yourself:
-`mkdir -p ~/.codex/skills && cp -R limberpix/skills/pixel-animate limberpix/skills/pixel-anim-check ~/.codex/skills/`.
+`mkdir -p ~/.codex/skills && cp -R frames/skills/pixel-animate frames/skills/pixel-anim-check ~/.codex/skills/`.
 
 **3. As plain skills.** Copy the skill folders into your personal skills folder, or into one project's:
 
 ```bash
-git clone https://github.com/therwn/limberpix
+git clone https://github.com/Limberpix/frames
 skills_dir="$HOME/.claude/skills"                  # or "$PWD/your-project/.claude/skills"
 mkdir -p "$skills_dir"
-cp -R limberpix/skills/pixel-animate limberpix/skills/pixel-anim-check "$skills_dir/"
+cp -R frames/skills/pixel-animate frames/skills/pixel-anim-check "$skills_dir/"
 ```
 
-On Windows PowerShell, from the folder that holds `limberpix`:
+On Windows PowerShell, from the folder that holds `frames`:
 
 ```powershell
 $skillsDir = Join-Path $HOME '.claude/skills'
 New-Item -ItemType Directory -Force -Path $skillsDir | Out-Null
-Copy-Item -Recurse -Force -Path 'limberpix/skills/pixel-animate', 'limberpix/skills/pixel-anim-check' -Destination $skillsDir
+Copy-Item -Recurse -Force -Path 'frames/skills/pixel-animate', 'frames/skills/pixel-anim-check' -Destination $skillsDir
 ```
 
 Check for `pixel-animate/SKILL.md` and `pixel-anim-check/SKILL.md` under that target folder.
@@ -82,8 +82,8 @@ A copied skill does not update itself: copy again after every pull.
 **4. Only the command-line tools.** Clone the repo and run the scripts with Python:
 
 ```bash
-git clone https://github.com/therwn/limberpix
-cd limberpix
+git clone https://github.com/Limberpix/frames
+cd frames
 python -m pip install -r requirements.txt
 python skills/pixel-anim-check/pixel_anim_check.py --selftest
 ```
