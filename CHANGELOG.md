@@ -6,6 +6,19 @@ Versions are numbered major.minor.patch, and every update to main raises it: an 
 `python tools/version.py bump patch` before the commit. Claude Code gives installed users a new copy only when the
 version in `.claude-plugin/plugin.json` changes: commits pushed without it never reach them.
 
+## [0.1.36] - 2026-12-08
+
+### Changed
+- **How the body moves is an opt-in motion profile (`--motion`).** Every rule was reviewed against the purpose:
+  those that neither find nor repair what a frame loses run only with `--motion` (`Spec(motion=True)` from Python;
+  `MOTION_RULES` lists them): `still`, `shimmer`, `frozen`, `stiff`, `choppy`, `uneven`, `lurch`, `stepped`,
+  `snap`, `tick`, `hop`, `shallow`, `reshape`, the move's lifted feet, the warnings `boil`, `skate`, `gait`,
+  `seam`, the action checks, `volume`, `lag`, `split` and `hitch`, and the motion tracks printed after the faults.
+  With it a pixel-style run is as before (faults) and a redrawn one too (warnings). Without it the check finds what
+  a frame loses or breaks: a generated sheet's motion is the model's, judged by playing it, and no repair here
+  changes it. pixel-animate's check step, the examples, the showcase and their CI runs pass `--motion`. The
+  selftest names every break it makes in its profile, and every loss break without `--motion` too, no motion break.
+
 ## [0.1.35] - 2026-12-08
 
 ### Added

@@ -33,6 +33,11 @@ optional. Options:
                       choppy, boil's rates, snap, hitch, the eye tick's dwell and an action's held keys)
   --name NAME         the stem of the written files (default anim)
   --no-preview        print the same checks and motion tracks without rendering a PNG or GIF
+  --motion            also judge how the body moves (the motion profile), for loops posed from one drawing: still,
+                      shimmer, frozen, stiff, choppy, uneven, lurch, stepped, snap, tick, hop, shallow, reshape, the
+                      move's lifted feet, and the warnings boil, skate, gait, seam, an action's phases, volume, lag,
+                      split and hitch, with the motion tracks. Faults in the pixel style, warnings in the redrawn.
+                      Without it none of them runs: the check finds what a frame loses or breaks (the rest below)
   --features          list what must stay: the marks of the approved drawing (--ref, else the first frame), its
                       parts thinner than its body (limbs, a tail, a staff) and the pieces apart from it, numbered on
                       <name>_features.png and written to <name>_features.json in --out. With --eye the face's marks
@@ -79,7 +84,7 @@ optional. Options:
 Exit code: 0 no fault, 1 one fault or more, 2 a usage error (a bad option, a missing file, a strip that does not cut).
 Frame numbers in the output are 0-based: move[3] is the move's fourth frame; "frame k" in a jump or a snap is the
 change from frame k to the next.
-Faults (each a line "kind: ..."):
+Faults (each a line "kind: ..."; those --motion lists run only with it):
   size     frames differ in size            empty    a frame with nothing drawn
   apart    a piece apart from the figure
   eye      the eye missing on a frame, or (in the idle or the move; a warning elsewhere) the eye leaving its head's
@@ -273,13 +278,21 @@ def lum_hex(v):
     return 0.299 * r + 0.587 * g + 0.114 * b
 
 
+# The motion profile (--motion, Spec(motion=True)): rules on how the body moves. None finds or repairs what a frame
+# loses, so they run only when asked for, as for a loop posed from one drawing (pixel-animate); a generated sheet's
+# motion is the model's, judged by playing it. "ground" is one only for the move's lifted feet (a warning).
+MOTION_RULES = {"still", "shimmer", "frozen", "stiff", "choppy", "uneven", "lurch", "stepped", "snap", "tick", "hop",
+                "shallow", "reshape", "boil", "skate", "gait", "seam", "counter", "strike", "recover", "stage",
+                "piston", "gravity", "squash", "volume", "lag", "split", "hitch"}
+
+
 class Spec:
     """What the check knows of a creature. Pixels are any hashable colour key; lum and rgb read one (default: hex)."""
 
     def __init__(self, ink=None, shadow=(), effects=(), eye=None, flier=False, idle="idle", move="move",
                  allow=None, glows_eye=(), lum=lum_hex, rgb=hexrgb, gait=True, fps=30, facing="right",
                  actions=None, speed=None, parts=None, squash=(), palette=None, glow=(), ref=None, marks=(),
-                 sheets=(), min_rate=None, style="pixel", spots=None, eye_at=None, keep=None):
+                 sheets=(), min_rate=None, style="pixel", spots=None, eye_at=None, keep=None, motion=False):
         self.ink, self.shadow, self.effects = ink, set(shadow), set(effects)
         self.eye_at = tuple(eye_at) if eye_at else None   # (column, row) of the eye on a loop's first frame: which
                                                           # piece of the eye colour is the eye (see _eye_piece)
@@ -305,6 +318,8 @@ class Spec:
         self.spots = dict(spots or {})                    # {group name: [(row, column)]}: small marks of the
                                                           # approved drawing (ref), placed by eye (spots)
         self.keep = read_keep(keep) if keep else None     # the keep list (features(), confirmed): kept and transient
+        self.motion = motion                              # the motion profile: how the body moves (MOTION_RULES), a
+                                                          # fault in the pixel style, a warning in the redrawn
 
     def is_ink(self, v):
         return v in self.ink if self.ink is not None else v is not None and self.lum(v) < 40
@@ -772,7 +787,7 @@ def _check(loops, spec, warns=None):
                 ground = max(feet, key=lambda g: (lows.count(g), g))
                 off = ", ".join(f"{a}[{k}]" for k, g in enumerate(lows) if g != ground)
                 faults.append(f"ground: {a} the feet leave the ground line (rows {sorted(feet)}) in {off}")
-            elif len(feet) > 1 and spec.gait:             # the move of a legged body: a warning only
+            elif len(feet) > 1 and spec.gait and spec.motion:   # the move of a legged body: a warning only
                 warns.append(f"warn: ground: {a} the lowest drawn row moves (rows {sorted(feet)}): a lift applied "
                              f"to the whole figure takes the feet off the ground twice a stride; raise the body, not "
                              f"the feet. A run, a gallop or a hopping gait leaves the ground on purpose")
@@ -784,20 +799,22 @@ def _check(loops, spec, warns=None):
         faults += _knocked(a, frames, spec)
 
         body = sum(v is not None for r in figs[0] for v in r)
-        if a == spec.move and body and mean / body < STILL:
+        if spec.motion and a == spec.move and body and mean / body < STILL:
             faults.append(f"still: {a} changes {mean / body:.1%} of the figure a frame")
-        if spec.style == "pixel":                         # a redrawn pose redraws its texture on purpose
+        if spec.motion and spec.style == "pixel":         # a redrawn pose redraws its texture on purpose
             faults += _shimmer(a, figs, spec)
     redrawn = spec.style == "redrawn"
-    face = reshape(loops, spec, warns)
+    face = reshape(loops, spec, warns) if spec.motion else []
     if redrawn:                                           # a redrawn face changes its pixels on purpose
         warns += ["warn: " + x for x in face]
         face = []
     # How the body moves: a fault for a loop posed from one drawing, a warning for redrawn frames (drawn one by one
     # or generated), whose check is that every frame keeps the character (lostmark, gaps, spots, eye, apart, ...):
     # the motion a model gave is judged by playing it, and no repair here can change it.
+    # Run only in the motion profile (--motion): none of them finds or repairs a loss.
     motion = (frozen(loops, spec) + stiff(loops, spec) + (stepped(loops, spec) if redrawn else cadence(loops, spec))
-              + snap(loops, spec) + tick(loops, spec, warns) + hop(loops, spec) + shallow(loops, spec))
+              + snap(loops, spec) + tick(loops, spec, warns) + hop(loops, spec) + shallow(loops, spec)
+              ) if spec.motion else []
     faults += planted(loops, spec) + scale(loops, spec)   # a fault in either style: the feet are the character's
     if redrawn:
         still = [x for x in faults if x.startswith("still:")]
@@ -809,8 +826,8 @@ def _check(loops, spec, warns=None):
               + (gaps(loops, spec) if redrawn else [])
               + vanish(loops, spec) + face + palette_faults + marks(all_loops, spec, warns, empty_frames)
               + spots(all_loops, spec, warns) + added(loops, spec))
-    for later in (action, boil, seam, skate, gait, parts, orphans, doubles, blend, drift, swap, split,
-                  hitch):                                 # warnings
+    for later in (orphans, doubles, blend, drift, swap) + ((action, boil, seam, skate, gait, parts, split, hitch)
+                                                           if spec.motion else ()):   # warnings
         later(loops, spec, warns)
     return faults
 
@@ -5269,7 +5286,7 @@ VALUED = {"--loop", "--frame", "--frames", "--eye", "--eye-at", "--facing", "--i
           "--glows-eye", "--idle", "--move", "--out", "--fps", "--name", "--action", "--speed", "--parts", "--squash",
           "--palette", "--glow", "--ref", "--mark", "--sheet", "--key", "--min-rate", "--style", "--spots", "--json",
           "--keep"}
-FLAGS = {"--flier", "--legless", "--no-preview", "--selftest", "--help", "-h", "--features"}
+FLAGS = {"--flier", "--legless", "--no-preview", "--selftest", "--help", "-h", "--features", "--motion"}
 
 
 def report(loops, faults, warns=()):
@@ -5325,19 +5342,25 @@ def _unnamed(loops, spec, idle_given, move_given):
     this kind of body are named (hop, stiff, skate and gait never run on a flier; shallow only on one). Checking an
     action loop alone is fine, so these are notes, not errors."""
     out, legged = [], not spec.flier and spec.gait
+
+    def running(names):                                   # the motion profile's only with --motion
+        return [x for x in names if spec.motion or x not in MOTION_RULES]
+
     if not idle_given and spec.idle not in loops:
-        skip = ["snap"] + (["hop"] if legged else []) + (["shallow"] if spec.flier else []) + ["drift"]
+        skip = running(["snap"] + (["hop"] if legged else []) + (["shallow"] if spec.flier else []) + ["drift"]
+                       + ([] if spec.flier else ["scale"]))
+        judge = running(["frozen", "tick", "reshape", "mark", "lag"])
         out.append(f"note: no loop is named '{spec.idle}' (name the rest loop with --idle NAME): {_and(skip)} "
-                   f"{'is' if len(skip) == 1 else 'are'} not run, and frozen, tick, reshape, mark and lag do not "
-                   f"judge a loop as the idle")
+                   f"{'is' if len(skip) == 1 else 'are'} not run, and {_and(judge)} "
+                   f"{'does' if len(judge) == 1 else 'do'} not judge a loop as the idle")
     if not move_given and spec.move not in loops:
-        skip = ["still"] + (["stiff", "skate", "gait"] if legged else [])
-        judge = ["frozen"] + (["tick"] if spec.flier else []) + ["mark", "lag"]
-        rest = (", and shallow judges the idle without a move to compare" if spec.flier
-                else ", and ground judges every loop")
-        out.append(f"note: no loop is named '{spec.move}' (name the travel loop with --move NAME): {_and(skip)} "
-                   f"{'is' if len(skip) == 1 else 'are'} not run, {_and(judge)} do not judge a loop as the move"
-                   f"{rest}")
+        skip = running(["still"] + (["stiff", "skate", "gait"] if legged else []))
+        judge = running(["frozen"] + (["tick"] if spec.flier else []) + ["mark", "lag"])
+        rest = (", and shallow judges the idle without a move to compare" if spec.flier and spec.motion
+                else "" if spec.flier else ", and ground judges every loop")
+        out.append(f"note: no loop is named '{spec.move}' (name the travel loop with --move NAME): "
+                   + (f"{_and(skip)} {'is' if len(skip) == 1 else 'are'} not run, " if skip else "")
+                   + f"{_and(judge)} {'does' if len(judge) == 1 else 'do'} not judge a loop as the move{rest}")
     return out
 
 
@@ -5582,7 +5605,7 @@ def main(argv):
                     palette={v for r in pal for v in r if v is not None} if pal else None,
                     glow=cols("--glow"), ref=ref, marks=sorted(cols("--mark")),
                     sheets=opt("--sheet", many=True), min_rate=min_rate, style=style, spots=spot_groups,
-                    eye_at=eye_at, keep=keep)
+                    eye_at=eye_at, keep=keep, motion="--motion" in got)
         name = opt("--name", "anim")
         if not name or name in (".", "..") or any(c in '/\\:<>"|?*' or ord(c) < 32 for c in name):
             raise ValueError(f"--name must be a file name, not {name!r}")
@@ -5646,7 +5669,7 @@ def main(argv):
             if os.path.isdir(src) and len({_frame_size(f) for f in loops[a]}) > 1:
                 print(f"  {a}: {src} has differently sized PNGs; move any old contact sheet out of the frame folder")
         return 1                                          # the pictures and motion tracks compare pixels by position
-    for line in tracks(loops, spec):                     # read these before the GIF (the eye's rows, the steps)
+    for line in tracks(loops, spec) if spec.motion else ():   # read these before the GIF (the eye's rows, steps)
         print("  " + line)
     if out is not None:
         try:

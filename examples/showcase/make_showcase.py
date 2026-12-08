@@ -73,7 +73,7 @@ def spec(key):
                     actions={"attack": c["action"]}, speed=c["speed"],
                     parts={a: pac.load(path(key, f"check/{key}_{a}_parts.png"), frame=c["frame"]) for a in LOOPS},
                     squash=c["squash"], palette={v for r in pal for v in r if v is not None},
-                    ref=pac.load(path(key, c["ref"]), frames=1)[0])
+                    ref=pac.load(path(key, c["ref"]), frames=1)[0], motion=True)
 
 
 def rgba(frame):

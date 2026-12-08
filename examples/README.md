@@ -65,13 +65,13 @@ check on. The walker's frames are 34 px wide, the flier's 30 px; both have the e
 
 ```sh
 # the clean walker: "walker: 0 fault(s)", exit 0
-python skills/pixel-anim-check/pixel_anim_check.py --loop idle=examples/walker_idle.png --loop move=examples/walker_move.png --frame 34 --eye "#ffcc33" --out out --name walker
+python skills/pixel-anim-check/pixel_anim_check.py --loop idle=examples/walker_idle.png --loop move=examples/walker_move.png --frame 34 --eye "#ffcc33" --motion --out out --name walker
 
 # one move pose knocked 4 px sideways: two "jump" faults around frame 8, exit 1
-python skills/pixel-anim-check/pixel_anim_check.py --loop idle=examples/walker_idle.png --loop move=examples/broken_move.png --frame 34 --eye "#ffcc33" --out out --name broken
+python skills/pixel-anim-check/pixel_anim_check.py --loop idle=examples/walker_idle.png --loop move=examples/broken_move.png --frame 34 --eye "#ffcc33" --motion --out out --name broken
 
 # the flier casts a ground shadow, named with --shadow: "flier: 0 fault(s)"
-python skills/pixel-anim-check/pixel_anim_check.py --loop idle=examples/flier_idle.png --loop move=examples/flier_move.png --frame 30 --eye "#ffcc33" --flier --shadow "#2b2430" --out out --name flier
+python skills/pixel-anim-check/pixel_anim_check.py --loop idle=examples/flier_idle.png --loop move=examples/flier_move.png --frame 30 --eye "#ffcc33" --flier --shadow "#2b2430" --motion --out out --name flier
 ```
 
 Each run prints the folder holding the contact sheet and GIF. The `png` and `gif` paths in
@@ -115,7 +115,7 @@ further from the body move more, the head holds at the turns and the headband's 
 
 ```sh
 python examples/fighter/fighter.py out/fighter
-python skills/pixel-anim-check/pixel_anim_check.py --loop idle=out/fighter/fighter_idle.png --frame 48 --eye "#3a1a14" --ink "#1b1420,#4a3346" --parts idle=out/fighter/fighter_idle_parts.png --palette out/fighter/fighter_art.png --ref out/fighter/fighter_art.png --out out --name fighter
+python skills/pixel-anim-check/pixel_anim_check.py --loop idle=out/fighter/fighter_idle.png --frame 48 --motion --eye "#3a1a14" --ink "#1b1420,#4a3346" --parts idle=out/fighter/fighter_idle_parts.png --palette out/fighter/fighter_art.png --ref out/fighter/fighter_art.png --out out --name fighter
 ```
 
 The check prints `fighter: 0 fault(s)` with no warning. CI runs both commands.

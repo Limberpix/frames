@@ -77,7 +77,7 @@ outline is drawn last round whatever the parts cover.
 
 Check (from this folder):
   python ../../../skills/pixel-anim-check/pixel_anim_check.py --loop idle=bird_idle.png --loop move=bird_move.png
-         --loop attack=bird_attack.png --frame 86 --eye "#22110f" --ink "#0e0a16,#1f5d68,#5a1f2c" --flier
+         --loop attack=bird_attack.png --frame 86 --motion --eye "#22110f" --ink "#0e0a16,#1f5d68,#5a1f2c" --flier
          --action attack:strike:right --speed 1.0 --effects "#e2f8ff,#7fb6c8,#fff0a8"
          --parts idle=check/bird_idle_parts.png --parts move=check/bird_move_parts.png
          --parts attack=check/bird_attack_parts.png --squash "#3f7fd0,#24497a,#c8a040,#9a6b2f,#40c0a0,#d88a3a"

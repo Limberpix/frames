@@ -56,7 +56,7 @@ def main():
     idle = out / "beacon_idle.png"
     strip.save(idle)
     return pixel_anim_check.main(["--loop", f"idle={idle}", "--frame", str(width), "--eye", EYE, "--flier",
-                                  "--out", str(out), "--name", "beacon"])
+                                  "--motion", "--out", str(out), "--name", "beacon"])
 
 
 if __name__ == "__main__":

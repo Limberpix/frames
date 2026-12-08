@@ -10,7 +10,7 @@
 <p align="center">
   <a href="https://github.com/therwn/limberpix/actions/workflows/selftest.yml"><img src="https://img.shields.io/github/actions/workflow/status/therwn/limberpix/selftest.yml?branch=main&style=flat-square&label=selftest" alt="selftest"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="License: MIT"></a>
-  <img src="https://img.shields.io/badge/version-0.1.35-informational?style=flat-square" alt="Version 0.1.35">
+  <img src="https://img.shields.io/badge/version-0.1.36-informational?style=flat-square" alt="Version 0.1.36">
   <img src="https://img.shields.io/badge/python-3.11%2B-3776ab?style=flat-square&logo=python&logoColor=white" alt="Python 3.11+">
   <img src="https://img.shields.io/badge/NumPy-013243?style=flat-square&logo=numpy&logoColor=white" alt="NumPy">
   <img src="https://img.shields.io/badge/Pillow-imaging-6d4aff?style=flat-square" alt="Pillow">
@@ -119,7 +119,11 @@ idle, a move and an attack.
 | **Timing** | choppy or uneven holds, a dead stop then a burst, 1-px ticks, a pop or a pose knocked sideways, a part that vanishes | a repeated pose at the loop's seam, outline boil |
 | **Texture and face** | shimmer, a redrawn face | |
 | **Actions** | | anticipation, strike, recovery, jumps and landings |
-| **Redrawn frames** (`--style redrawn`) | a kept mark gone in some frames, a broken outline, small marks missing | slow and stepped motion, and every other motion check |
+| **Redrawn frames** (`--style redrawn`) | a kept mark gone in some frames, a broken outline, small marks missing | with `--motion`, slow and stepped motion, and every other motion check |
+
+How the body moves (a frozen head, a walk that never rises, shallow beats, the timing rows, shimmer and a redrawn
+face, and the warnings beside them) is the motion profile: it runs only with `--motion`, as pixel-animate runs it
+on loops posed from one drawing. A generated sheet's motion is the model's, judged by playing it.
 
 Every fault, what it means and its usual fix: [pixel-anim-check/SKILL.md](skills/pixel-anim-check/SKILL.md).
 

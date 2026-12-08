@@ -52,7 +52,7 @@ ROAD_SPEED = 0.5 game px a frame (1 px a pose): show the move over a ground scro
 
 Check (from this folder; 0 faults, 0 warnings):
   python ../../../skills/pixel-anim-check/pixel_anim_check.py --loop idle=lizard_idle.png --loop move=lizard_move.png
-         --loop attack=lizard_attack.png --frame 113 --eye "#ffaf2e" --ink "#140f1e,#2f5634"
+         --loop attack=lizard_attack.png --frame 113 --motion --eye "#ffaf2e" --ink "#140f1e,#2f5634"
          --effects "#5e1830,#8e2347,#d84a68,#ff8f97,#fff4e8,#ffc0b0" --action attack:strike:right --speed 0.5
          --parts idle=check/lizard_idle_parts.png --parts move=check/lizard_move_parts.png
          --parts attack=check/lizard_attack_parts.png --squash "#208040,#909020" --palette check/lizard_art.png

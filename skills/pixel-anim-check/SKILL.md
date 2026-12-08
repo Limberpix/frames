@@ -1,6 +1,6 @@
 ---
 name: pixel-anim-check
-description: Find and repair what an image model's pixel-art sprite sheet loses between frames (a mouth, an eye or a mark gone in some frames, effects allowed to come and go), write the request that keeps those losses down before the sheet is drawn, and check a pixel-art sprite animation (idle, walk, attack or any loop of a character or creature) for faults that make sprite motion look broken. Takes sprite strips, frame folders or GIFs plus the eye colour. Reports lost eyes, mouths, marks and limbs, stray specks, open outlines, size mismatches, feet off the ground or sliding, pops, texture shimmer, a frozen head, choppy or uneven timing, hops, vanishing parts, a redrawn face and colours off the palette; warns on walk bobs, seams, outline boil, action timing, part volume and lag, blends, orphan pixels and drift from the approved drawing; writes a contact sheet and a GIF for a look by eye. Use whenever a sprite animation is made or changed, and before showing or shipping one.
+description: Find and repair what an image model's pixel-art sprite sheet loses between frames (a mouth, an eye or a mark gone in some frames, effects allowed to come and go), write the request that keeps those losses down before the sheet is drawn, and check a pixel-art sprite animation (idle, walk, attack or any loop of a character or creature) for faults that make sprite motion look broken. Takes sprite strips, frame folders or GIFs plus the eye colour. Reports lost eyes, mouths, marks and limbs, stray specks, added pieces, poses at another size, open outlines, size mismatches, feet off the ground or sliding, pops, vanishing parts and colours off the palette; warns on blends, orphan pixels and drift from the approved drawing; with --motion (a loop posed from one drawing) also shimmer, a frozen head, choppy timing, hops, walk bobs, boil and action timing; writes a contact sheet and a GIF for a look by eye. Use whenever a sprite animation is made or changed, and before showing or shipping one.
 ---
 
 # Pixel-art animation check
@@ -67,7 +67,7 @@ python -I ${CLAUDE_SKILL_DIR}/pixel_anim_check.py --loop idle=idle.png --loop mo
        [--glows-eye attack] [--idle idle --move move] [--facing left] [--legless] [--fps 30] \
        [--action bite:strike:right] [--speed 0.5] [--parts move=move_parts.png --squash "#ff0000"] \
        [--palette approved.png] [--ref approved.png] [--glow "#fff4c8"] [--mark "#5ad1e0"] [--sheet move] \
-       [--key "#ff00ff"] [--eye-at 20,9] --out check --name fox
+       [--key "#ff00ff"] [--eye-at 20,9] [--motion] --out check --name fox
 ```
 
 - A loop is a horizontal strip PNG, a folder of frame PNGs, or a GIF.
@@ -95,16 +95,17 @@ python -I ${CLAUDE_SKILL_DIR}/pixel_anim_check.py --loop idle=idle.png --loop mo
 - The outline is every colour darker than lightness 40, unless `--ink` names it. A drawing lined only in places (lit
   edges and pale limbs with no line) gives `outline` on every frame in the default style. Run the approved drawing
   alone first: if it shows the same count, the fault is the drawing's style and not a pose's.
-- `--facing left` for a creature whose head faces left (where `reshape` reads the face); `--legless` for a snake or
-  slug (no body rise asked of its move, and `hop` judges every loop); `--fps` the rate the game plays the loops at.
-  `choppy` and `stepped` are counted in time, so they turn on that rate: a sheet that comes with no rate has none
-  to check, and the rate you assume decides them (one hand-drawn 10-frame idle gets `stepped` at 8.3 and at 10 fps
-  and passes at 12). Say which rate you assumed.
+- `--motion` judges how the body moves too (the motion profile), for loops posed from one drawing (pixel-animate):
+  `still`, `shimmer`, `frozen`, `stiff`, `choppy`, `uneven`, `lurch`, `stepped`, `snap`, `tick`, `hop`, `shallow`,
+  `reshape`, the move's lifted feet, the warnings `boil`, `skate`, `gait`, `seam`, an action's phases, `volume`,
+  `lag`, `split` and `hitch`, and the motion tracks. Without it none of them runs: a generated sheet's motion is the
+  model's, judged by playing it, and no repair here changes it.
+- `--facing left` for a head facing left (where `reshape` reads the face); `--legless` for a snake or slug (no body
+  rise asked of its move, `hop` judging every loop); `--fps` the game's rate: `choppy` and `stepped` turn on it (one
+  hand-drawn 10-frame idle gets `stepped` at 10 fps and passes at 12), so say which rate you assumed.
 - Name the rest and travel loops `idle` and `move`, or give `--idle NAME --move NAME`. Several checks are tied to
-  those two loops (`snap`, `hop`, `shallow` and `drift` to the idle; `still`, `stiff`, `skate` and `gait` to the
-  move), so under other names they do not run and the result looks cleaner than it is. The run prints a `note:` line
-  for each missing name, naming the checks that apply to that body; a name given with `--idle` or `--move` that
-  matches no loop is a usage error.
+  them (`snap`, `hop`, `shallow`, `drift`, `scale` to the idle; `still`, `stiff`, `skate`, `gait` to the move): under
+  other names they do not run, and a `note:` line names them; a name given that matches no loop is a usage error.
 - `--action NAME[:KIND[:DIR]]` declares an action loop. Every declared action may hold up to two keys (a wind-up
   and a follow-through, as a common attack pattern does), each up to 13 frames at 30 fps, outside `choppy` and `uneven`; the
   second must be at least twice the median of the other holds. Its other frames keep every rule. KIND
@@ -130,9 +131,8 @@ python -I ${CLAUDE_SKILL_DIR}/pixel_anim_check.py --loop idle=idle.png --loop mo
     `eye`, `mark`), a broken outline (`gaps`), a stray speck (`apart`), a colour off the palette, a pose knocked
     sideways or off the ground, a part that vanishes. These are what a generated sheet gets wrong and what can be
     repaired.
-  - How the body moves only warns: `stepped` (it takes the place of `choppy`, `uneven` and `lurch`: the whole body
-    moving at least 6 times a second, a new pose changing 40 % of the figure's tiles), `frozen`, `stiff`, `snap`,
-    `tick`, `hop`, `shallow` and `still`. The motion a model gave is judged by playing the loop.
+  - With `--motion`, how the body moves only warns, `stepped` taking the place of `choppy`, `uneven` and `lurch`
+    (the whole body moving at least 6 times a second, a new pose changing 40 % of the figure's tiles).
   - `shimmer` and `drift` are not run, `reshape` only warns, and `outline` warns once a loop: a redrawn pose
     changes its texture and its face's pixels on purpose, and may line its edges in colour on every frame.
   - `lostmark` lets the poses vote. Each mark a patch of one colour closes in (a mouth or an eye on a face, a stud

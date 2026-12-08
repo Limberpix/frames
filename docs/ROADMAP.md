@@ -16,7 +16,7 @@ A rule is kept because it helps find or repair such a loss, not because it is al
 
 | | Done | Missing |
 |---|---|---|
-| **Finding** | `pixel-anim-check --style redrawn`: `lostmark` (a mark inside a patch, such as a mouth, gone in some poses), `spots` (marks placed on the approved drawing), `gaps`, `apart`, `eye`, `palette`, `mark`, `vanish`. On a generated wizard idle it names the mouthless poses (9, 10, 13, 15) and the hat's lost specks exactly as the viewer did. Motion checks only warn in this style | Finding a loss without a reference or hand-placed marks; scale, colour and anchor drift as faults; a part changing sides; machine-readable output |
+| **Finding** | `pixel-anim-check --style redrawn`: `lostmark` (a mark inside a patch, such as a mouth, gone in some poses), `keep` (a confirmed keep list), `spots`, `gaps`, `apart`, `added`, `scale`, `ground`, `eye`, `palette`, `mark`, `vanish`, each with its frames and a box where it lies on them (`--json`). On a generated wizard idle it names the mouthless poses (9, 10, 13, 15) and the hat's lost specks exactly as the viewer did. Motion checks run only with `--motion` | Colour drift as a fault; a piece added in the character's own colours; a part changing sides |
 | **Repairing** | `repair_sheet.py`: a lost mark drawn back from the nearest frame that has it, every other frame left as it is, a log and a before-and-after picture. `prepare_sheet.py`: a generated sheet keyed out, split, scaled, anchored and brought onto the drawing's grid | Colour drift repaired |
 | **Measuring** | One labelled sample (the generated wizard idle, 32 per-frame judgements). `tests/known_losses.py`: marks erased in chosen frames of real generated frames; on six generated sheets of two characters `keep` found 163 of 163 with no extra frame, the repair 163 of 163, pinned in CI by `tests/known_losses_ci.py` on the strips in `tests/sheets` | Losses labelled by a person on real sheets |
 
@@ -27,8 +27,15 @@ A rule is kept because it helps find or repair such a loss, not because it is al
 - [x] The README and pixel-anim-check's SKILL.md lead with the generated-sheet workflow: a sheet and the approved
   drawing in, the faulty frames and a repaired sheet out. Posing one drawing (`pixel-animate`) stays as the second
   route.
-- [ ] Every remaining rule is reviewed against the purpose. A rule that neither finds nor repairs a loss moves to an
-  opt-in motion profile.
+- [x] Every remaining rule is reviewed against the purpose. A rule that neither finds nor repairs a loss moves to an
+  opt-in motion profile: `--motion` (`Spec(motion=True)`, `MOTION_RULES`). Kept by default, as they find what a
+  frame loses or breaks: size, empty, apart, eye (gone, or off its head's box), outline, ground (an idle's feet off
+  the line), jump (a pop, a pose knocked sideways), planted, scale, palette, mark, lostmark, keep and doubled, gaps,
+  spots, vanish, added, and the warnings orphans, speck, doubles, blend, drift and swap. Moved: still, shimmer,
+  frozen, stiff, choppy, uneven, lurch, stepped, snap, tick, hop, shallow, reshape, the move's lifted feet, and the
+  warnings boil, skate, gait, seam, the action checks, volume, lag, split and hitch, with the motion tracks.
+  pixel-animate's check step and the examples pass `--motion`; every break the selftest makes is named in its
+  profile and, a loss, without it.
 - [x] One warning a loop where there was one a frame (`outline`), and no `drift` reading that every pixel of a
   redrawn pose differs: on six generated idles, 48 outline lines are 6 and 6 drift lines none.
 

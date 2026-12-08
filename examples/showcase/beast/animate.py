@@ -69,7 +69,7 @@ ROAD_SPEED = 1.0 game px a frame (2 px a pose; 30 px/s at 30 fps): show the move
 
 Check (from this folder; 0 faults, 0 warnings):
   python ../../../skills/pixel-anim-check/pixel_anim_check.py --loop idle=beast_idle.png --loop move=beast_move.png
-         --loop attack=beast_attack.png --frame 93 --eye "#f2aa3c"
+         --loop attack=beast_attack.png --frame 93 --motion --eye "#f2aa3c"
          --ink "#120f19,#191a2e,#242844,#323a5c,#404e78,#566594"
          --effects "#fff9e6,#ffd25e,#c3cdf0,#7d89b8" --action attack:strike:right --speed 1.0
          --parts idle=check/beast_idle_parts.png --parts move=check/beast_move_parts.png

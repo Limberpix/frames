@@ -392,10 +392,11 @@ reshapes.
      length over the frames between excursions) is under 0.18, warn when the peak lies in [0.5, 1.0);
    - `seat`: the step that seats a figure on its ground line must never translate a whole frame; assert that no
      frame moved.
-3. Run **pixel-anim-check** on every loop (idle, move and action) and fix every fault (`choppy`, `snap`, `tick`,
-   `hop`, `vanish`, `shallow`, `reshape` and the older ones). Give it every input it takes (its SKILL.md lists
-   them): which actions are strikes and their direction, the part strip (2, step 6), and the approved drawing at
-   game size with its palette, so it can compare the rest pose and the colours with it.
+3. Run **pixel-anim-check** with `--motion` on every loop (idle, move and action) and fix every fault (`choppy`,
+   `snap`, `tick`, `hop`, `vanish`, `shallow`, `reshape` and the older ones; without `--motion` the motion rules do
+   not run). Give it every input it takes (its SKILL.md lists them): which actions are strikes and their
+   direction, the part strip (2, step 6), and the approved drawing at game size with its palette, so it can compare
+   the rest pose and the colours with it.
    - A clean run is a floor, not the result. Do not tune a loop toward a number in place of the look: not the fault
      count, and not a pixel match with a reference animation either. A cut-out idle brought 40 % nearer a hand-drawn
      one by pixel difference was judged worse, played, than the version before it. If a change is meant to make the

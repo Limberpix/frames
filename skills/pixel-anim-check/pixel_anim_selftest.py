@@ -23,6 +23,13 @@ from PIL import Image, ImageSequence
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pixel_anim_check as pac                           # noqa: E402
 
+
+def Spec(**kw):
+    """The check's Spec with the motion profile on unless a case says otherwise: most cases judge how the body moves,
+    and the default (loss rules alone) has its own cases (motion_profile)."""
+    return pac.Spec(**{"motion": True, **kw})
+
+
 INK, FUR, BELLY, EYE, SHADOW = "#1a1216", "#c8946a", "#e3c09a", "#ffcc33", "#2b2430"
 MID = "#d6aa82"                                           # between FUR and BELLY: a sub-pixel in-between tone
 
@@ -165,11 +172,15 @@ def broken_move(frames):
     return broken
 
 
+def base_kw(who):
+    return dict(eye=EYE) if who == "walker" else dict(eye=EYE, flier=True, shadow={SHADOW})
+
+
 def run(verbose=False):
     """Every case, one line each; False when any fails. verbose adds the numbers behind the special clean cases."""
     walker, flier = creatures()
-    ws = pac.Spec(eye=EYE)
-    fs = pac.Spec(eye=EYE, flier=True, shadow={SHADOW})
+    ws = Spec(eye=EYE)
+    fs = Spec(eye=EYE, flier=True, shadow={SHADOW})
     ok = True
     for name, loops, spec in (("walker", walker, ws), ("flier", flier, fs)):
         f = pac.check(loops, spec)
@@ -423,8 +434,7 @@ def run(verbose=False):
     for kind, who, fn in cases:
         L = copy.deepcopy(walker if who == "walker" else flier)
         extra = fn(L) or {}                               # a case may declare more of the spec (an action, parts)
-        spec = pac.Spec(**dict(dict(eye=EYE) if who == "walker" else dict(eye=EYE, flier=True, shadow={SHADOW}),
-                               **extra))
+        spec = Spec(**dict(base_kw(who), **extra))
         warns = []
         f = pac.check(L, spec, warns)
         hit = [x for x in f if x.startswith(kind + ":")]
@@ -433,6 +443,14 @@ def run(verbose=False):
         print(f"{kind:8s} on {who:7s} {how}" + (f"  (also: {(f + warns)[0][:110]})" if (f + warns) and how == "MISSED"
                                                else ""))
         ok &= bool(hit or soft)
+        plain = []                                        # the default, the motion profile off: a motion break is
+        f = pac.check(L, pac.Spec(**dict(base_kw(who), **extra)), plain)   # not named,
+        named = [x for x in f + plain if x.removeprefix("warn: ").startswith(kind + ":")]   # a loss still is
+        moving = kind in pac.MOTION_RULES or (kind == "ground" and not hit)   # the move's lifted feet: a warning
+        good = not named if moving else bool(named)
+        if not good:
+            print(f"{kind:8s} on {who:7s} without --motion WRONG  {named[:1] or (f + plain)[:1]}")
+        ok &= good
     ok &= cli(walker)
     print("selftest:", "all hold" if ok else "FAILED")
     return ok
@@ -546,11 +564,11 @@ def later_quiet(walker, flier):
         ("walker breathing whole (head riding the body, eased holds)", dict(walker, idle=breathing()),
          dict(ws, parts={"idle": breathing(labels=True)}, squash={LEG_L})),   # the legs stretch on purpose
     ]
-    lines = pac.check(dict(walker, idle=_on(sway, 2)), pac.Spec(**ws))
+    lines = pac.check(dict(walker, idle=_on(sway, 2)), Spec(**ws))
     slid = pac.fault_frames([x for x in lines if x.startswith("planted:")], {"idle": _on(sway, 2)}).get("idle", set())
     good = slid == {k for k in range(24) if abs(round(2 * math.sin(2 * math.pi * (k // 2) / 12))) == 2} and all(
         x.startswith("planted:") for x in lines)
-    feet = [r for f in pac.findings(dict(walker, idle=_on(sway, 2)), pac.Spec(**ws))["faults"]
+    feet = [r for f in pac.findings(dict(walker, idle=_on(sway, 2)), Spec(**ws))["faults"]
             if f["rule"] == "planted" for r in f.get("regions") or ()]
     good &= sorted(r["frame"] for r in feet) == sorted(slid) and all(r["box"][2] == 20 for r in feet)
     print(f"planted: an idle sliding whole 2 px, feet and all, is named where it is 2 px off "
@@ -558,7 +576,7 @@ def later_quiet(walker, flier):
     ok &= good
     for label, loops, kw in quiet:
         warns = []
-        f = pac.check(loops, pac.Spec(**kw), warns)
+        f = pac.check(loops, Spec(**kw), warns)
         loud = [x for x in f] + [x for x in warns if x.split(":")[1].strip() in LATER]
         print(f"clean {label} passes" + ("" if not loud else ": NO, FALSE ALARM: " + "; ".join(x[:120] for x in loud[:3])))
         ok &= not loud
@@ -584,7 +602,7 @@ def crawler_quiet():
     one forward 1 (a many-legged sheet's legs), are not a foot sliding; a shell whose top shifts a pixel at uneven
     times has no wave count to judge."""
     ok = True
-    spec = pac.Spec(eye=EYE)
+    spec = Spec(eye=EYE)
     poses = [[13, 19], [11, 14, 19], [11, 14, 19], [12, 13, 19]]   # the far foot at 19 stays planted
     split = {"move": [_crawler(p) for p in poses for _ in range(2)]}
     warns = []
@@ -621,7 +639,7 @@ def jump_short(walker):
     flick stays quiet because it changes under a quarter of the figure. The broken example (a frame knocked 4 px)
     still gives exactly two jump lines, one of each kind."""
     ok = True
-    spec = pac.Spec(eye=EYE)
+    spec = Spec(eye=EYE)
     for n, k in ((6, 1), (8, 2)):
         idle = [walker_frame(p / n, "idle", rise=3 if p == k else None) for p in range(n)]
         f = pac.check(dict(walker, idle=idle), spec)
@@ -677,7 +695,7 @@ def walk_tempo():
             ("4 poses at 280 ms", slow, 100, {}, True),
             ("4 poses at 280 ms, --min-rate 3", slow, 100, {"min_rate": 3}, False),
             ("4 drawings held 6 frames, --min-rate 3", few, 30, {"min_rate": 3}, False)):
-        got = [x for x in pac.cadence({"move": frames}, pac.Spec(fps=fps, **kw)) if x.startswith("choppy:")]
+        got = [x for x in pac.cadence({"move": frames}, Spec(fps=fps, **kw)) if x.startswith("choppy:")]
         print(f"choppy   walk tempo: {label} {'caught' if got else 'passes'}" + ("" if bool(got) == want else ": NO"))
         ok &= bool(got) == want
     return ok
@@ -699,7 +717,7 @@ def blog_attacks():
     for name, holds in (("sword", (2, 1, 1, 1, 2, 1)), ("spear", (4, 1, 1, 1, 3, 1)), ("hammer", (5, 1, 1, 1, 6, 2))):
         frames = [walker_frame(0, "idle", lunge=p) for p, h in zip(BLOG_STRIKE, holds) for _ in range(h)]
         frames += [_sx(rest, -1)] + [copy.deepcopy(rest) for _ in range(6)]
-        f = pac.check({"atk": frames}, pac.Spec(eye=EYE, fps=20, actions={"atk": "strike:right"}), [])
+        f = pac.check({"atk": frames}, Spec(eye=EYE, fps=20, actions={"atk": "strike:right"}), [])
         print(f"clean held-key attack ({name}, {', '.join(str(50 * h) for h in holds)} ms) has no fault"
               + ("" if not f else ": NO, FALSE ALARM: " + "; ".join(x[:90] for x in f)))
         ok &= not f
@@ -727,7 +745,7 @@ def edge_band():
              [frame(2 * k) for k in range(8) for _ in range(2)], False),
             ("the same band with one pose pushed 4 px sideways is a jump",
              [frame(2 * k, 4 if k == 3 else 0) for k in range(8) for _ in range(2)], True)):
-        f = [x for x in pac.check({"idle": frames, "move": frames}, pac.Spec(eye=None, gait=False), [])
+        f = [x for x in pac.check({"idle": frames, "move": frames}, Spec(eye=None, gait=False), [])
              if x.startswith("jump")]
         good = bool(f) == want
         print(f"{name:<75} {'ok' if good else 'FAILED: ' + '; '.join(f[:2])}")
@@ -773,7 +791,7 @@ def relaxed_bounds(walker):
     numeric = [[[colours[v] if v is not None else None for v in row] for row in f] for f in labels]
     warnings = []
     try:
-        pac.check({"move": b2}, pac.Spec(eye=EYE, parts={"move": numeric}, squash={colours[LEG_L]}), warnings)
+        pac.check({"move": b2}, Spec(eye=EYE, parts={"move": numeric}, squash={colours[LEG_L]}), warnings)
         numeric_ok = any(w.startswith("warn: lag:") for w in warnings)
     except TypeError as exc:
         numeric_ok = False
@@ -794,7 +812,7 @@ def relaxed_bounds(walker):
             ("a walk bobbing 2 px, every part on its frame", dict(walker, move=b2), "lag", b2kw, True),
             ("a walk bobbing 1 px, every part on its frame", dict(walker, move=b1), "lag", b1kw, False)):
         warns = []
-        f = pac.check(loops, pac.Spec(**dict(ws, **kw)), warns)
+        f = pac.check(loops, Spec(**dict(ws, **kw)), warns)
         got = [x for x in f + warns if x.startswith(kind + ":") or x.startswith("warn: " + kind + ":")]
         print(f"{kind:8s} relaxed but bounded: {label} {'reported' if got else 'passes'}"
               + ("" if bool(got) == want else ": NO"))
@@ -812,14 +830,14 @@ def thinned(walker, flier):
     ws, fs = dict(eye=EYE), dict(eye=EYE, flier=True, shadow={SHADOW})
     for step, fps in ((2, 15), (3, 10)):
         for name, loops, kw in (("walker", walker, ws), ("flier", flier, fs)):
-            f = pac.check({a: v[::step] for a, v in loops.items()}, pac.Spec(fps=fps, **kw))
+            f = pac.check({a: v[::step] for a, v in loops.items()}, Spec(fps=fps, **kw))
             print(f"clean {name} thinned to every {'2nd' if step == 2 else '3rd'} frame at {fps} fps passes"
                   + ("" if not f else ": NO, FALSE ALARM: " + "; ".join(x[:110] for x in f[:2])))
             ok &= not f
     still = [walker_frame(p / 12, "idle", nods=False) for p in range(12)]
     for hold in (2, 3):                                   # every frame held: choppy is right to fire, shimmer not
         for name, loops, kw in (("walker", walker, ws), ("flier", flier, fs)):
-            f = [x for x in pac.check({a: _on(v, hold) for a, v in loops.items()}, pac.Spec(**kw))
+            f = [x for x in pac.check({a: _on(v, hold) for a, v in loops.items()}, Spec(**kw))
                  if x.startswith("shimmer:")]
             print(f"clean {name} with every frame held {hold} gives no shimmer"
                   + ("" if not f else ": NO, FALSE ALARM: " + f[0][:110]))
@@ -831,12 +849,12 @@ def thinned(walker, flier):
     for label, idle in (("a 14-frame rest, then 5 poses on twos",
                          [rest] * 14 + [walker_frame(p / 12, "idle") for p in range(1, 6) for _ in range(2)]),
                         ("a rest and one blink", [rest] * 20 + [blink] * 2 + [rest] * 2)):
-        f = [x for x in pac.check(dict(walker, idle=copy.deepcopy(idle)), pac.Spec(eye=EYE))
+        f = [x for x in pac.check(dict(walker, idle=copy.deepcopy(idle)), Spec(eye=EYE))
              if x.startswith("choppy:")]
         print(f"clean idle, {label}, is not choppy" + ("" if not f else ": NO, FALSE ALARM: " + f[0][:110]))
         ok &= not f
     warns = []                                            # a run across the seam among holds of 1-4: not judged
-    pac.seam({"idle": flier["idle"]}, pac.Spec(eye=EYE, flier=True, shadow={SHADOW}), warns)
+    pac.seam({"idle": flier["idle"]}, Spec(eye=EYE, flier=True, shadow={SHADOW}), warns)
     runs = pac._same_runs(flier["idle"])
     crosses = any(k0 + ln > len(flier["idle"]) for k0, ln in runs)
     print("clean flier idle, a 4-frame run across its seam, gives no seam warning"
@@ -847,7 +865,7 @@ def thinned(walker, flier):
         for f in idle[5:5 + up]:                          # the eye a row up for `up` frames
             y = next(y for y, r in enumerate(f) if EYE in r)
             f[y][27], f[y - 1][27] = FUR, EYE
-        got = [x for x in pac.tick({"idle": idle}, pac.Spec(eye=EYE, fps=fps), []) if x.startswith("tick:")]
+        got = [x for x in pac.tick({"idle": idle}, Spec(eye=EYE, fps=fps), []) if x.startswith("tick:")]
         print(f"tick     on walker an eye level of {up} frame(s) at {fps} fps {'caught' if got else 'passes'}"
               + ("" if bool(got) == want else ": NO, WRONG"))
         ok &= bool(got) == want
@@ -870,7 +888,7 @@ def eye_cases(walker):
     frame is an eye fault: a walk frame mirrored (21 px), and the eye painted out for 3 frames while its colour
     shows on the flank (the track jumps there; the plain "no eye" test sees the colour and is silent). The note
     names the piece read as the eye. The broken example's 4-px knock stays two jump faults."""
-    ok, spec = True, pac.Spec(eye=EYE)
+    ok, spec = True, Spec(eye=EYE)
     f = pac.check(_flank_eye(copy.deepcopy(walker)), spec)
     print("clean walker with its eye colour on the flank passes" + ("" if not f else ": NO, FALSE ALARM: " + f[0]))
     ok &= not f
@@ -899,7 +917,7 @@ def eye_cases(walker):
             fr[y + 4][12] = fr[y + 4][13] = fr[y + 5][12] = fr[y + 5][13] = EYE
     ey, ex = pac._eye_piece(walker["idle"][0], spec)
     wrong = pac._eye_piece(bead["idle"][0], spec)
-    at = pac.Spec(eye=EYE, eye_at=(round(ex), round(ey)))
+    at = Spec(eye=EYE, eye_at=(round(ex), round(ey)))
     right = pac._eye_piece(bead["idle"][0], at)
     f = pac.check(bead, at)
     good = abs(wrong[1] - ex) > 4 and abs(right[0] - ey) < 1 and abs(right[1] - ex) < 1 and not f
@@ -1126,7 +1144,7 @@ def face_marks():
     ok = True
 
     def lost(frames, **kw):
-        lines = [x for x in pac.check({"idle": frames}, pac.Spec(eye=EYE, fps=10, style="redrawn", **kw))
+        lines = [x for x in pac.check({"idle": frames}, Spec(eye=EYE, fps=10, style="redrawn", **kw))
                  if x.startswith("lostmark:")]
         return lines, pac.fault_frames(lines, {"idle": frames}).get("idle", set())
 
@@ -1152,7 +1170,7 @@ def face_marks():
     ok &= good
 
     frames = [face_frame(k, n, mouth=k not in (2, 9)) for k in range(n)]
-    got = pac.findings({"idle": frames}, pac.Spec(eye=EYE, fps=10, style="redrawn"))
+    got = pac.findings({"idle": frames}, Spec(eye=EYE, fps=10, style="redrawn"))
     lost_ = [f for f in got["faults"] if f["rule"] == "lostmark"]
     mouth = lost_[0] if len(lost_) == 1 else {}
     good = (mouth.get("loop") == "idle" and mouth.get("frames") == [2, 9] and mouth.get("eye") is False
@@ -1180,7 +1198,7 @@ def face_marks():
     for yy in (y, y + 1):
         for xx in (x, x + 1):
             frames[7][yy][xx] = "#30c040"
-    got = pac.findings({"idle": frames}, pac.Spec(eye=EYE, fps=10, style="redrawn"))
+    got = pac.findings({"idle": frames}, Spec(eye=EYE, fps=10, style="redrawn"))
     where = {f["rule"]: f.get("regions") for f in got["faults"]}
     good = (where.get("apart") == [{"frame": 4, "box": [1, 1, 2, 2]}]
             and where.get("added") == [{"frame": 7, "box": [y, x, y + 1, x + 1]}])
@@ -1193,7 +1211,7 @@ def face_marks():
 
     lost = [face_frame(k, n, mouth=k not in (2, 9)) for k in range(n)]   # the mouth gone on 2 and 9, an eye on 4
     lost[4] = [[SKIN if v == EYE else v for v in r] for r in lost[4]]
-    got = pac.findings({"idle": lost}, pac.Spec(eye=EYE, fps=10, style="redrawn"))
+    got = pac.findings({"idle": lost}, Spec(eye=EYE, fps=10, style="redrawn"))
     mouth = [r for f in got["faults"] if f["rule"] == "lostmark" for r in f.get("regions") or ()]
     eyes = [r for f in got["faults"] if f["rule"] == "eye" for r in f.get("regions") or ()]
     good = (sorted(r["frame"] for r in mouth) == [2, 9] and len(eyes) == 2 and {r["frame"] for r in eyes} == {4}
@@ -1210,7 +1228,7 @@ def face_marks():
     L["move"][7] = L["move"][12] = flier_frame(0.5, "move")
     for k in range(8, 12):
         L["move"][k] = flier_frame(0.5, "move", hidden=True)
-    wing = [r for f in pac.findings(L, pac.Spec(eye=EYE, flier=True, shadow={SHADOW}))["faults"]
+    wing = [r for f in pac.findings(L, Spec(eye=EYE, flier=True, shadow={SHADOW}))["faults"]
             if f["rule"] == "vanish" for r in f.get("regions") or ()]
     shown, hidden = flier_frame(0.5, "move"), flier_frame(0.5, "move", hidden=True)
     ys, xs = zip(*[(y, x) for y, r in enumerate(shown) for x, v in enumerate(r) if v != hidden[y][x]])
@@ -1219,7 +1237,7 @@ def face_marks():
         L = {a: _with_gem(v) for a, v in walker.items()}
         L["move"][5] = ([[FUR if v == GEM else v for v in r] for r in L["move"][5]] if lose
                         else _with_gem([walker_frame(5 / 16, "move")], dx=2)[0])
-        gems.append([r for f in pac.findings(L, pac.Spec(eye=EYE, marks=[GEM]))["faults"]
+        gems.append([r for f in pac.findings(L, Spec(eye=EYE, marks=[GEM]))["faults"]
                      if f["rule"] == "mark" for r in f.get("regions") or ()])
     y = next(y for y, r in enumerate(_with_gem([walker_frame(5 / 16, "move")])[0]) if r[14] == GEM)
     good = (wing == [{"frame": 8, "box": [min(ys), min(xs), max(ys), max(xs)]}]
@@ -1254,20 +1272,20 @@ def keep_list():
 
     n = 10
     base = dict(eye=EYE, fps=10, style="redrawn")
-    found = pac.features(face_frame(0, n), pac.Spec(**base))
+    found = pac.features(face_frame(0, n), Spec(**base))
     kinds = [(f["kind"], f["keep"], f["blink"], f["px"]) for f in found["features"]]
     case("features lists two eyes and the mouth, kept", sorted(kinds) == [("mark", True, False, 3)]
          + [("mark", True, True, 1)] * 2, kinds)
 
     def run(frames, keep, **kw):
-        lines = pac.check({"idle": frames}, pac.Spec(**base, keep=keep, **kw))
+        lines = pac.check({"idle": frames}, Spec(**base, keep=keep, **kw))
         return lines, pac.fault_frames(lines, {"idle": frames}).get("idle", set())
 
     lines, where = run([face_frame(k, n, mouth=k not in (2, 9)) for k in range(n)], found)
     case("the mouth gone in frames 2 and 9 is named there", where == {2, 9} and all(
         x.startswith("keep:") for x in lines), lines)
     frames = [face_frame(k, n, mouth=k not in (2, 9)) for k in range(n)]
-    got = pac.findings({"idle": frames}, pac.Spec(**base, keep=found))
+    got = pac.findings({"idle": frames}, Spec(**base, keep=found))
     mouth = [(y, x) for y, r in enumerate(face_frame(2, n, mouth=True)) for x, v in enumerate(r) if v == MOUTH]
     boxes = {r["frame"]: r["box"] for f in got["faults"] if f["rule"] == "keep" for r in f.get("regions", ())}
     case("its regions box where frames 2 and 9 should draw it", sorted(boxes) == [2, 9] and all(
@@ -1303,7 +1321,7 @@ def keep_list():
     case("a mouth drawn twice in frames 3 and 7 is named there", where == {3, 7} and all(
         x.startswith("doubled:") for x in lines), lines)
     import repair_sheet as rs
-    out, log = rs.repair(twice, pac.Spec(**base, keep=found))
+    out, log = rs.repair(twice, Spec(**base, keep=found))
     case("and its copy painted over, the other frames untouched", out == clean and len(log["repairs"]) == 2,
          (log["repairs"], log["skipped"]))
     sparked = [_sparked(face_frame(k, n), k) for k in range(n)]
@@ -1339,41 +1357,41 @@ def keep_list():
             f[y - 1][left + 1] = f[y - 1][left + 2] = BROW
         return f
     dark = dict(base, eye=DARK)
-    lit = pac.features(whites(0), pac.Spec(**dark))
+    lit = pac.features(whites(0), Spec(**dark))
     eyes = [f for f in lit["features"] if f["blink"] and f["keep"]]
     case("a dark eye with a white beside it is kept", len(eyes) == 1, [(f["box"], f["px"]) for f in lit["features"]])
     joined = (1, 3, 4, 6, 7)
-    lines = pac.check({"idle": [whites(k, joined=k in joined) for k in range(n)]}, pac.Spec(**dark, keep=lit))
+    lines = pac.check({"idle": [whites(k, joined=k in joined) for k in range(n)]}, Spec(**dark, keep=lit))
     case("  its pupil joined to the outline in 5 frames is still it", not lines, lines)
     erased = [whites(k, joined=k in joined, gone=k in (2, 5, 8)) for k in range(n)]
-    lines = pac.check({"idle": erased}, pac.Spec(**dark, keep=lit))
+    lines = pac.check({"idle": erased}, Spec(**dark, keep=lit))
     where = pac.fault_frames(lines, {"idle": erased}).get("idle", set())
     case("  erased with its white in 2, 5 and 8 it is named there", where == {2, 5, 8}, lines)
-    browed = pac.features(whites(0, brow=True), pac.Spec(**dark))
-    lines = pac.check({"idle": [whites(k, brow=True) for k in range(n)]}, pac.Spec(**dark, keep=browed))
+    browed = pac.features(whites(0, brow=True), Spec(**dark))
+    lines = pac.check({"idle": [whites(k, brow=True) for k in range(n)]}, Spec(**dark, keep=browed))
     case("  with a brow over it, a loop holding it is clean", not lines, lines)
     blanked = [whites(k, brow=True, blank=k in (2, 5, 8)) for k in range(n)]
-    lines = pac.check({"idle": blanked}, pac.Spec(**dark, keep=browed))
+    lines = pac.check({"idle": blanked}, Spec(**dark, keep=browed))
     where = pac.fault_frames(lines, {"idle": blanked}).get("idle", set())
     case("  its pupil painted over in 2, 5 and 8, white and brow left, named", where == {2, 5, 8}, lines)
-    out, log = rs.repair(blanked, pac.Spec(**dark, keep=browed))
-    case("  and drawn back there, the other frames untouched", not pac.check({"idle": out}, pac.Spec(
+    out, log = rs.repair(blanked, Spec(**dark, keep=browed))
+    case("  and drawn back there, the other frames untouched", not pac.check({"idle": out}, Spec(
         **dark, keep=browed)) and sorted(r["frame"] for r in log["repairs"]) == [2, 5, 8] and all(
         out[k] == blanked[k] for k in range(n) if k not in (2, 5, 8)), (log["repairs"], log["skipped"]))
     bare = [whites(k, brow=True, gone=k in (2, 5, 8)) for k in range(n)]
-    lines = pac.check({"idle": bare}, pac.Spec(**dark, keep=browed))
+    lines = pac.check({"idle": bare}, Spec(**dark, keep=browed))
     where = pac.fault_frames(lines, {"idle": bare}).get("idle", set())
     case("  white and pupil painted over in 2, 5 and 8, the brow left, named", where == {2, 5, 8}, lines)
-    out, log = rs.repair(bare, pac.Spec(**dark, keep=browed))
-    case("  and drawn back there", not pac.check({"idle": out}, pac.Spec(**dark, keep=browed)) and sorted(
+    out, log = rs.repair(bare, Spec(**dark, keep=browed))
+    case("  and drawn back there", not pac.check({"idle": out}, Spec(**dark, keep=browed)) and sorted(
         r["frame"] for r in log["repairs"]) == [2, 5, 8], (log["repairs"], log["skipped"]))
 
-    low = pac.features(jaw(0), pac.Spec(**base))
+    low = pac.features(jaw(0), Spec(**base))
     marks = [f for f in low["features"] if f["kind"] == "mark" and not f["blink"]]
     case("a mouth against the jaw's outline is read as a mark", len(marks) == 1 and marks[0]["px"] >= 2, marks)
     lines, where = run([jaw(k, mouth=k not in (2, 9)) for k in range(n)], low)
     case("and named where it is gone (frames 2 and 9)", where == {2, 9}, sorted(where))
-    lone = pac.features(jaw(0, speck=True), pac.Spec(**base))
+    lone = pac.features(jaw(0, speck=True), Spec(**base))
     case("a lone 1-px pixel against the outline is no mark", len(lone["features"]) == len(low["features"]),
          [(f["box"], f["px"]) for f in lone["features"]])
 
@@ -1419,24 +1437,24 @@ def keep_parts():
     g[14][22] = EYE
     base = _outline(g)
     spec = dict(eye=EYE, fps=10, style="redrawn")
-    found = pac.features(base, pac.Spec(**spec))
+    found = pac.features(base, Spec(**spec))
     parts = [f for f in found["features"] if f["kind"] == "part"]
     case("the legs and the arm are parts, kept", len(parts) == 3 and all(f["keep"] for f in parts),
          [(f["box"], f["px"]) for f in parts])
     n = 12
     frames = [[list(r) for r in base] for _ in range(n)]
-    lines = pac.check({"idle": frames}, pac.Spec(**spec, keep=found))
+    lines = pac.check({"idle": frames}, Spec(**spec, keep=found))
     case("a loop holding every part is clean", not [x for x in lines if x.startswith("keep:")], lines)
     part = max(parts, key=lambda f: f["px"])
     broken = [[list(r) for r in f] for f in frames]
     for k in (2, 9):
         for y, x in part["cells"]:
             broken[k][y][x] = None
-    lines = pac.check({"idle": broken}, pac.Spec(**spec, keep=found))
+    lines = pac.check({"idle": broken}, Spec(**spec, keep=found))
     where = pac.fault_frames([x for x in lines if x.startswith("keep:")], {"idle": broken}).get("idle", set())
     case("a part erased in frames 2 and 9 is named there", where == {2, 9}, lines)
     import repair_sheet as rs
-    out, log = rs.repair(broken, pac.Spec(**spec, keep=found))
+    out, log = rs.repair(broken, Spec(**spec, keep=found))
     case("and drawn back, the other frames untouched", out == frames and len(log["repairs"]) == 2,
          (log["repairs"], log["skipped"]))
     short = [[None] * 44 for _ in range(64)]              # the arm drawn half as long, its outline closed round it
@@ -1445,12 +1463,12 @@ def keep_parts():
             short[y][x] = None if v == SKIN and x >= 36 else v
     short = _outline(short)
     cut = [[list(r) for r in (short if k in (2, 9) else f)] for k, f in enumerate(frames)]
-    lines = pac.check({"idle": cut}, pac.Spec(**spec, keep=found))
+    lines = pac.check({"idle": cut}, Spec(**spec, keep=found))
     where = pac.fault_frames([x for x in lines if x.startswith("keep:")], {"idle": cut}).get("idle", set())
     case("an arm half as long in frames 2 and 9 is named cut there", where == {2, 9} and any(
         "cut short" in x for x in lines), lines)
-    out, log = rs.repair(cut, pac.Spec(**spec, keep=found))
-    case("and drawn back whole", not [x for x in pac.check({"idle": out}, pac.Spec(**spec, keep=found))
+    out, log = rs.repair(cut, Spec(**spec, keep=found))
+    case("and drawn back whole", not [x for x in pac.check({"idle": out}, Spec(**spec, keep=found))
                                       if x.startswith("keep:")], log["repairs"])
     return ok & keep_accessory() & keep_band() & keep_pieces() & keep_swaying() & keep_walking()
 
@@ -1491,27 +1509,27 @@ def keep_accessory():
 
     base = accessory_frame()
     spec = dict(eye=EYE, fps=10, style="redrawn")
-    found = pac.features(base, pac.Spec(**spec))
+    found = pac.features(base, Spec(**spec))
     read = pac.read_keep(found)["features"]
     knot = [f for f in read if f["kind"] == "part" and f["box"][1] < 12]
     case("the knot is a kept part with a core", len(knot) == 1 and knot[0]["keep"] and "core" in knot[0],
          [(f["kind"], f["box"], f["keep"], "core" in f) for f in read])
     n = 12
     frames = [[list(r) for r in base] for _ in range(n)]
-    lines = pac.check({"idle": frames}, pac.Spec(**spec, keep=found))
+    lines = pac.check({"idle": frames}, Spec(**spec, keep=found))
     case("a loop holding it is clean", not [x for x in lines if x.startswith("keep:")], lines)
     import repair_sheet as rs
     for what, colour in (("erased, its outline left", None), ("redrawn in the robe's colour", ROBE)):
         for at in ((2, 9), (4, 5)):
             broken = [[list(r) for r in (accessory_frame(colour) if k in at else f)] for k, f in enumerate(frames)]
-            lines = pac.check({"idle": broken}, pac.Spec(**spec, keep=found))
+            lines = pac.check({"idle": broken}, Spec(**spec, keep=found))
             where = pac.fault_frames([x for x in lines if x.startswith("keep:")], {"idle": broken}).get("idle", set())
             case(f"its colour {what} in {at[0]}, {at[1]}: named there", where == set(at), lines)
-        out, log = rs.repair(broken, pac.Spec(**spec, keep=found))
+        out, log = rs.repair(broken, Spec(**spec, keep=found))
         case("  and drawn back, the other frames untouched", out == frames and len(log["repairs"]) == 2,
              (log["repairs"], log["skipped"], [k for k in range(n) if out[k] != frames[k]]))
     near = [[list(r) for r in (accessory_frame("#aa5e58") if k in (2, 9) else f)] for k, f in enumerate(frames)]
-    lines = pac.check({"idle": near}, pac.Spec(**spec, keep=found))
+    lines = pac.check({"idle": near}, Spec(**spec, keep=found))
     case("its colour 30 off in a channel passes", not [x for x in lines if x.startswith("keep:")], lines)
     return ok
 
@@ -1549,33 +1567,33 @@ def keep_band():
 
     base = band_frame()
     spec = dict(eye=EYE, fps=10, style="redrawn")
-    found = pac.features(base, pac.Spec(**spec))
+    found = pac.features(base, Spec(**spec))
     bands = [f for f in found["features"] if f.get("band")]
     case("the headband is one kept band", len(bands) == 1 and bands[0]["keep"] and bands[0]["box"] == [11, 19, 11, 29],
          [(f["kind"], f["box"], f["keep"]) for f in found["features"]])
-    blind = [f["keep"] for f in pac.features(base, pac.Spec(fps=10, style="redrawn"))["features"] if f.get("band")]
+    blind = [f["keep"] for f in pac.features(base, Spec(fps=10, style="redrawn"))["features"] if f.get("band")]
     case("without the eye it is listed, unkept", blind == [False], blind)
     n = 12
     frames = [[list(r) for r in base] for _ in range(n)]
-    lines = pac.check({"idle": frames}, pac.Spec(**spec, keep=found))
+    lines = pac.check({"idle": frames}, Spec(**spec, keep=found))
     case("a loop holding it is clean", not [x for x in lines if x.startswith("keep:")], lines)
     import repair_sheet as rs
     for what, colour, at in (("the hair's", BAND_HAIR, (2, 9)), ("the face's", SKIN, (4, 5))):
         broken = [[list(r) for r in (band_frame(colour) if k in at else f)] for k, f in enumerate(frames)]
-        lines = pac.check({"idle": broken}, pac.Spec(**spec, keep=found))
+        lines = pac.check({"idle": broken}, Spec(**spec, keep=found))
         where = pac.fault_frames([x for x in lines if x.startswith("keep:")], {"idle": broken}).get("idle", set())
         case(f"redrawn in {what} colour in {at[0]}, {at[1]}: named there", where == set(at), lines)
-        out, log = rs.repair(broken, pac.Spec(**spec, keep=found))
+        out, log = rs.repair(broken, Spec(**spec, keep=found))
         case("  and drawn back, the other frames untouched", out == frames and len(log["repairs"]) == 2,
              (log["repairs"], log["skipped"], [k for k in range(n) if out[k] != frames[k]]))
     near = [[list(r) for r in (band_frame("#aa5e58") if k in (2, 9) else f)] for k, f in enumerate(frames)]
-    lines = pac.check({"idle": near}, pac.Spec(**spec, keep=found))
+    lines = pac.check({"idle": near}, Spec(**spec, keep=found))
     case("its colour 30 off in a channel passes", not [x for x in lines if x.startswith("keep:")], lines)
     half = band_frame(BAND_HAIR)                          # lost on every pose, one drawing a part of it
     for x in range(19, 25):
         half[11][x] = KNOT
     capped = [[list(r) for r in (half if k == 0 else band_frame(BAND_HAIR))] for k in range(n)]
-    out, log = rs.repair(capped, pac.Spec(**spec, keep=found))
+    out, log = rs.repair(capped, Spec(**spec, keep=found))
     case("lost on all poses but one with half of it: drawn from the drawing", out[1:] == frames[1:] and out[0] == half
          and {r["donor"] for r in log["repairs"]} == {"drawing"}, (log["repairs"][:2], log["skipped"][:2]))
     return ok
@@ -1618,13 +1636,13 @@ def keep_pieces():
     spec = dict(fps=8, style="redrawn")
 
     def ticked(frame):
-        found = pac.features(frame, pac.Spec(**spec))
+        found = pac.features(frame, Spec(**spec))
         for f in found["features"]:
             f["keep"] = f["kind"] == "piece"
         return found
 
     def named(frames, keep):
-        lines = [x for x in pac.check({"idle": frames}, pac.Spec(**spec, keep=keep)) if x.startswith("keep:")]
+        lines = [x for x in pac.check({"idle": frames}, Spec(**spec, keep=keep)) if x.startswith("keep:")]
         return {k: sorted(v) for k, v in ((x.split("'")[1], pac.fault_frames([x], {"idle": frames}).get("idle", set()))
                                           for x in lines)}
 
@@ -1683,11 +1701,11 @@ def keep_walking():
 
     n = 10
     spec = dict(eye=EYE, fps=10, style="redrawn")
-    found = pac.features(walking_frame(0), pac.Spec(**spec))
+    found = pac.features(walking_frame(0), Spec(**spec))
     parts = {f["id"]: f for f in found["features"] if f["kind"] == "part" and f["keep"]}
 
     def named(frames):
-        lines = [x for x in pac.check({"idle": frames}, pac.Spec(**spec, keep=found)) if x.startswith("keep:")]
+        lines = [x for x in pac.check({"idle": frames}, Spec(**spec, keep=found)) if x.startswith("keep:")]
         return {fid: pac.fault_frames([x for x in lines if f"'feature {fid}'" in x], {"idle": frames}).get("idle", set())
                 for fid in parts}
     sound = named([walking_frame(k) for k in range(n)])
@@ -1699,8 +1717,8 @@ def keep_walking():
             v for i, v in gone.items() if i != hit[0]), gone)
     import repair_sheet as rs                             # as a travel loop: a limb not found may be posed otherwise
     broken = [walking_frame(k, drop=("arm",) if k in (2, 7) else ()) for k in range(n)]
-    lines = [x for x in pac.check({"move": broken}, pac.Spec(**spec, keep=found)) if x.startswith("keep:")]
-    out, log = rs.repair(broken, pac.Spec(**spec, keep=found), name="move")
+    lines = [x for x in pac.check({"move": broken}, Spec(**spec, keep=found)) if x.startswith("keep:")]
+    out, log = rs.repair(broken, Spec(**spec, keep=found), name="move")
     case("in a walk it is not found as drawn, lost or posed", len(lines) == 1 and "posed otherwise" in lines[0]
          and "missing" not in lines[0], lines)
     case("and the repair draws no limb in a walk, the frames get a prompt", out == broken and not log["repairs"]
@@ -1709,7 +1727,7 @@ def keep_walking():
     for k in (4, 5):
         redrawn[k] = [["#222a3a" if v == EYE else v for v in r] for r in redrawn[k]]
     eye_kept = dict(found, features=[dict(f, keep=f["keep"] or f["blink"]) for f in found["features"]])
-    lines = [x for x in pac.check({"move": redrawn}, pac.Spec(**spec, keep=eye_kept)) if x.split(":")[0] in (
+    lines = [x for x in pac.check({"move": redrawn}, Spec(**spec, keep=eye_kept)) if x.split(":")[0] in (
         "eye", "keep")]
     case("an eye kept, drawn in another dark: no eye fault", any(f["blink"] and f["keep"] for f in
          eye_kept["features"]) and not lines, lines)
@@ -1755,12 +1773,12 @@ def keep_swaying():
 
     n = 10
     spec = dict(eye=EYE, fps=10, style="redrawn")
-    found = pac.features(swaying_frame(0), pac.Spec(**spec))
+    found = pac.features(swaying_frame(0), Spec(**spec))
     found["features"] = [dict(f, keep=f["kind"] == "mark") for f in found["features"]]   # the arm: a part, not here
     marks = {f["id"]: f for f in found["features"] if f["keep"]}
 
     def named(frames):
-        lines = [x for x in pac.check({"idle": frames}, pac.Spec(**spec, keep=found)) if x.startswith("keep:")]
+        lines = [x for x in pac.check({"idle": frames}, Spec(**spec, keep=found)) if x.startswith("keep:")]
         return {fid: pac.fault_frames([x for x in lines if f"'feature {fid}'" in x], {"idle": frames}).get("idle", set())
                 for fid in marks}
     sound = named([swaying_frame(k) for k in range(n)])
@@ -1806,24 +1824,24 @@ def keep_candidates():
         return g
 
     n = 10
-    marks = [f for f in pac.features(shaded(0, n), pac.Spec(fps=10, style="redrawn"))["features"]
+    marks = [f for f in pac.features(shaded(0, n), Spec(fps=10, style="redrawn"))["features"]
              if f["kind"] == "mark" and f["colour"] == MOUTH]
     case("a mouth against the jaw's shade is read", len(marks) == 1 and marks[0]["px"] == 3, marks)
 
-    found = pac.features(shaded(0, n), pac.Spec(eye=EYE, fps=10, style="redrawn"))
+    found = pac.features(shaded(0, n), Spec(eye=EYE, fps=10, style="redrawn"))
     kept = sorted((f["colour"], f["keep"]) for f in found["features"] if f["kind"] == "mark")
     want = sorted([(EYE, True), (EYE, True), (MOUTH, True), (STUD, False)])
     case("with the eye the face is kept, the robe's stud not", kept == want, kept)
 
     some = [shaded(k, n, stud=k in (1, 4, 7)) for k in range(n)]
-    found = pac.features(shaded(0, n), pac.Spec(fps=10, style="redrawn"), {"idle": some})
+    found = pac.features(shaded(0, n), Spec(fps=10, style="redrawn"), {"idle": some})
     kept = sorted((f["colour"], f["keep"]) for f in found["features"] if f["kind"] == "mark")
     case("without it a stud in 3 of 10 frames is not kept", kept == want, kept)
 
     g = face_frame(0, n, mouth=False)
     y = [y for y, r in enumerate(g) if EYE in r][0] + 4
     g[y][14] = g[y][16] = MOUTH                           # two dots 2 px apart: one feature
-    marks = [f for f in pac.features(g, pac.Spec(fps=10, style="redrawn"))["features"] if f["colour"] == MOUTH]
+    marks = [f for f in pac.features(g, Spec(fps=10, style="redrawn"))["features"] if f["colour"] == MOUTH]
     case("two marks nearer than the keep check's reach are one", len(marks) == 1 and marks[0]["box"][3] - marks[0][
         "box"][1] == 2, marks)
 
@@ -1838,11 +1856,11 @@ def keep_candidates():
             g.append([None] * 12 + [INK] + [ROBE] * 7 + [INK] + [None] * 11)
         g.append([None] * 12 + [INK] * 9 + [None] * 11)
         return g
-    found = pac.features(tall(0), pac.Spec(eye=EYE, fps=10, style="redrawn"))
+    found = pac.features(tall(0), Spec(eye=EYE, fps=10, style="redrawn"))
     kept = sorted((f["blink"], f["px"]) for f in found["features"] if f["keep"] and f["kind"] == "mark")
     case("on a tall figure the eyes and the mouth stay apart", kept == [(False, 3), (True, 2), (True, 2)], kept)
     frames = [tall(k, mouth=k not in (2, 9)) for k in range(n)]
-    lines = pac.check({"idle": frames}, pac.Spec(eye=EYE, fps=10, style="redrawn", keep=found))
+    lines = pac.check({"idle": frames}, Spec(eye=EYE, fps=10, style="redrawn", keep=found))
     where = pac.fault_frames([x for x in lines if x.startswith("keep:")], {"idle": frames}).get("idle", set())
     case("and the mouth gone in frames 2 and 9 is named there", where == {2, 9}, lines)
 
@@ -1852,11 +1870,11 @@ def keep_candidates():
         for y in range(row):
             g[y] = [HAIR if v == SKIN else v for v in g[y]]
         return g
-    found = pac.features(fringe(0), pac.Spec(eye=EYE, fps=10, style="redrawn"))
+    found = pac.features(fringe(0), Spec(eye=EYE, fps=10, style="redrawn"))
     eyes = [f for f in found["features"] if f["keep"] and f["blink"]]
     case("eyes under the hair line are read and kept", len(eyes) == 2, found["features"])
     frames = [fringe(k, eyes=k not in (1, 4, 7)) for k in range(n)]
-    lines = pac.check({"idle": frames}, pac.Spec(eye=EYE, fps=10, style="redrawn", keep=found))
+    lines = pac.check({"idle": frames}, Spec(eye=EYE, fps=10, style="redrawn", keep=found))
     where = pac.fault_frames(lines, {"idle": frames}).get("idle", set())
     case("and named where they are shut (1, 4, 7)", where == {1, 4, 7} and sum(
         x.startswith("keep:") for x in lines) == 2, lines)
@@ -1868,13 +1886,13 @@ def redrawn_cases():
     new on purpose); the plain walker's idle as 6 poses held 9 frames at 30 fps, its body still while the head and
     tail step, is stepped; --style takes pixel or redrawn only."""
     ok = True
-    f = pac.check({"idle": _redrawn_idle()}, pac.Spec(eye=EYE, fps=8, style="redrawn"))
+    f = pac.check({"idle": _redrawn_idle()}, Spec(eye=EYE, fps=8, style="redrawn"))
     print(f"clean redrawn idle (a new grain every pose, 8 fps) passes"
           f"{'' if not f else ': NO, FALSE ALARM: ' + '; '.join(f[:3])}")
     ok &= not f
     held = [walker_frame(p / 6, "idle") for p in range(6) for _ in range(9)]
     warned = []
-    f = pac.check({"idle": held}, pac.Spec(eye=EYE, style="redrawn"), warned)
+    f = pac.check({"idle": held}, Spec(eye=EYE, style="redrawn"), warned)
     hit = any(x.startswith("warn: stepped:") for x in warned) and not any(x.startswith("stepped:") for x in f)
     print(f"stepped  on redrawn {'warned, not a fault' if hit else 'WRONG'}  (motion is judged by playing it)")
     ok &= hit
@@ -1887,7 +1905,7 @@ def redrawn_cases():
                 g[13][14] = g[13][15] = DARK
             out.append(g)
         return out
-    spec = pac.Spec(eye=EYE, style="redrawn")
+    spec = Spec(eye=EYE, style="redrawn")
     lost = [x for x in pac.check({"idle": studded({5, 11, 17})}, spec) if x.startswith("lostmark:")]
     print(f"lostmark on redrawn {'caught' if lost else 'MISSED'}  (the stud gone in 3 separate poses)")
     ok &= bool(lost)
@@ -1910,7 +1928,7 @@ def redrawn_cases():
         return f
     clean = _redrawn_idle()
     hit = [x for x in pac.check({"idle": [broken(copy.deepcopy(f)) for f in clean]},
-                                pac.Spec(eye=EYE, fps=8, style="redrawn")) if x.startswith("gaps:")]
+                                Spec(eye=EYE, fps=8, style="redrawn")) if x.startswith("gaps:")]
     print(f"gaps     on redrawn {'caught' if hit else 'MISSED'}  (every 5th edge ink pixel coloured)")
     ok &= bool(hit)
 
@@ -1925,11 +1943,11 @@ def redrawn_cases():
     ref = specked(0)
     sspec = dict(eye=EYE, ref=ref, spots={"specks": SPECKS})
     clean = [specked(k, grey={1} if k % 4 == 0 else (), lift=1 if 8 <= k < 16 else 0) for k in range(24)]
-    f = [x for x in pac.check({"idle": clean}, pac.Spec(**sspec)) if x.startswith("spots:")]
+    f = [x for x in pac.check({"idle": clean}, Spec(**sspec)) if x.startswith("spots:")]
     print(f"spots lets specks moved with a lift, one turned grey, pass{'' if not f else ': NO, FALSE ALARM: ' + f[0]}")
     ok &= not f
     broken = [specked(k, drop={2} if k in (5, 6, 15) else (), lift=1 if 8 <= k < 16 else 0) for k in range(24)]
-    f = [x for x in pac.check({"idle": broken}, pac.Spec(**sspec)) if x.startswith("spots:")]
+    f = [x for x in pac.check({"idle": broken}, Spec(**sspec)) if x.startswith("spots:")]
     hit = f and "idle[5-6] 2" in f[0] and "idle[15] 2" in f[0] and "idle[4" not in f[0]
     print(f"spots    on walker  {'caught' if hit else 'MISSED'}  (one speck gone in frames 5, 6 and 15)"
           + ("" if hit else f"  ({f[0][:110] if f else 'nothing'})"))
@@ -1939,7 +1957,7 @@ def redrawn_cases():
     frames = []
     with tempfile.TemporaryDirectory() as d:
         for group in ("hat", "hat (frame 12) idle[12]"):
-            spec = pac.Spec(eye=EYE, ref=ref, spots={group: SPECKS})
+            spec = Spec(eye=EYE, ref=ref, spots={group: SPECKS})
             lines = [x for x in pac.check(named, spec) if x.startswith("spots:")]
             frames.append(pac.fault_frames(lines, named))
             target = Path(d) / "preview.png"
@@ -1950,7 +1968,7 @@ def redrawn_cases():
     ok &= correct
     for point in ((22, 4), (-1, 4)):
         try:
-            pac.check(named, pac.Spec(eye=EYE, ref=ref, spots={"hat": [point]}))
+            pac.check(named, Spec(eye=EYE, ref=ref, spots={"hat": [point]}))
         except (IndexError, ValueError) as exc:
             good = isinstance(exc, ValueError) and "hat" in str(exc) and "outside" in str(exc)
         else:
@@ -1997,7 +2015,7 @@ def audit_structure(walker, flier):
         ok &= bool(cond)
 
     shadow_only = [[[v if v == SHADOW else None for v in row] for row in f] for f in flier["idle"][:4]]
-    fs = pac.Spec(flier=True, shadow={SHADOW})
+    fs = Spec(flier=True, shadow={SHADOW})
     faults = pac.check({"flight": shadow_only}, fs)
     case("shadow alone is empty in all four frames", faults == [f"empty: flight[{i}]" for i in range(4)], faults)
     case("steady shadow and a flying body pass", not pac.check(flier, fs), pac.check(flier, fs))
@@ -2005,7 +2023,7 @@ def audit_structure(walker, flier):
     fx = [row[:] for row in walker["idle"][0]]
     fx = [[GEM if v == EYE else None for v in row] for row in fx]
     try:
-        faults = pac.check({"idle": [walker["idle"][0], fx], "move": broken}, pac.Spec(effects={GEM}))
+        faults = pac.check({"idle": [walker["idle"][0], fx], "move": broken}, Spec(effects={GEM}))
         result = "empty: idle[1]" in faults and sum(line.startswith("jump:") for line in faults) == 2
     except (ValueError, ZeroDivisionError) as exc:
         result, faults = False, repr(exc)
@@ -2014,14 +2032,14 @@ def audit_structure(walker, flier):
     outcomes = []
     for pairs in ([('idle', walker['idle']), ('prep', pose)], [('prep', pose), ('idle', walker['idle'])]):
         warns = []
-        faults = pac.check(dict(pairs), pac.Spec(eye=EYE), warns)
+        faults = pac.check(dict(pairs), Spec(eye=EYE), warns)
         outcomes.append((set(faults), set(warns)))
     case("idle head decision is independent of loop order",
          outcomes[0] == outcomes[1] and not any(f.startswith("frozen:") for f in outcomes[0][0]), outcomes)
     colours = {INK: 1, FUR: 2, BELLY: 3, MID: 4}
     numeric = [[[colours.get(v, 2) if v not in (None, EYE) else None for v in row] for row in f] for f in walker['idle']]
     for eye in (0, 9):
-        spec = pac.Spec(eye=eye, lum=lambda v: 20 if v == 1 else 100, rgb=lambda v: (v, v, v))
+        spec = Spec(eye=eye, lum=lambda v: 20 if v == 1 else 100, rgb=lambda v: (v, v, v))
         faults = pac.check({"idle": numeric}, spec)
         eyes = [f for f in faults if f.startswith("eye:")]
         case(f"missing numeric eye {eye} on every frame: one fault", len(eyes) == 1
@@ -2029,7 +2047,7 @@ def audit_structure(walker, flier):
     stable = walker["idle"][0]
     fx0, fx1 = copy.deepcopy(stable), copy.deepcopy(stable)
     fx0[0][0] = fx1[0][3] = GEM
-    faults = pac.check({"idle": [fx0, fx1]}, pac.Spec(effects={GEM}))
+    faults = pac.check({"idle": [fx0, fx1]}, Spec(effects={GEM}))
     case("independent effect does not knock a fixed body", not faults, faults)
     flashing = []
     for k in range(12):
@@ -2037,12 +2055,12 @@ def audit_structure(walker, flier):
         for y in range(4):
             f[y][:4] = [GEM if k % 2 else DARK] * 4
         flashing.append(f)
-    faults = pac.check({"idle": flashing}, pac.Spec(effects={GEM, DARK}))
+    faults = pac.check({"idle": flashing}, Spec(effects={GEM, DARK}))
     case("a flashing declared effect does not shimmer the body", not faults, faults)
     detached = [[INK if y in (4, 5) and x in (0, 1, 18, 19) else None for x in range(20)] for y in range(10)]
     try:
-        faults = pac.check({"move": [detached] * 4}, pac.Spec())
-        result = any(f.startswith("apart:") for f in faults) and pac.tracks({"move": [detached] * 4}, pac.Spec())
+        faults = pac.check({"move": [detached] * 4}, Spec())
+        result = any(f.startswith("apart:") for f in faults) and pac.tracks({"move": [detached] * 4}, Spec())
     except (ValueError, ZeroDivisionError) as exc:
         result, faults = False, repr(exc)
     case("disconnected body reports apart without a height", result, faults)
@@ -2060,10 +2078,10 @@ def audit_readouts(walker):
     poses = [walker["move"][k] for k in range(0, 16, 2)]
     frames = [f for i, f in enumerate(poses) for _ in range(1 + 2 * (i % 2))]
     for options in ({}, {"actions": {"move": "strike:right"}}):
-        faults = pac.cadence({"move": frames}, pac.Spec(**options))
+        faults = pac.cadence({"move": frames}, Spec(**options))
         case(f"alternating holds are uneven with action={bool(options)}",
              any(f.startswith("uneven:") for f in faults), faults)
-    action_spec = pac.Spec(actions={"wave": "other"})
+    action_spec = Spec(actions={"wave": "other"})
     # Changing the whole swatch gives every pose exactly the same size entrance and exit.
     swatches = [[[f"#{shade:02x}6030"] * 4 for _ in range(4)] for shade in range(128, 136)]
     for drawings, holds, expected in ((poses, [3, 1, 1, 1, 3, 1, 3, 3], False),
@@ -2080,7 +2098,7 @@ def audit_readouts(walker):
             case(f"{direction} {subject} holds {holds}: {flagged}/{len(cycle)} starts uneven",
                  flagged == (len(cycle) if expected else 0), flagged)
     wave = [f for f, hold in zip(poses, [7, 2, 17, 1, 1, 1, 1, 13]) for _ in range(hold)]
-    faults = pac.cadence({"wave": wave}, pac.Spec(actions={"wave": "other"}))
+    faults = pac.cadence({"wave": wave}, Spec(actions={"wave": "other"}))
     case("an eligible second key cannot exempt the longest hold", any(f.startswith("uneven:") for f in faults), faults)
     photos = {"idle": [walker_frame(k / 24, "idle", band=1 if 6 <= k < 18 else 0) for k in range(24)]}
     ref = copy.deepcopy(photos["idle"][0])
@@ -2090,7 +2108,7 @@ def audit_readouts(walker):
         changed[y][x] = colour
     warns = [[], []]
     for target, image in zip(warns, (ref, changed)):
-        pac.split(photos, pac.Spec(eye=EYE, ref=image), target)
+        pac.split(photos, Spec(eye=EYE, ref=image), target)
     case("unrelated head colours keep both torso seams", warns[0] == warns[1] and any("2 pose change" in x for x in warns[0]), warns)
     frame = walker["idle"][0]
     area = [[INK if x < 10 and y < 6 else None for x in range(34)] for y in range(22)]
@@ -2098,15 +2116,15 @@ def audit_readouts(walker):
     bad = copy.deepcopy(frame)
     bad[0][0] = GEM
     palette = {c for row in frame for c in row if c is not None}
-    faults = pac.check({"wave": [frame, bad, frame, empty, frame]}, pac.Spec(palette=palette, allow={"wave": 1}))
+    faults = pac.check({"wave": [frame, bad, frame, empty, frame]}, Spec(palette=palette, allow={"wave": 1}))
     case("blank frame keeps the other frame's palette fault",
          "empty: wave[3]" in faults and any(f.startswith("palette: wave[1]") for f in faults), faults)
     marked = _with_gem([frame])[0]
-    faults = pac.check({"idle": [marked, frame, marked, empty, marked]}, pac.Spec(marks=[GEM]))
+    faults = pac.check({"idle": [marked, frame, marked, empty, marked]}, Spec(marks=[GEM]))
     case("blank frame keeps the other frame's missing mark fault",
          faults == ["empty: idle[3]", f"mark: idle[1] has no mark {GEM}: a defining mark must never vanish"], faults)
     report = pac.tracks({"idle": [frame] * 8, "sample": [frame] * 4},
-                        pac.Spec(parts={"sample": [area] * 3 + [empty]}))
+                        Spec(parts={"sample": [area] * 3 + [empty]}))
     case("one held pose has zero updates per second", any("1 poses: updates 0.0/s" in line for line in report), report)
     case("missing part contributes zero area", any("area 0-60" in line for line in report), report)
     for rule in ("spots", "lostmark", "gaps"):
@@ -2139,8 +2157,8 @@ def open_ends():
     move[8:12] = [flier_frame(0.5, "move", hidden=True)] * 4
     n19 = 19                                              # and the idle switching it off, its shadow read as body
     idle = [flier_frame(k / n19, "idle", hidden=True) for k in range(n19)]
-    for name, frames, spec in (("move", move, pac.Spec(eye=EYE, flier=True, shadow={SHADOW})),
-                               ("idle", idle, pac.Spec(eye=EYE, flier=True))):
+    for name, frames, spec in (("move", move, Spec(eye=EYE, flier=True, shadow={SHADOW})),
+                               ("idle", idle, Spec(eye=EYE, flier=True))):
         n, seen = len(frames), []
         for r in range(n):                                # every start, the seam crossing included
             lines = pac.vanish({name: frames[r:] + frames[:r]}, spec)
@@ -2159,11 +2177,11 @@ def open_ends():
         return g
     ref = specked(0)
     broken = [specked(k, drop={2} if k in (5, 6, 15) else ()) for k in range(24)]
-    spec = pac.Spec(eye=EYE, ref=ref, spots={"hat": SPECKS})
+    spec = Spec(eye=EYE, ref=ref, spots={"hat": SPECKS})
     marked = []
     for name in ("idle", "idle frame 12"):
         loops = {name: broken}
-        marked.append(pac.fault_frames(pac.check(loops, pac.Spec(eye=EYE, ref=ref, spots={"hat": SPECKS}, idle=name)),
+        marked.append(pac.fault_frames(pac.check(loops, Spec(eye=EYE, ref=ref, spots={"hat": SPECKS}, idle=name)),
                                        loops)[name])
     case("a loop named 'idle frame 12' marks no healthy frame", marked == [{5, 6, 15}] * 2, marked)
     named = pac.fault_frames([f"vanish: idle frame 12 a 10-px piece switches off at frame 3 and stays"],
@@ -2176,7 +2194,7 @@ def open_ends():
     case("an empty frame leaves the other poses' spots read",
          "empty: idle[20]" in faults and any(x.startswith("spots: idle") for x in faults), faults)
     try:
-        pac.check({"idle": holed}, pac.Spec(eye=EYE, ref=ref, spots={"hat": [(99, 4)]}))
+        pac.check({"idle": holed}, Spec(eye=EYE, ref=ref, spots={"hat": [(99, 4)]}))
     except ValueError as exc:
         rejected = "outside" in str(exc)
     else:
@@ -2280,7 +2298,7 @@ def cli(walker):
              and report.count("jump:") == 2 and "sheets:" in report, (code, report))
         try:
             code, report = run_main(["--loop", "koşu=" + str(root / "move.png"), "--move", "koşu",
-                                     "--name", "turkish"] + opts)
+                                     "--name", "turkish", "--motion"] + opts)
         except UnicodeEncodeError as exc:
             code, report = None, repr(exc)
         preview_root = root / "duplicates"
@@ -2332,7 +2350,7 @@ def cli(walker):
         case("preview publish retries a transient Windows rename", code == 0 and len(attempts) == 2, (code, report[-180:]))
         tiny = [{"sample": [[[INK] + [None] * w]]} for w in (1, 3)]
         with ThreadPoolExecutor(max_workers=2) as pool:
-            jobs = [pool.submit(pac._publish_previews, item, pac.Spec(), [], str(preview_root), "race") for item in tiny]
+            jobs = [pool.submit(pac._publish_previews, item, Spec(), [], str(preview_root), "race") for item in tiny]
             generations = [Path(job.result()) for job in jobs]
         paths = preview_pair(preview_root, "race")
         same_run = len(paths) == 2 and paths[0].parent == paths[1].parent and paths[0].parent in generations
@@ -2441,7 +2459,7 @@ def cli(walker):
                         "--action", "bite:strike:right", "--speed", "0.4", "--parts",
                         "move=" + os.path.join(tmp, "parts.png"), "--squash", LEG_L, "--palette",
                         os.path.join(tmp, "pal.png"), "--ref", os.path.join(tmp, "ref.png"), "--sheet", "move",
-                        "--glow", "#fff4c8"]
+                        "--glow", "#fff4c8", "--motion"]
         code, text = run_main(later)
         case("the later options run clean (action, parts, palette, ref)", code == 0 and "warn:" not in text
              and "the road scrolls 0.4" in text and "strike at frame" in text, text[-400:])
@@ -2475,16 +2493,19 @@ def cli(walker):
                  "walk=" + os.path.join(tmp, "move.png"), "--frame", "34", "--eye", "#ffcc33", "--out",
                  os.path.join(tmp, "out")]
         code, text = run_main(named)
-        alone = 1 if pac.check({"stand": walker["idle"], "walk": walker["move"]}, pac.Spec(eye=EYE)) else 0
+        alone = 1 if pac.check({"stand": walker["idle"], "walk": walker["move"]}, Spec(eye=EYE)) else 0
         case("loops not named idle or move get a note each", code == alone and "no loop is named 'idle'" in text
              and "no loop is named 'move'" in text and text.index("note:") < text.index("fault(s)"),
              (code, text[:300]))
-        notes = {"walker": (pac.Spec(), "snap, hop and drift are not run", "still, stiff, skate and gait are not run, "
-                            "frozen, mark and lag do not judge a loop as the move, and ground judges every loop"),
-                 "flier": (pac.Spec(flier=True), "snap, shallow and drift are not run", "still is not run, frozen, "
+        notes = {"walker": (Spec(), "snap, hop, drift and scale are not run", "still, stiff, skate and gait are not "
+                            "run, frozen, mark and lag do not judge a loop as the move, and ground judges every loop"),
+                 "flier": (Spec(flier=True), "snap, shallow and drift are not run", "still is not run, frozen, "
                            "tick, mark and lag do not judge a loop as the move, and shallow judges the idle"),
-                 "legless body": (pac.Spec(gait=False), "snap and drift are not run", "still is not run, frozen, mark "
-                                  "and lag do not judge a loop as the move, and ground")}
+                 "legless body": (Spec(gait=False), "snap, drift and scale are not run", "still is not run, frozen, "
+                                  "mark and lag do not judge a loop as the move, and ground"),
+                 "walker, motion not asked": (pac.Spec(), "drift and scale are not run, and mark does not judge",
+                                              "--move NAME): mark does not judge a loop as the move, and ground "
+                                              "judges every loop")}
         for who, (sp, idle_note, move_note) in notes.items():
             got = pac._unnamed({"stand": []}, sp, False, False)
             case(f"the notes name only a {who}'s checks", len(got) == 2 and idle_note in got[0]
@@ -2494,7 +2515,7 @@ def cli(walker):
         code, text = run_main(["--loop", "idle=" + os.path.join(tmp, "idle.png"), "--loop", "move=" + gpath,
                                "--frame", "34", "--eye", "#ffcc33", "--out", os.path.join(tmp, "out")])
         case("a GIF loop runs from the command line", code in (0, 1) and "error" not in text, text[-200:])
-    slow = pac.cadence({"move": [f for f in walker["move"] for _ in range(2)]}, pac.Spec(eye=EYE, fps=12))
+    slow = pac.cadence({"move": [f for f in walker["move"] for _ in range(2)]}, Spec(eye=EYE, fps=12))
     case("choppy's advice follows --fps (12 fps: hold 1 frame)",
          any("hold each pose 1 frame at most" in x for x in slow), slow)
     marks = pac.fault_frames(["jump: move[8] is knocked 4 px sideways", "snap: idle stands dead still 30 frames, "
@@ -2525,20 +2546,20 @@ def repaired_audit(walker):
         ok &= bool(cond)
 
     n = 10
-    found = pac.features(face_frame(0, n), pac.Spec(eye=EYE, fps=10, style="redrawn"))
+    found = pac.features(face_frame(0, n), Spec(eye=EYE, fps=10, style="redrawn"))
     case("a keep list records the eye colour", found.get("eye") == EYE, found.get("eye"))
-    blind = pac.Spec(fps=10, style="redrawn", keep=found)          # no --eye: the list's own is used
+    blind = Spec(fps=10, style="redrawn", keep=found)          # no --eye: the list's own is used
     clean = [face_frame(k, n) for k in range(n)]
     lines = [x for x in pac.check({"idle": clean}, blind) if x.startswith("keep:")]
     case("with no --eye the kept eyes are read by the list's colour", not lines, lines)
     old = {k: v for k, v in found.items() if k != "eye"}
-    lines = [x for x in pac.check({"idle": clean}, pac.Spec(fps=10, style="redrawn", keep=old))
+    lines = [x for x in pac.check({"idle": clean}, Spec(fps=10, style="redrawn", keep=old))
              if x.startswith("keep:")]
     case("a list without it says so once, not lost in every frame", len(lines) == 1 and "names no eye colour"
          in lines[0], lines)
 
     def kept_lines(frames):
-        got = pac.check({"idle": frames}, pac.Spec(eye=EYE, fps=10, style="redrawn", keep=found, glows_eye={"idle"}))
+        got = pac.check({"idle": frames}, Spec(eye=EYE, fps=10, style="redrawn", keep=found, glows_eye={"idle"}))
         return pac.fault_frames([x for x in got if x.startswith("keep:")], {"idle": frames}).get("idle", set())
     where = kept_lines([face_frame(k, n, eyes=k not in range(2, 8)) for k in range(n)])
     case("eyes shut 6 poses running are named, not a blink", where == set(range(2, 8)), sorted(where))
@@ -2568,7 +2589,7 @@ def repaired_audit(walker):
             f["context"]["box"][2] += 80
     far["anchor"] = [0, far["anchor"][1]]
     try:
-        pac.check({"idle": clean}, pac.Spec(eye=EYE, fps=10, style="redrawn", keep=far))
+        pac.check({"idle": clean}, Spec(eye=EYE, fps=10, style="redrawn", keep=far))
         crashed = None
     except ValueError as e:
         crashed = str(e)
@@ -2579,7 +2600,7 @@ def repaired_audit(walker):
     y, x = next((y, x) for y, r in enumerate(nod) for x, v in enumerate(r) if v == FUR)
     nod[y][x] = BELLY
     loop = [rest, _sx(rest, 3), nod, rest]
-    lines = [x for x in pac.planted({"idle": loop}, pac.Spec(eye=EYE)) if x.startswith("planted:")]
+    lines = [x for x in pac.planted({"idle": loop}, Spec(eye=EYE)) if x.startswith("planted:")]
     where = pac.fault_frames(lines, {"idle": loop}).get("idle", set())
     case("planted holds frame 0's feet when the last frame repeats it", where == {1}, (sorted(where), lines))
 
@@ -2597,7 +2618,7 @@ def repaired_audit(walker):
         return g
     warns = []
     with patch.object(pac, "RESHAPE", -1):
-        pac.reshape({"attack": [face(False, 0), face(True, 0)]}, pac.Spec(eye=EYE), warns)
+        pac.reshape({"attack": [face(False, 0), face(True, 0)]}, Spec(eye=EYE), warns)
     case("reshape reads a face redrawn at the frame's top", warns and "mean 0.000" not in warns[0], warns)
 
     A, B = face(False, 4), face(True, 4)
@@ -2605,7 +2626,7 @@ def repaired_audit(walker):
     plain, sparked = [], []
     for frames, into in (([A, A, B, B], plain), ([A, spark(A), B, spark(B)], sparked)):
         with patch.object(pac, "RESHAPE", -1):
-            into.extend(pac.reshape({"idle": frames}, pac.Spec(eye=EYE, effects={SPARK}), []))
+            into.extend(pac.reshape({"idle": frames}, Spec(eye=EYE, effects={SPARK}), []))
     case("a spark moving on held poses is no new pose (reshape)", plain and sparked and plain[0].split("(mean")[1][:6]
          == sparked[0].split("(mean")[1][:6], (plain, sparked))
 
@@ -2616,7 +2637,7 @@ def repaired_audit(walker):
                 g[y][x] = INK if y in (4, 15) or x in (2 + 3 * k, 11 + 3 * k) else FUR
         return g
     act = [box(k) for k, hold in enumerate([3, 2, 1, 1, 1]) for _ in range(hold)]
-    lines = [x for x in pac.cadence({"atk": act}, pac.Spec(fps=12, actions={"atk": ("other", "up")}))
+    lines = [x for x in pac.cadence({"atk": act}, Spec(fps=12, actions={"atk": ("other", "up")}))
              if x.startswith("choppy")]
     case("an action's wind-up held a third of it keeps its follow-through", not lines, lines)
 
@@ -2642,7 +2663,7 @@ def repaired_audit(walker):
             out.append(g)
         return out
     w = []
-    pac.orphans({"idle": speck_loop((5, 0))}, pac.Spec(), w)
+    pac.orphans({"idle": speck_loop((5, 0))}, Spec(), w)
     case("a speck across the seam is judged against the frame before it", not [x for x in w if "speck" in x], w)
 
     with tempfile.TemporaryDirectory() as d:
@@ -2670,14 +2691,14 @@ def repaired_audit(walker):
         for x in range(3, 8):
             f[7][x] = under
         return [f, [r[:] for r in f]]
-    on_shadow = [x for x in pac.check({"idle": sole(SHADOW)}, pac.Spec(ink={INK}, shadow={SHADOW}))
+    on_shadow = [x for x in pac.check({"idle": sole(SHADOW)}, Spec(ink={INK}, shadow={SHADOW}))
                  if x.startswith("outline")]
-    on_effect = [x for x in pac.check({"idle": sole(GEM)}, pac.Spec(ink={INK}, effects={GEM}))
+    on_effect = [x for x in pac.check({"idle": sole(GEM)}, Spec(ink={INK}, effects={GEM}))
                  if x.startswith("outline")]
     case("an uninked sole on a ground shadow is an open outline", len(on_shadow) == 2, on_shadow)
     case("an uninked edge an effect is drawn on from is not", not on_effect, on_effect)
     warned = []                                           # a redrawn style lines its edges in colour on every frame
-    pac.check({"idle": sole(None) + sole(None)}, pac.Spec(ink={INK}, style="redrawn"), warned)
+    pac.check({"idle": sole(None) + sole(None)}, Spec(ink={INK}, style="redrawn"), warned)
     lined = [x for x in warned if x.startswith("warn: outline:")]
     case("a redrawn loop's open edges are one warning naming its frames", len(lined) == 1 and pac.fault_frames(
         lined, {"idle": [0] * 4}) == {"idle": {0, 1, 2, 3}} and "(4 of 4 frames)" in lined[0], lined)
@@ -2685,7 +2706,7 @@ def repaired_audit(walker):
     said = {}
     for style in ("pixel", "redrawn"):
         said[style] = []
-        pac.drift({"idle": pose}, pac.Spec(ref=cut, style=style), said[style])
+        pac.drift({"idle": pose}, Spec(ref=cut, style=style), said[style])
     case("drift reads a rest render, not a redrawn pose that repaints every pixel",
          len(said["pixel"]) == 1 and not said["redrawn"], said)
     return ok

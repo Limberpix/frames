@@ -15,7 +15,7 @@ Writes fighter_art_8x.png (the drawing), fighter_art.png (the drawing at game si
 pixel-anim-check --parts) and fighter_idle_4x.gif (the loop at its own timing). The idle checks clean (0 faults,
 0 warnings), its lit-side ink declared with the dark one:
 
-    python -I skills/pixel-anim-check/pixel_anim_check.py --loop idle=OUT_DIR/fighter_idle.png --frame 48
+    python -I skills/pixel-anim-check/pixel_anim_check.py --loop idle=OUT_DIR/fighter_idle.png --frame 48 --motion
         --eye "#3a1a14" --ink "#1b1420,#4a3346" --parts idle=OUT_DIR/fighter_idle_parts.png
         --palette OUT_DIR/fighter_art.png --ref OUT_DIR/fighter_art.png --out out --name fighter
 """
