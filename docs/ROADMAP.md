@@ -61,9 +61,15 @@ A rule is kept because it helps find or repair such a loss, not because it is al
   fighter idles, every part erased in chosen frames, frame 0 among them: 155 of 159 named, 92 of 148 before, as a
   part frame 0 lost was not read). With no eye too, no mark is kept: nothing measured told the face's marks from a
   texture's the model redraws elsewhere each frame, which the vote kept and named on 22 clean frames.
-- [ ] Losses read: a feature gone or added (mouth, eye, mark, accessory), colour drift, height and scale drift,
-  anchor drift (feet, body centre), a part changing sides, outline gaps, stray specks, a background fringe, a part
-  cut by the cell's edge.
+- [x] A piece a frame adds in a colour of its own (an accessory on one pose) is named (`added`) and taken off, and
+  `ground` names the frames lifted off the row the others stand on. Measured on three generated fighter idles,
+  each loss made in one frame or two of nine: colour drift, grown 1.2 times, slid 3 px, mirrored, a stray speck,
+  the figure cut by the cell's edge named 9 of 9 before; a 3x3 block of a new colour 0 of 9 (now 9 of 9, and on
+  ten generated sheets as drawn no piece named); lifted 2 px named by a line naming no frame (now 9 of 9).
+- [ ] Losses still missed on those idles: a frame shrunk to 0.85 (6 of 9 named), outline gaps (three edge pixels
+  of the back taken off: 0 of 9; a generated idle leaves 59-71 coloured edge pixels unlined on every frame), a
+  background fringe (named only as the feet leaving the ground), a piece added in colours the character has, and
+  a part changing sides alone (the whole figure mirrored is named).
 - [x] **What must stay, and what may come and go.** A spark leaving a staff, a twinkle or a glow is meant to vanish;
   the mouth, the eyes, a hat's marks and the outline are not. Today only colours can be declared transient
   (`--effects`), which fails when an effect shares a colour with the body (a gold spark and gold trim), and an

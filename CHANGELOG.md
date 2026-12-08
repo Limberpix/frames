@@ -6,6 +6,28 @@ Versions are numbered major.minor.patch, and every update to main raises it: an 
 `python tools/version.py bump patch` before the commit. Claude Code gives installed users a new copy only when the
 version in `.claude-plugin/plugin.json` changes: commits pushed without it never reach them.
 
+## [0.1.28] - 2026-12-08
+
+### Added
+
+- **`added`: a piece a frame adds in a colour of its own.** A model that puts an accessory, a badge or a belt on
+  one pose the others lack is now named there: a piece of 3 px or more in a colour shown on under a third of the
+  loop's frames and 40 or more off in a channel from every other colour (those a third of the frames draw, the
+  approved drawing's, the eye's and the keep list's, so a kept mouth lost on most frames is not called added
+  where it stays). Not judged in a declared action, in `--effects`, `--glow` or `--shadow` colours, or in a
+  transient box. `repair_sheet.py` takes it off: to air where it stands out of the figure, else painted with the
+  colour round it. Measured on three generated fighter idles: a 3x3 block of a new colour made in one frame or
+  two was named in 0 of 9 frames before, 9 of 9 now; ten generated sheets as drawn (seven fighters, three painted
+  wizards) give no `added` piece.
+- **`tests/frame_losses.py`** (in CI): on the seven generated fighter idles, a block of a new colour on the chest
+  and one standing out of the back, and the figure lifted two rows, each in chosen frames: named in exactly those
+  frames, and the repair takes the block off there and nowhere else.
+
+### Changed
+
+- **`ground` names its frames.** A frame lifted off the ground was named by a line naming no frame, so the contact
+  sheet and the JSON had no frame for it; now the frames off the row most frames stand on are named.
+
 ## [0.1.27] - 2026-12-07
 
 ### Changed

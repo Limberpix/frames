@@ -42,6 +42,8 @@ its donor, the shift, the pixels drawn; each mark that found no donor; the fault
 A mark that moved onto its patch's edge is not read as a mark there, so it may be drawn a second time: look at
 <name>_repair.png before using the strip.
 A kept mark the check names drawn twice (doubled) has its copy painted over with the commonest colour round it.
+A piece a frame added in a colour the other frames have not (added) is taken off: to air where air is most of what
+lies round it (it stands out of the figure), else painted with the commonest colour round it that is not ink.
 A kept piece apart from the figure (a floating gem, a sparkle) is drawn from the nearest frame that shows it, placed
 by its own track against the figure and the pixels round it, never onto the figure or beside it; not where a like
 piece drifted off its place (drawing it again would double it).
@@ -68,7 +70,7 @@ MOVED = 2.5                                               # a like mark this man
 BAND_DONOR = 0.9                                          # a band's donor holds this share of it (pac._part_held)
 PIECE_MOVED = 3                                           # a like piece this many of its reaches off: drifted, not lost
 NUDGE = 2                                                 # px tried round the placement for one that reads as a mark
-REPAIRED = ("keep", "lostmark", "doubled")
+REPAIRED = ("keep", "lostmark", "doubled", "added")
 
 
 def _same(a, b, rgb):
@@ -444,6 +446,32 @@ def _paint_over(out, t, pixels, spec, label, fault, repairs):
     return True
 
 
+def _take_off(out, t, pixels, spec, fault, repairs):
+    """A piece frame t added in a colour the other frames have not (added names it, with its pixels) taken off: to
+    air where air is most of the ring round it (a piece standing out of the figure), else painted with the
+    commonest colour of the ring that is not ink (the patch it lies on), or the commonest of the ring."""
+    frame = out[t]
+    H, W = len(frame), len(frame[0])
+    own = {tuple(q) for q in pixels}
+    ring = [frame[y + a][x + b] if 0 <= y + a < H and 0 <= x + b < W else None
+            for y, x in own for a in (-1, 0, 1) for b in (-1, 0, 1) if (y + a, x + b) not in own]
+    drawn = [v for v in ring if v is not None]
+    if 2 * len(drawn) <= len(ring):
+        fill = None
+    else:
+        plain = [v for v in drawn if not spec.is_ink(v)] or drawn
+        fill = max(set(plain), key=plain.count)
+    changed = sorted([y, x] for y, x in own if frame[y][x] != fill)
+    was = [frame[y][x] for y, x in changed]
+    for y, x in changed:
+        frame[y][x] = fill
+    top, left = min(own)
+    repairs.append({"mark": f"a piece added at row {top}, column {left}", "rule": "added", "frame": t,
+                    "donor": "itself", "shift": [0, 0], "match": None, "pixels": changed, "_was": was,
+                    "placed": "taken off to air" if fill is None else "painted over with the colour round it",
+                    "_key": _key(fault)})
+
+
 def _take(out, t, trial, drawn):
     """Frame t of out becomes trial, a copy with drawn's pixels changed; what those pixels were in out[t] just before
     (an earlier repair's too) is returned, for _undo. Taken off the sheet's frame instead, undoing this repair would
@@ -471,6 +499,12 @@ def _undo(out, undone, repairs):
 def _key(fault):
     return (fault["rule"], fault.get("feature"), fault.get("row"), fault.get("column"), fault.get("px"),
             fault.get("eye"))
+
+
+def _still(fault, repair):
+    """An added fault after the repair naming a piece on the pixels the repair took off."""
+    took = {tuple(q) for q in repair["pixels"]}
+    return any(v["frame"] == repair["frame"] and took & {tuple(q) for q in v["pixels"]} for v in fault.get("extra", ()))
 
 
 def _near(fault, repair):
@@ -539,6 +573,10 @@ def repair(frames, spec, name="idle", gaps=False):
         if fault["rule"] not in REPAIRED or (fault["rule"] == "keep" and "feature" not in fault):
             continue                                      # (a keep list naming no eye colour: nothing to draw)
         label = fault.get("name") or f"{fault['rule']} at row {fault.get('row', fault.get('box', [0, 0])[0])}"
+        if fault["rule"] == "added":                      # a piece in a colour the others have not: taken off
+            for v in fault.get("extra", ()):
+                _take_off(out, v["frame"], v["pixels"], spec, fault, repairs)
+            continue
         if fault["rule"] == "doubled":                    # drawn twice: the copy painted over, the mark left
             for v in fault.get("extra", ()):
                 if not _paint_over(out, v["frame"], v["pixels"], spec, label, fault, repairs):
@@ -657,13 +695,16 @@ def repair(frames, spec, name="idle", gaps=False):
                             "placed": placed, "match": None if share is None else round(share, 2), "pixels": drawn,
                             "_was": was, "_key": _key(fault)})
     after = pac.findings({name: out}, spec)
-    undone = [r for r in repairs if any(_key(f) == r["_key"] or _near(f, r) for f in after["faults"]
+    undone = [r for r in repairs if any((_key(f) == r["_key"] and (r["rule"] != "added" or _still(f, r)))
+                                        or _near(f, r) for f in after["faults"]
                                         if f["rule"] == r["rule"] and r["frame"] in f["frames"])]
     _undo(out, undone, repairs)                           # the check still reads it lost: the drawing did not take
     for r in undone:
         repairs.remove(r)
         if r["donor"] == "itself":
             why = "moved back to its place, the check still read it off or lost there, so the move was undone"
+        elif r["rule"] == "added":
+            why = "taken off, the check still read a piece added there, so the change was undone"
         elif r["rule"] == "doubled":
             why = "its copy painted over, the check still read it drawn twice there, so the painting was undone"
         else:
@@ -704,6 +745,8 @@ def repair(frames, spec, name="idle", gaps=False):
 def _what(fault, frame=None):
     """How a lost feature is named to a person or an image model; one a frame drew off its place, as moved; one it
     drew twice, as doubled."""
+    if fault["rule"] == "added":
+        return "nothing the other poses do not have: take off the piece in a colour of its own"
     if fault["rule"] == "doubled":
         top, left = fault["box"][:2]
         return (f"{fault.get('name') or 'the mark'}, drawn twice: draw it once, at row {top}, column {left} of the "

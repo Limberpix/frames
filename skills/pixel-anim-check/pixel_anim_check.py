@@ -85,9 +85,9 @@ Faults (each a line "kind: ..."):
            box in one frame: a cell mirrored or off its anchor, or the eye lost while its colour shows elsewhere.
            The eye is one piece of its colour, the biggest on the first frame, then the nearest one
   outline  coloured edge pixels with no ink round them (an open contour)
-  ground   a walker's feet leave one ground line in a loop other than the move; a flier's shadow slides; in a
-           legged walker's move the lowest drawn row moving is a warning (a whole-figure lift; a run leaves the
-           ground on purpose)
+  ground   a walker's feet leave one ground line in a loop other than the move (the frames off the row most stand
+           on are named); a flier's shadow slides; in a legged walker's move the lowest drawn row moving is a
+           warning (a whole-figure lift; a run leaves the ground on purpose)
   jump     a change between two frames over JUMP times the loop's usual step: the mean of its moving steps with
            the two biggest left out, since a pose out of order makes two (into it and out of it); a declared
            strike's own step and a declared jump's launch and landing are left out first. Under 4 usual steps the
@@ -138,6 +138,10 @@ Faults (each a line "kind: ..."):
   spots    (with --spots) a pose of a loop other than an action showing fewer of a group's marks than the approved
            drawing, each looked for at its place (the group's window found again in the pose); a mark that turned
            another colour, or into a pinhole, still counts
+  added    a piece of ADDED_PX or more a frame adds in a colour of its own: on under a third of a loop's frames,
+           MARK_CONTRAST off in a channel from every other colour (those a third of the frames draw, the drawing's,
+           the eye's, the keep list's); not in a declared action, --effects/--glow/--shadow colours or a transient
+           box (an accessory a model put on one pose)
 Warnings (lines "warn: ...", not faults; look at them): the eye tick, reshape and mark in loops other than the idle
 (an action may jump or open its jaw on purpose), and the later checks, whose margins are not yet fitted:
   boil     outline-only steps that come back (A, B, A) are a quarter of the updates, or hide a real-pose rate
@@ -599,9 +603,12 @@ def _check(loops, spec, warns=None):
                 if any(_shadow_pixels(f, spec.shadow) != rest_shadow for f in frames[1:]):
                     faults.append(f"ground: {a} the shadow moves")
         elif kind != "jump":                              # a declared jump leaves the ground on purpose
-            feet = {max(y for y, r in enumerate(f) for v in r if v is not None) for f in figs}
-            if len(feet) > 1 and a != spec.move:
-                faults.append(f"ground: {a} the feet leave the ground line (rows {sorted(feet)})")
+            lows = [max(y for y, r in enumerate(f) for v in r if v is not None) for f in figs]
+            feet = set(lows)
+            if len(feet) > 1 and a != spec.move:          # the ground: the row most frames stand on, the lower on a tie
+                ground = max(feet, key=lambda g: (lows.count(g), g))
+                off = ", ".join(f"{a}[{k}]" for k, g in enumerate(lows) if g != ground)
+                faults.append(f"ground: {a} the feet leave the ground line (rows {sorted(feet)}) in {off}")
             elif len(feet) > 1 and spec.gait:             # the move of a legged body: a warning only
                 warns.append(f"warn: ground: {a} the lowest drawn row moves (rows {sorted(feet)}): a lift applied "
                              f"to the whole figure takes the feet off the ground twice a stride; raise the body, not "
@@ -638,7 +645,7 @@ def _check(loops, spec, warns=None):
               + (kept(loops, spec) if spec.keep else lostmark(loops, spec) if redrawn else [])
               + (gaps(loops, spec) if redrawn else [])
               + vanish(loops, spec) + face + palette_faults + marks(all_loops, spec, warns, empty_frames)
-              + spots(all_loops, spec, warns))
+              + spots(all_loops, spec, warns) + added(loops, spec))
     for later in (action, boil, seam, skate, gait, parts, orphans, doubles, blend, drift, swap, split,
                   hitch):                                 # warnings
         later(loops, spec, warns)
@@ -1594,6 +1601,60 @@ class _PoseFault(str):
         return line
 
 
+def added(loops, spec):
+    """A piece a frame adds in a colour of its own: ADDED_PX pixels or more, 8-connected, each in a colour shown on
+    fewer than a third of the loop's frames and at least MARK_CONTRAST off in some channel from every other colour
+    (those a third of the frames or more draw, the approved drawing's, the eye's and the keep list's: a kept mouth
+    lost on most frames is in its colour where it stays, and is not added there): an accessory a model put on one
+    pose, a badge or a belt in a colour the character has not. Measured on ten generated idles (seven 48 px fighters, three painted
+    160 px wizards): no piece on the sheets as drawn; a 9 px block of a new colour put on one or two frames named
+    there on every fighter. Left out: a loop declared an action (a slash or a flash an attack adds on purpose), the
+    colours given as effects, glow or shadow, and a piece lying wholly in the keep list's transient boxes. A piece
+    added in colours the character has (a second belt in the belt's colour) is not read here."""
+    skip = set(spec.effects) | set(spec.glow) | set(spec.shadow)
+    out = []
+    for a, frames in loops.items():
+        n = len(frames)
+        if n < 3 or a in spec.actions:
+            continue
+        drawn = [{v for r in f for v in r if v is not None and v not in skip} for f in frames]
+        count = {}
+        for s in drawn:
+            for v in s:
+                count[v] = count.get(v, 0) + 1
+        common = [spec.rgb(v)[:3] for v, k in count.items() if 3 * k >= n]
+        common += [spec.rgb(v)[:3] for v in sorted(spec.palette or (), key=str) + [spec.eye] if v is not None]
+        common += [spec.rgb(f["colour"])[:3] for f in (spec.keep or {}).get("features", ()) if f["colour"]]
+        if not common:
+            continue
+        base = np.array(common, float)
+        new = {v for v in count if 3 * count[v] < n
+               and np.abs(base - np.array(spec.rgb(v)[:3], float)).max(1).min() >= MARK_CONTRAST}
+        found = {}
+        for k, f in enumerate(frames):
+            m = np.array([[v in new for v in r] for r in f], bool)
+            if not m.any():
+                continue
+            inside = None
+            if spec.keep and spec.keep["transient"]:
+                body = np.array([[v is not None for v in r] for r in f], np.int32)
+                rows = np.nonzero(body.any(1))[0]
+                inside = _transient_mask(body, spec.keep, max(2.0, KEEP_REACH * int(rows.max() - rows.min() + 1)))
+            for ys, xs in _blobs(m):
+                if len(ys) >= ADDED_PX and (inside is None or not inside[ys, xs].all()):
+                    found.setdefault(k, []).append(sorted([int(y), int(x)] for y, x in zip(ys, xs)))
+        if not found:
+            continue
+        where = "; ".join(f"{a}[{k}] {len(p)} px at row {p[0][0]}, column {p[0][1]}" for k in sorted(found)
+                          for p in found[k])
+        line = (f"added: {a} a piece in a colour the other frames have not ({where}): a frame adding what is not "
+                f"there. Take it off; if it comes and goes on purpose (a spark, a glint), declare its colour with "
+                f"--effects or its box as transient in the keep list")
+        extra = [{"frame": k, "pixels": p} for k in sorted(found) for p in found[k]]
+        out.append(_PoseFault(line, a, ((k, 1) for k in sorted(found)), extra=extra))
+    return out
+
+
 def lostmark(loops, spec):
     """The redrawn style: marks drawn inside a patch of one colour (a mouth on a face, a stud on a coat) that vanish in
     some poses. Every patch of one colour of PATCH_MIN px and PATCH_FRAC of the figure or more in the first pose is
@@ -1726,6 +1787,7 @@ def _lost_marks(track, P, eye_codes, patch_rgb, rgbs, least, ink=()):
 # ---- the keep list: what must stay on every frame, and what may come and go --------------------------------------
 KEEP_REACH = 0.04                                         # a kept feature is looked for this share of the figure's
                                                           # height from its place (2 px at least);
+ADDED_PX = 3                                              # added: a piece in a new colour this big or more is judged
 KEEP_COLOUR = 100                                         # a kept mark's colour may drift this far in a channel (a
                                                           # model redraws a mouth in another brown)
 PART_OPEN, PART_LEAST, PART_HAVE = 0.06, 20, 0.5          # a part: what an opening of this share of the figure's

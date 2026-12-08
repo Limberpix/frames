@@ -119,6 +119,9 @@ jobs:
       - name: Parts lost on generated idles are found with no drawing
         run: python -I -B $PYW tests/vote_losses.py
 
+      - name: A piece added and a frame lifted on generated idles are named and taken off
+        run: python -I -B $PYW tests/frame_losses.py
+
       - name: Examples match the selftests' creatures
         run: python -I examples/make_examples.py --verify
 

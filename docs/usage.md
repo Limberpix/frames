@@ -186,7 +186,10 @@ Every frame of every loop must be the same size, with the figure kept in place r
 `size`, `empty`, `apart`, `eye`, `outline`, `ground`, `jump`, `still`, `shimmer`, `frozen`, `stiff`, `choppy`,
 `uneven`, `lurch`, `snap`, `tick`, `hop`, `vanish`, `shallow`, `reshape`, `planted` (an idle's feet sliding off
 the first frame's place), and with their options `palette`, `mark`, `spots` (`--spots`), and `keep` and `doubled`
-(`--keep`: a kept feature missing, a kept limb cut short, a kept mark drawn twice beside itself);
+(`--keep`: a kept feature missing, a kept limb cut short, a kept mark drawn twice beside itself), and `added` (a
+piece of 3 px or more in a colour of its own on under a third of a loop's frames, off every other colour by 40 in
+a channel: an accessory a model put on one pose; not in a declared action, an effect's colour or a transient box);
+`ground` names the frames off the row most frames stand on;
 `--style redrawn` adds `lostmark` (a mark a patch closes in, gone in some poses) and `gaps` (an outline broken in
 short stretches). Warnings (`warn:` lines) add `skate`, `gait`, `boil`, the action checks, `split` (the torso moved as two
 bands with a 1-px step between them), `hitch` (the head or a part stepping 1 px alone after a long hold), `seam`
@@ -479,7 +482,8 @@ instead of `--frame`.
 - **What else it draws:** a kept mark the check names drawn off its place is moved back (its old place painted
   with its patch's colour); a kept limb (a part) is copied from the nearest frame that shows it; a kept feature no
   frame shows is drawn from the approved drawing's own pixels, which the keep list holds; a kept mark drawn twice
-  (`doubled`) has its copy painted over with its patch's colour.
+  (`doubled`) has its copy painted over with its patch's colour; a piece a frame added in a colour of its own
+  (`added`) is taken off, to air where it stands out of the figure, else painted with the colour round it.
 - **What it will not do:** draw a mark that moved within its patch (it is a few pixels off, not lost: a kept
   mark as the check calls it, by the vote a like mark within 2.5 reaches), draw a limb
   into a walk (`--move`: a limb posed otherwise reads as lost, and drawing it in would double it), or keep a

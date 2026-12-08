@@ -183,6 +183,16 @@ def run(verbose=False):
                 L["move"][5][y][x] = INK
     cases.append(("apart", "walker", speck))
 
+    def badge(L):                                         # a piece in a colour the walker has not, on one frame
+        f = L["idle"][4]
+        y0 = next(y for y, r in enumerate(f) if FUR in r) + 2
+        x0 = f[y0].index(FUR)
+        for y in range(y0, y0 + 2):
+            for x in range(x0, x0 + 2):
+                if f[y][x] is not None:
+                    f[y][x] = "#30c040"
+    cases.append(("added", "walker", badge))
+
     def no_eye(L):
         f = L["move"][3]
         for r in f:
