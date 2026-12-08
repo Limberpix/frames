@@ -6,6 +6,15 @@ Versions are numbered major.minor.patch, and every update to main raises it: an 
 `python tools/version.py bump patch` before the commit. Claude Code gives installed users a new copy only when the
 version in `.claude-plugin/plugin.json` changes: commits pushed without it never reach them.
 
+## [0.1.33] - 2026-12-08
+
+### Added
+
+- **A lost kept feature's region on each frame.** A `keep` finding's `regions` box where the frame should draw it:
+  its box on the drawing, moved with the figure as the nearest frames either side that keep it place it (the
+  frame's own middle moves with the loss: an erased arm put it 4 rows off). On the seven generated fighter idles,
+  each kept part erased in chosen frames had its centre inside its region on 79 of 79.
+
 ## [0.1.32] - 2026-12-08
 
 ### Added

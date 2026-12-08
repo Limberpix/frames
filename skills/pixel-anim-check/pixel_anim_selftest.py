@@ -1222,6 +1222,12 @@ def keep_list():
     lines, where = run([face_frame(k, n, mouth=k not in (2, 9)) for k in range(n)], found)
     case("the mouth gone in frames 2 and 9 is named there", where == {2, 9} and all(
         x.startswith("keep:") for x in lines), lines)
+    frames = [face_frame(k, n, mouth=k not in (2, 9)) for k in range(n)]
+    got = pac.findings({"idle": frames}, pac.Spec(**base, keep=found))
+    mouth = [(y, x) for y, r in enumerate(face_frame(2, n, mouth=True)) for x, v in enumerate(r) if v == MOUTH]
+    boxes = {r["frame"]: r["box"] for f in got["faults"] if f["rule"] == "keep" for r in f.get("regions", ())}
+    case("its regions box where frames 2 and 9 should draw it", sorted(boxes) == [2, 9] and all(
+        b[0] <= y <= b[2] and b[1] <= x <= b[3] for b in boxes.values() for y, x in mouth), boxes)
     lines, where = run([face_frame(k, n, mouth=k in (0, 5, 8, 9)) for k in range(n)], found)
     case("the mouth gone in 6 of 10 frames is still named", where == {1, 2, 3, 4, 6, 7}, sorted(where))
     lines, _ = run([face_frame(k, n, eyes=k != 5) for k in range(n)], found, glows_eye={"idle"})

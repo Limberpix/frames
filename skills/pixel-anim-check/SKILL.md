@@ -221,7 +221,7 @@ python -I ${CLAUDE_SKILL_DIR}/pixel_anim_check.py --loop idle=idle.png --loop mo
     and 2-3 px off: `lostmark` alone then misses it (2 of 12 on the wizard sheets) and the keep list finds it.
 - `--json PATH` also writes the findings as data: each fault and warning with its rule, its loop, the 0-based
   frames it names and its text; a `lostmark` finding adds the mark's place and size, `spots` its group and marks,
-  and `apart`, `added`, `doubled`, `scale`, `ground`, `jump`, `palette`, `outline` and `gaps` their `regions` (a box on each frame).
+  and `keep`, `apart`, `added`, `doubled`, `scale`, `ground`, `jump`, `palette`, `outline`, `gaps` `regions` (a box on each frame).
 - In a project with its own pipeline, call `pixel_anim_check.check(loops, Spec(...))` from a small adapter, or
   `findings(loops, Spec(...))` for the same data `--json` writes.
   - Pixels may be any colour key; pass `lum` and `rgb` to read them.

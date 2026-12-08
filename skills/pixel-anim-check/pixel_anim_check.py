@@ -569,15 +569,18 @@ def _bbox(m):
 
 def regions(item, loops, spec):
     """Where a finding lies on each frame it names: [{"frame", "box": [top, left, bottom, right]}], or None for a rule
-    with no place on a frame (a loop's timing; a lost mark or part, whose place the finding's own "box" or "row"
-    gives; the eye, planted, mark, shimmer and vanish, not placed yet).
+    with no place on a frame (a loop's timing; lostmark, whose place its "row" and "column" give; the eye, planted,
+    mark, shimmer and vanish, not placed yet).
       apart     each piece apart from the figure (not its biggest) over the loop's --allow
       added, doubled   each piece added, or each copy of a kept mark drawn beside it, from its pixels
       scale, ground   the figure (drawn at another size, or off the ground: the whole of it)
       jump      the pixels that change in the big step (the frame and the next), or the pose knocked sideways
       palette   the pixels in colours outside the palette
       outline   the coloured edge pixels with no ink beside air
-      gaps      the outline's short gaps on the pose (as gaps reads them)"""
+      gaps      the outline's short gaps on the pose (as gaps reads them)
+      keep      the kept feature's box on the drawing, moved with the figure (the median pixel of the nearest frames
+                either side the finding does not name, against the keep list's anchor: a lost arm moves the
+                frame's own): where the frame should draw it"""
     rule, a, ks = item["rule"], item.get("loop"), item.get("frames") or []
     if not a or a not in loops or not ks:
         return None
@@ -627,6 +630,22 @@ def regions(item, loops, spec):
                             or f[y + dy][x + dx] in spec.shadow for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
                         m[y, x] = True
             out.append({"frame": k, "box": _bbox(m)})
+    elif rule == "keep" and spec.keep and item.get("feature") is not None:
+        f = next((f for f in spec.keep["features"] if f["id"] == item["feature"]), None)
+        if f is None:
+            return None
+        ar, ac = spec.keep["anchor"]
+        H, W = drawn[0].shape
+        n, named = len(frames), set(ks)
+        for k in ks:                                      # its box on the drawing, moved with the figure as the
+            near = [j for j in ((k - d) % n for d in range(1, n)) if j not in named][:1] +                    [j for j in ((k + d) % n for d in range(1, n)) if j not in named][:1]   # frames round it place
+            at = [_anchor(drawn[j].astype(np.int32)) for j in (near or [k])]          # it (the loss moves its own)
+            pr, pc = sum(v[0] for v in at) / len(at), sum(v[1] for v in at) / len(at)
+            dy, dx = round(pr - ar), round(pc - ac)
+            top, left, bottom, right = f["box"]
+            box = [max(0, top + dy), max(0, left + dx), min(H - 1, bottom + dy), min(W - 1, right + dx)]
+            if box[0] <= box[2] and box[1] <= box[3]:
+                out.append({"frame": k, "box": box})
     elif rule == "gaps":
         figs, ink = _arrays(frames, spec)
         for k in ks:

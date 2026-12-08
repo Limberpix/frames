@@ -135,8 +135,11 @@ A rule is kept because it helps find or repair such a loss, not because it is al
   it), `outline` and `gaps` (the open edge), as `regions` in the findings and boxed in yellow on the contact sheet.
   A speck made on a generated fighter idle, a block of a new colour, a frame lifted, shrunk or slid: each boxed
   where it was made.
-- [ ] The same on each frame for a lost mark or part (its place is given on the drawing, `box`, or by `row` and
-  `column`), the eye, `planted`, `mark`, `shimmer` and `vanish`; a loop's timing has no place.
+- [x] The same for a kept feature lost (`keep`): its box on the drawing moved with the figure as the frames round
+  it place it (a lost arm moves the frame's own middle 4 rows). On the seven generated fighter idles, each kept
+  part erased in chosen frames: its centre inside its region on 79 of 79.
+- [ ] The same for `lostmark` (its place is its `row` and `column`), the eye, `planted`, `mark`, `shimmer` and
+  `vanish`; a loop's timing has no place.
 
 **Done when** a sheet with a feature removed from chosen frames has exactly those frames found, with no
 reference.
