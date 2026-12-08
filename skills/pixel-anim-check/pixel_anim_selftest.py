@@ -550,6 +550,9 @@ def later_quiet(walker, flier):
     slid = pac.fault_frames([x for x in lines if x.startswith("planted:")], {"idle": _on(sway, 2)}).get("idle", set())
     good = slid == {k for k in range(24) if abs(round(2 * math.sin(2 * math.pi * (k // 2) / 12))) == 2} and all(
         x.startswith("planted:") for x in lines)
+    feet = [r for f in pac.findings(dict(walker, idle=_on(sway, 2)), pac.Spec(**ws))["faults"]
+            if f["rule"] == "planted" for r in f.get("regions") or ()]
+    good &= sorted(r["frame"] for r in feet) == sorted(slid) and all(r["box"][2] == 20 for r in feet)
     print(f"planted: an idle sliding whole 2 px, feet and all, is named where it is 2 px off "
           f"{'ok' if good else 'WRONG'}  {sorted(slid)} {[x[:60] for x in lines if not x.startswith('planted:')]}")
     ok &= good
@@ -1182,6 +1185,24 @@ def face_marks():
     good = (where.get("apart") == [{"frame": 4, "box": [1, 1, 2, 2]}]
             and where.get("added") == [{"frame": 7, "box": [y, x, y + 1, x + 1]}])
     print(f"findings gives a speck's and an added piece's regions {'ok' if good else 'WRONG'}  {where}")
+    ok &= good
+
+    def near(box, colour, frame):                         # a box within a pixel of where the frame draws colour
+        ys, xs = zip(*[(y, x) for y, r in enumerate(frame) for x, v in enumerate(r) if v == colour])
+        return all(abs(u - v) <= 1 for u, v in zip(box, (min(ys), min(xs), max(ys), max(xs))))
+
+    lost = [face_frame(k, n, mouth=k not in (2, 9)) for k in range(n)]   # the mouth gone on 2 and 9, an eye on 4
+    lost[4] = [[SKIN if v == EYE else v for v in r] for r in lost[4]]
+    got = pac.findings({"idle": lost}, pac.Spec(eye=EYE, fps=10, style="redrawn"))
+    mouth = [r for f in got["faults"] if f["rule"] == "lostmark" for r in f.get("regions") or ()]
+    eyes = [r for f in got["faults"] if f["rule"] == "eye" for r in f.get("regions") or ()]
+    good = (sorted(r["frame"] for r in mouth) == [2, 9] and len(eyes) == 2 and {r["frame"] for r in eyes} == {4}
+            and all(near(r["box"], MOUTH, face_frame(r["frame"], n)) for r in mouth)
+            and all(abs(r["box"][0] - y) <= 1 and abs(r["box"][1] - x) <= 1 for r, (y, x) in
+                    zip(sorted(eyes, key=lambda r: r["box"][1]), sorted(
+                        ((y, x) for y, row in enumerate(face_frame(4, n)) for x, v in enumerate(row) if v == EYE),
+                        key=lambda t: t[1]))))
+    print(f"findings boxes where a lost mouth and a lost eye should be {'ok' if good else 'WRONG'}  {mouth} {eyes}")
     ok &= good
     return ok & keep_list()
 

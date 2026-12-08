@@ -6,6 +6,17 @@ Versions are numbered major.minor.patch, and every update to main raises it: an 
 `python tools/version.py bump patch` before the commit. Claude Code gives installed users a new copy only when the
 version in `.claude-plugin/plugin.json` changes: commits pushed without it never reach them.
 
+## [0.1.34] - 2026-12-08
+
+### Added
+- **A lost mark's, a lost eye's and planted feet's regions on each frame.** A `lostmark` finding's `regions` box
+  where the patch the mark sits in (a face, a coat) places it on each frame named: the patch's middle on that frame
+  and the mark's offset from it, since a face bobs on its own and the figure's middle put a mouth 3 rows off. Each
+  mark of the seven generated fighter idles erased in chosen frames: its centre inside its region on 54 of 54 (46
+  placed by the figure's middle). A frame with no eye boxes each eye of the nearest frame showing it, moved with
+  the figure; `planted` boxes the feet, the figure's lowest three rows. `lostmark` also gives the mark's `box` on
+  the pose showing it. Boxed in yellow on the contact sheet, as the others.
+
 ## [0.1.33] - 2026-12-08
 
 ### Added

@@ -569,8 +569,7 @@ def _bbox(m):
 
 def regions(item, loops, spec):
     """Where a finding lies on each frame it names: [{"frame", "box": [top, left, bottom, right]}], or None for a rule
-    with no place on a frame (a loop's timing; lostmark, whose place its "row" and "column" give; the eye, planted,
-    mark, shimmer and vanish, not placed yet).
+    with no place on a frame (a loop's timing; mark, shimmer and vanish, not placed yet).
       apart     each piece apart from the figure (not its biggest) over the loop's --allow
       added, doubled   each piece added, or each copy of a kept mark drawn beside it, from its pixels
       scale, ground   the figure (drawn at another size, or off the ground: the whole of it)
@@ -580,7 +579,11 @@ def regions(item, loops, spec):
       gaps      the outline's short gaps on the pose (as gaps reads them)
       keep      the kept feature's box on the drawing, moved with the figure (the median pixel of the nearest frames
                 either side the finding does not name, against the keep list's anchor: a lost arm moves the
-                frame's own): where the frame should draw it"""
+                frame's own): where the frame should draw it
+      lostmark  where the patch it sits in places it on that pose (the patch's middle and the mark's offset from
+                it: a face bobs on its own), else its box on the pose showing it, moved with the figure likewise
+      eye       a frame with no eye: each eye of the nearest frame showing it, moved likewise
+      planted   the feet: the figure's lowest three rows"""
     rule, a, ks = item["rule"], item.get("loop"), item.get("frames") or []
     if not a or a not in loops or not ks:
         return None
@@ -630,22 +633,52 @@ def regions(item, loops, spec):
                             or f[y + dy][x + dx] in spec.shadow for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
                         m[y, x] = True
             out.append({"frame": k, "box": _bbox(m)})
-    elif rule == "keep" and spec.keep and item.get("feature") is not None:
-        f = next((f for f in spec.keep["features"] if f["id"] == item["feature"]), None)
-        if f is None:
-            return None
-        ar, ac = spec.keep["anchor"]
+    elif rule in ("keep", "lostmark", "eye", "planted"):
         H, W = drawn[0].shape
         n, named = len(frames), set(ks)
-        for k in ks:                                      # its box on the drawing, moved with the figure as the
-            near = [j for j in ((k - d) % n for d in range(1, n)) if j not in named][:1] +                    [j for j in ((k + d) % n for d in range(1, n)) if j not in named][:1]   # frames round it place
-            at = [_anchor(drawn[j].astype(np.int32)) for j in (near or [k])]          # it (the loss moves its own)
-            pr, pc = sum(v[0] for v in at) / len(at), sum(v[1] for v in at) / len(at)
-            dy, dx = round(pr - ar), round(pc - ac)
-            top, left, bottom, right = f["box"]
-            box = [max(0, top + dy), max(0, left + dx), min(H - 1, bottom + dy), min(W - 1, right + dx)]
-            if box[0] <= box[2] and box[1] <= box[3]:
-                out.append({"frame": k, "box": box})
+
+        def placed(k):                                    # the figure's middle as the frames round k that the
+            near = [j for j in ((k - d) % n for d in range(1, n)) if j not in named][:1] + \
+                   [j for j in ((k + d) % n for d in range(1, n)) if j not in named][:1]   # finding does not name
+            at = [_anchor(drawn[j].astype(np.int32)) for j in (near or [k])]          # place it (a loss moves
+            return sum(v[0] for v in at) / len(at), sum(v[1] for v in at) / len(at)   # the frame's own)
+
+        def moved(box, dy, dx):
+            box = [max(0, box[0] + dy), max(0, box[1] + dx), min(H - 1, box[2] + dy), min(W - 1, box[3] + dx)]
+            return box if box[0] <= box[2] and box[1] <= box[3] else None
+
+        if rule == "keep" and spec.keep and item.get("feature") is not None:
+            f = next((f for f in spec.keep["features"] if f["id"] == item["feature"]), None)
+            if f is None:
+                return None
+            for k in ks:                                  # its box on the drawing, moved with the figure
+                pr, pc = placed(k)
+                out.append({"frame": k, "box": moved(f["box"], round(pr - spec.keep["anchor"][0]),
+                                                      round(pc - spec.keep["anchor"][1]))})
+        elif rule == "lostmark" and item.get("box") is not None:
+            at = dict((k, b) for k, b in item.get("at") or ())
+            src = _anchor(drawn[item["frame"]].astype(np.int32))   # where the patch it sits in places it, else
+            for k in ks:                                  # its box on the pose showing it, moved with the figure
+                pr, pc = placed(k)
+                out.append({"frame": k, "box": moved(at[k], 0, 0) if k in at else
+                            moved(item["box"], round(pr - src[0]), round(pc - src[1]))})
+        elif rule == "eye" and spec.eye is not None and "has no eye" in item["text"]:
+            for k in ks:                                  # the eye of the nearest frame showing it, moved
+                j = next((j for d in range(1, n) for j in ((k - d) % n, (k + d) % n)
+                          if any(v == spec.eye for r in frames[j] for v in r)), None)
+                if j is None:
+                    continue
+                eye = np.array([[v == spec.eye for v in r] for r in frames[j]], bool)
+                src, (pr, pc) = _anchor(drawn[j].astype(np.int32)), placed(k)
+                for ys, xs in _blobs(eye):                # each eye
+                    m = np.zeros(eye.shape, bool)
+                    m[ys, xs] = True
+                    out.append({"frame": k, "box": moved(_bbox(m), round(pr - src[0]), round(pc - src[1]))})
+        elif rule == "planted":
+            for k in ks:                                  # the feet: the figure's lowest three rows
+                box = _bbox(drawn[k])
+                if box:
+                    out.append({"frame": k, "box": [max(box[0], box[2] - 2)] + box[1:]})
     elif rule == "gaps":
         figs, ink = _arrays(frames, spec)
         for k in ks:
@@ -1852,8 +1885,8 @@ def lostmark(loops, spec):
                 if sum(t is not None for t in track) < LOST_HAVE * len(P):
                     continue
                 least_mark = max(1, round(height / MARK_SCALE))
-                for gone, place, size, eye, shown, have in _lost_marks(track, P, eye_codes, rgbs.get(c), rgbs,
-                                                                       least_mark, ink):
+                for gone, place, size, eye, shown, have, off in _lost_marks(track, P, eye_codes, rgbs.get(c),
+                                                                            rgbs, least_mark, ink):
                     times = sum(1 for i in gone if (i - 1) % len(P) not in gone)
                     if eye and times < LOST_RUNS:                 # an eye closing once or twice is a blink
                         continue
@@ -1861,8 +1894,16 @@ def lostmark(loops, spec):
                             f"{place[1]} (a mouth on a face, a stud on a coat: {size} px, in {have} "
                             f"of {len(P)} poses) vanishes in {', '.join(_pose_ref(a, runs, i, n) for i in gone)}: a "
                             f"generated frame dropping it. Draw it on every pose")
+                    h, w = place[2] - place[0], place[3] - place[1]
+                    at = []                               # where each pose's patch places it: the patch's middle
+                    for i in gone:                        # and the mark's offset from it (a face bobs on its own)
+                        if track[i] is not None:
+                            cy, cx = track[i][0].mean() + off[0] - h / 2, track[i][1].mean() + off[1] - w / 2
+                            at += [[k, [round(cy), round(cx), round(cy) + h, round(cx) + w]]
+                                   for k in (j % n for j in range(runs[i][0], runs[i][0] + runs[i][1]))]
                     out.append(_PoseFault(line, a, (runs[i] for i in gone), row=place[0], column=place[1], px=size,
-                                          eye=eye, patch=(round(cen[0]), round(cen[1])), frame=runs[shown][0]))
+                                          eye=eye, patch=(round(cen[0]), round(cen[1])), frame=runs[shown][0],
+                                          box=list(place), at=at))
     return out
 
 
@@ -1897,7 +1938,8 @@ def _lost_marks(track, P, eye_codes, patch_rgb, rgbs, least, ink=()):
                 continue
             if len(hy) > MARK_SIZE * len(ys) or _on_patch(hy, hx, ys, xs) < MARK_ON_PATCH:
                 continue
-            pieces.append(((hy.mean() - cy, hx.mean() - cx), (int(hy.min()), int(hx.min())), len(hy),
+            pieces.append(((hy.mean() - cy, hx.mean() - cx), (int(hy.min()), int(hx.min()), int(hy.max()),
+                            int(hx.max())), len(hy),
                            bool(eye_codes & set(codes))))
         holes.append(pieces)
     known = [i for i, h in enumerate(holes) if h is not None]
@@ -1921,7 +1963,7 @@ def _lost_marks(track, P, eye_codes, patch_rgb, rgbs, least, ink=()):
         gone = [i for i in known if i not in seen]
         if gone and len(seen) >= LOST_HAVE * len(known):
             first = seen[min(seen)]
-            out.append((gone, first[1], first[2], any(p[3] for p in seen.values()), min(seen), len(seen)))
+            out.append((gone, first[1], first[2], any(p[3] for p in seen.values()), min(seen), len(seen), offset))
     return out
 
 
@@ -5204,7 +5246,8 @@ def report(loops, faults, warns=()):
     """The findings as data, for a repair step or another program: {"loops": {name: {"frames": n, "width": w,
     "height": h}}, "faults": [...], "warnings": [...]}, each finding {"rule", "loop" (None when it names no loop),
     "frames" (the 0-based frames it names, as the contact sheet frames them), "text"}, and for lostmark the mark's
-    top-left "row" and "column" and its "px" in the first pose showing it ("frame"), "eye" and the "patch" centre;
+    top-left "row" and "column", its "box" and its "px" in the first pose showing it ("frame"), "eye" and the "patch"
+    centre;
     for keep the "feature" id, its "name", "kind" and "box" on the approved drawing; for spots the "group" and its
     "marks" on the approved drawing. findings() runs the check and returns this; check()'s plain strings lose those
     details."""

@@ -138,8 +138,11 @@ A rule is kept because it helps find or repair such a loss, not because it is al
 - [x] The same for a kept feature lost (`keep`): its box on the drawing moved with the figure as the frames round
   it place it (a lost arm moves the frame's own middle 4 rows). On the seven generated fighter idles, each kept
   part erased in chosen frames: its centre inside its region on 79 of 79.
-- [ ] The same for `lostmark` (its place is its `row` and `column`), the eye, `planted`, `mark`, `shimmer` and
-  `vanish`; a loop's timing has no place.
+- [x] The same for `lostmark` (where the patch the mark sits in places it on that pose: a face bobs on its own, and
+  the figure's middle put a mouth 3 rows off), a frame with no eye (each eye of the nearest frame showing it, moved
+  with the figure) and `planted` (the feet). On the seven generated fighter idles, each mark erased in chosen
+  frames: its centre inside its region on 54 of 54 (46 of 54 placed by the figure's middle).
+- [ ] The same for `mark`, `shimmer` and `vanish`; a loop's timing has no place.
 
 **Done when** a sheet with a feature removed from chosen frames has exactly those frames found, with no
 reference.
