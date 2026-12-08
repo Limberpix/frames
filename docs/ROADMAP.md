@@ -143,9 +143,11 @@ reference.
 - [x] Sound frames are never touched. Every change is logged, with a before-and-after sheet.
 - [x] `prepare_sheet.py`: split a sheet into cells (the grid found, or given), key out the background and its
   fringe, one scale, one anchor, one palette.
-- [ ] A pose drawn at another size takes its own scale from its height, so one that also crouches comes out a
-  little off; read the scale from parts that do not move (the boots, the head). A pose only taller or shorter (a
-  squash, a crouch) now keeps the sheet's scale.
+- [x] A pose drawn at another size that also crouches takes its own scale (`prepare_sheet.py`): it is told by its
+  area's square root and its width, 5 % and 4 % off the others the same way (a squash shrinks the area as it
+  widens), and scaled by its height unless that is over 2.5 % off the scale its area gives (a crouch moved it).
+  On five generated fighter idles laid out as a sheet, the crouching pose drawn 12 % bigger came back 7 % too
+  tall on two before (63 rows for 56, 64 for 57), and now within 2 rows; a pose that does not crouch as before.
 - [x] A dark ground: the outline, a ground shadow, an eye in the ground's tone (`prepare_sheet.py`).
 - [x] A pose reaching past the drawing's box gets room, not a cut (a stretch's antennae, a scarf's tail).
 - [x] Poses a model placed its own way are set onto the first (up to 4 px sideways): the loop no longer slides.

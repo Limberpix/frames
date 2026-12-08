@@ -18,11 +18,16 @@ frame comes out at its size, with the figure on its box.
    bands of rows with figure pixels split by empty rows, each band's columns by empty columns (gaps of 0.5 % of the
    sheet's side), a run under a quarter of the median (a spark alone in a gap) joined to its nearest. Give --grid
    when poses touch.
-3. One scale: each cell's figure height against the drawing's; the median for every cell, a cell more than 8 % off
-   in height and 4 % in width the same way taking its own (named in the log: the model drew it bigger or smaller).
-   A pose only taller or shorter is a squash, a crouch or a stretch, and keeps the sheet's scale: a generated blob's
-   idle squashes 25 % and widens 6 %, and was drawn back up to full height. The own scale is read from the pose's
-   height, so a pose drawn bigger that also crouches is a little off: look at those frames.
+3. One scale: each cell's figure height against the drawing's; the median for every cell, a cell whose figure is
+   5 % or more off the cells' median by its area's square root and 4 % by its width, the same way, taking its own
+   (named in the log: the model drew it bigger or smaller). A pose only taller or shorter is a squash, a crouch or a
+   stretch, and keeps the sheet's scale: a generated blob's idle squashes 25 % and widens 6 % (its area shrinks
+   as its width grows), and was drawn back up to full height. The own scale is the pose's height against the
+   drawing's, unless it is over 2.5 % off the one its area gives (the median scale times its area's square root
+   against the median's): a crouch or a stretch moved its height, and the area's is used. Measured on seven
+   generated fighter idles laid out 6 times as a sheet, each with one pose drawn 12 % bigger or smaller: a
+   crouching pose drawn bigger was kept at the sheet's scale before and came out 7 % too tall, and now agrees with
+   its frame in 75-100 % of its pixels; a pose that does not crouch comes back as before.
 4. One anchor: the lowest row of the figure on the drawing's lowest row, the middle of its lowest quarter (the feet,
    the hem) on the drawing's. A ground shadow kept as figure moved that middle and the feet with it (step 1 drops
    it); fitting each pose's silhouette to the drawing's instead swayed a generated wizard 3 px. A sheet drawn on its own
@@ -54,7 +59,8 @@ KEY_TOL = 90                                              # summed channel dista
 KEY_SPREAD, KEY_LEAST = 6, 24                             # at most: the corners' own spread times this, at least this
 GAP = 0.005                                               # an empty gap between poses, of the sheet's side
 SLIVER = 0.25                                             # a run this share of the median run is a spark: joined
-OWN_SCALE = 0.08                                          # a cell this far off the median scale keeps its own
+OWN_AREA, OWN_WIDE = 0.05, 0.04                          # a cell this far off the median area (its square root) and
+OWN_AGREE = 0.025                                         # width the same way keeps its own scale, from its height
 SHADOW_DARK, SHADOW_OFF = (0.4, 0.9), 10                  # a ground shadow: the ground's colour times this, this near
 GRID_STEP, GRID_SURE = 40, 0.5                            # a colour change (summed channels); how well the changes
                                                           # must agree on a grid for the game grid to be laid on it
@@ -306,20 +312,23 @@ def prepare(sheet, ref, grid=None, colours=32, cover=0.42):
         if a.all():
             a = cell.copy()
         y0, y1, x0, x1 = _box(~a)
-        parts.append((sheet[top:bottom + 1, left:right + 1, :3], a, (y1 - y0 + 1) / rh, x1 - x0 + 1, plain))
+        parts.append((sheet[top:bottom + 1, left:right + 1, :3], a, (y1 - y0 + 1) / rh, x1 - x0 + 1, plain,
+                      float((~a).sum()) ** 0.5))
     scales = [p[2] for p in parts]
     s_all = float(np.median(scales))
     w_all = float(np.median([p[3] for p in parts]))
+    r_all = float(np.median([p[5] for p in parts]))
     if s_all < 1:                                         # every game pixel must get a sheet pixel or more
         raise ValueError(f"the poses on the sheet are smaller than the drawing ({s_all:.2f} sheet px a game px): "
                          f"give a sheet drawn bigger than game size")
     frames, notes, laid = [], [], []
     h, w_ref = ref.shape[:2]
     m = max(h, w_ref)                                     # room round the drawing's box, cut back below
-    for (top, left, bottom, right), (rgb, a, s, w, plain) in zip(boxes, parts):
-        tall, wide = s / s_all - 1, w / w_all - 1         # drawn at another size: wider as it is taller
-        own = abs(tall) > OWN_SCALE and abs(wide) > OWN_SCALE / 2 and tall * wide > 0
-        use = max(1.0, s if own else s_all)
+    for (top, left, bottom, right), (rgb, a, s, w, plain, r) in zip(boxes, parts):
+        wide, big = w / w_all - 1, r / r_all - 1          # drawn at another size: its area and width grow alike
+        own = abs(big) >= OWN_AREA and abs(wide) >= OWN_WIDE and big * wide > 0
+        by_area = s_all * (1 + big)                       # its height, unless a crouch or a stretch moved it
+        use = max(1.0, (s if abs(s / by_area - 1) <= OWN_AGREE else by_area) if own else s_all)
         _, y1, _, _ = _box(~a)
         oy = (y1 + 1) - (ry1 + 1 + m) * use
         ox = (_lower_middle(~a) + 0.5) - (rmid + 0.5 + m) * use   # pixel centres on both sides

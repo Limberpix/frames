@@ -451,7 +451,9 @@ python skills/pixel-anim-check/prepare_sheet.py sheet.png --ref drawing.png [--g
    over the channels; 24 at least, 90 at most), a green key's greenish fringe, and a ground shadow under the feet.
 2. **Cells:** `--grid CxR`, or found from the empty rows and columns between poses (gaps of 0.5 % of the sheet; a
    spark alone in a gap joins its nearest pose).
-3. **One scale** from the poses' heights against the drawing's; a pose more than 8 % off keeps its own.
+3. **One scale** from the poses' heights against the drawing's; a pose 5 % off the others by its area's square
+   root and 4 % by its width, the same way, keeps its own: its height's, or its area's when the two differ by
+   over 2.5 % (a pose drawn bigger that also crouches).
 4. **One anchor:** the lowest row and the middle of the lowest quarter on the drawing's.
 5. **By vote** onto the drawing's grid: every pixel snapped to one palette first (the drawing's colours when it has
    64 or fewer, else `--colours` tones cut from the sheet and 16 from its vivid pixels), a game pixel drawn when

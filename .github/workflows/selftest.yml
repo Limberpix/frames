@@ -122,6 +122,9 @@ jobs:
       - name: A piece added and a frame lifted on generated idles are named and taken off
         run: python -I -B $PYW tests/frame_losses.py
 
+      - name: A pose drawn at another size, crouching or not, comes back at its own scale
+        run: python -I -B $PYW tests/own_scale.py
+
       - name: Examples match the selftests' creatures
         run: python -I examples/make_examples.py --verify
 

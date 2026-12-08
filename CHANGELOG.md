@@ -6,6 +6,22 @@ Versions are numbered major.minor.patch, and every update to main raises it: an 
 `python tools/version.py bump patch` before the commit. Claude Code gives installed users a new copy only when the
 version in `.claude-plugin/plugin.json` changes: commits pushed without it never reach them.
 
+## [0.1.31] - 2026-12-08
+
+### Changed
+
+- **`prepare_sheet.py` reads a pose's own scale by its area too.** A pose is taken as drawn at another size when
+  its figure's area's square root is 5 % off the poses' median and its width 4 %, the same way (it was 8 % in
+  height and 4 % in width: a pose drawn bigger that crouches is no taller, and kept the sheet's scale). Its scale
+  is its height's, unless that is over 2.5 % off the one its area gives: then its area's. A squash still keeps the
+  sheet's scale (its area shrinks as it widens). On five generated fighter idles laid out as a sheet, the
+  crouching pose drawn 12 % bigger came back 7 % too tall on two (63 rows for 56, 64 for 57); now within 2 rows.
+
+### Added
+
+- **`tests/own_scale.py`** (in CI): those five idles, one pose drawn 12 % bigger or smaller, crouching or not: named
+  alone as drawn at its own size, and its figure back within 2 rows and 1 column.
+
 ## [0.1.30] - 2026-12-08
 
 ### Added

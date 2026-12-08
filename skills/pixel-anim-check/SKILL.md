@@ -275,8 +275,8 @@ colour darkened, in the figure's lowest quarter), keeps a pocket the figure clos
 ground's own colour (an eye drawn near the ground's colour stays; a gap between arm and staff goes), and on a
 ground that is not a green key, one of the ground's colour too when it falls on the drawing's figure (a boy's dark
 trousers on a dark ground stay; the gap between its legs, on the drawing's air, goes), finds the grid
-(or takes `--grid CxR`), gives every pose one scale (a pose drawn over 8 % taller or shorter and 4 % wider or
-narrower the same way keeps its own and is named; a squash or a crouch keeps the sheet's), puts the feet on the
+(or takes `--grid CxR`), gives every pose one scale (a pose 5 % off by its area and 4 % by its width the same way
+keeps its own, from its height or, crouching, its area, and is named; a squash or a crouch keeps the sheet's), puts the feet on the
 drawing's feet, lays the game grid on the sheet's own pixel edges when it is crisp pixel art (else a game pixel
 straddles two of its pixels: outlines doubled, feet broken), sets each pose up to 4 px sideways onto the first pose
 where that makes them a tenth more alike (a model places each pose its own way, and the loop slid from side to
