@@ -6,6 +6,18 @@ Versions are numbered major.minor.patch, and every update to main raises it: an 
 `python tools/version.py bump patch` before the commit. Claude Code gives installed users a new copy only when the
 version in `.claude-plugin/plugin.json` changes: commits pushed without it never reach them.
 
+## [0.1.32] - 2026-12-08
+
+### Added
+
+- **Where a finding lies on its frames.** `findings()` and `--json` give `regions`, a box on each frame named,
+  for `apart` (each piece apart), `added` and `doubled` (each piece added or copy drawn), `scale` and `ground`
+  (the figure), `jump` (the pixels changed in the big step, or the pose knocked sideways), `palette` (the pixels
+  off it), `outline` and `gaps` (the open edge). The contact sheet boxes them in yellow on the poses outlined in
+  red. A speck made on a generated fighter idle, a block of a new colour, a frame lifted, shrunk or slid: each
+  boxed where it was made. A lost mark or part keeps its place as before (`row` and `column`, or `box` on the
+  drawing); the eye, `planted`, `mark`, `shimmer` and `vanish` have no region yet.
+
 ## [0.1.31] - 2026-12-08
 
 ### Changed

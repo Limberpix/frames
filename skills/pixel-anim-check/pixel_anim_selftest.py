@@ -1169,6 +1169,20 @@ def face_marks():
                 and [f["frames"] for f in written["faults"] if f["rule"] == "lostmark"] == [[2, 9]])
     print(f"--json writes the findings, refuses an input as its path {'ok' if good else 'WRONG'}  ({code}, {same})")
     ok &= good
+
+    frames = [face_frame(k, n) for k in range(n)]           # a speck apart on frame 4, a badge in a new green on 7
+    frames[4][1][1] = frames[4][1][2] = frames[4][2][1] = INK
+    y = next(y for y, r in enumerate(frames[7]) if SKIN in r) + 3
+    x = frames[7][y].index(SKIN)
+    for yy in (y, y + 1):
+        for xx in (x, x + 1):
+            frames[7][yy][xx] = "#30c040"
+    got = pac.findings({"idle": frames}, pac.Spec(eye=EYE, fps=10, style="redrawn"))
+    where = {f["rule"]: f.get("regions") for f in got["faults"]}
+    good = (where.get("apart") == [{"frame": 4, "box": [1, 1, 2, 2]}]
+            and where.get("added") == [{"frame": 7, "box": [y, x, y + 1, x + 1]}])
+    print(f"findings gives a speck's and an added piece's regions {'ok' if good else 'WRONG'}  {where}")
+    ok &= good
     return ok & keep_list()
 
 

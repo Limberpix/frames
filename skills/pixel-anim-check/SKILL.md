@@ -220,8 +220,8 @@ python -I ${CLAUDE_SKILL_DIR}/pixel_anim_check.py --loop idle=idle.png --loop mo
     small, look at the frames named. On a small painted face the model often redraws the mouth in another colour
     and 2-3 px off: `lostmark` alone then misses it (2 of 12 on the wizard sheets) and the keep list finds it.
 - `--json PATH` also writes the findings as data: each fault and warning with its rule, its loop, the 0-based
-  frames it names and its text; a `lostmark` finding adds the mark's place (top-left row and column) and size, a
-  `spots` finding its group and marks. A repair step reads this instead of the printed lines.
+  frames it names and its text; a `lostmark` finding adds the mark's place and size, `spots` its group and marks,
+  and `apart`, `added`, `doubled`, `scale`, `ground`, `jump`, `palette`, `outline` and `gaps` their `regions` (a box on each frame).
 - In a project with its own pipeline, call `pixel_anim_check.check(loops, Spec(...))` from a small adapter, or
   `findings(loops, Spec(...))` for the same data `--json` writes.
   - Pixels may be any colour key; pass `lum` and `rgb` to read them.
@@ -242,7 +242,7 @@ change from frame k to the next. Open the folder printed after `sheets:` for bot
 
 - `<name>_check.png`: the contact sheet, each distinct pose zoomed (at most 12 a loop, plus any a fault names) and
   labelled with the frames it holds (`4-7`), and under each the pixels changed from the pose before, in red. The
-  poses a fault names are outlined in red.
+  poses a fault names are outlined in red, and where a fault lies on them (its regions) boxed in yellow.
 - `<name>_check.gif` plays the loops side by side at `--fps`. It repeats at a shared cycle boundary, including
   the scrolling road. When the cycles take too long to align, the preview plays once.
 - In code: `check(loops, spec, warns)` fills the list `warns`; `tracks(loops, spec)` returns the two read-outs.

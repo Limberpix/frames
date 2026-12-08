@@ -130,7 +130,13 @@ A rule is kept because it helps find or repair such a loss, not because it is al
   tells, but the drawing does: laid as the frame is laid, a pocket mostly on its figure is the figure, one on its
   air a gap. Not on a green key, never drawn on (a generated wizard's staff gaps fell on its swaying robe).
 - [x] `--json` and `findings()`: each finding with its rule, loop, frames and text; a lost mark's place and size.
-- [ ] A region (a mask or a box) for every rule, not only `lostmark` and `spots`.
+- [x] A region for the rules with a place on a frame: `apart` (each piece), `added` and `doubled` (each piece or
+  copy), `scale` and `ground` (the figure), `jump` (the pixels changed in the big step), `palette` (the pixels off
+  it), `outline` and `gaps` (the open edge), as `regions` in the findings and boxed in yellow on the contact sheet.
+  A speck made on a generated fighter idle, a block of a new colour, a frame lifted, shrunk or slid: each boxed
+  where it was made.
+- [ ] The same on each frame for a lost mark or part (its place is given on the drawing, `box`, or by `row` and
+  `column`), the eye, `planted`, `mark`, `shimmer` and `vanish`; a loop's timing has no place.
 
 **Done when** a sheet with a feature removed from chosen frames has exactly those frames found, with no
 reference.

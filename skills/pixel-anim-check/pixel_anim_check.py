@@ -45,7 +45,8 @@ optional. Options:
                       drawn twice beside itself (doubled), and a piece wholly inside a transient box is no apart
                       fault
   --json PATH         also write the findings as JSON: each fault and warning with its rule, its loop, the frames it
-                      names (0-based) and its text, for a repair step or another program to read
+                      names (0-based) and its text, and where its rule has a place on them its "regions" (a box on
+                      each frame), for a repair step or another program to read
   --action NAME[:KIND[:DIR]]  that loop is an action: it may hold up to two keys (a wind-up and a follow-through),
                       each up to 13 frames (at 30 fps), outside choppy and uneven. KIND strike (its phases are
                       judged; DIR right|left|up|down, default the facing), jump (it leaves the ground: ground is
@@ -546,9 +547,96 @@ def check(loops, spec, warns=None):
 
 
 def findings(loops, spec):
-    """check() as data: report() of its faults and warnings, with each finding's frames and a lost mark's place."""
+    """check() as data: report() of its faults and warnings, with each finding's frames and a lost mark's place, and
+    for a finding that names frames and whose rule has a place there (regions()) its "regions"."""
     warns = []
-    return report(loops, _check(loops, spec, warns), warns)
+    return _placed(report(loops, _check(loops, spec, warns), warns), loops, spec)
+
+
+def _placed(found, loops, spec):
+    """report()'s findings with each one's "regions" (regions()) where its rule has a place on its frames."""
+    for item in found["faults"] + found["warnings"]:
+        got = regions(item, loops, spec)
+        if got:
+            item["regions"] = got
+    return found
+
+
+def _bbox(m):
+    ys, xs = np.nonzero(m)
+    return [int(ys.min()), int(xs.min()), int(ys.max()), int(xs.max())] if len(ys) else None
+
+
+def regions(item, loops, spec):
+    """Where a finding lies on each frame it names: [{"frame", "box": [top, left, bottom, right]}], or None for a rule
+    with no place on a frame (a loop's timing; a lost mark or part, whose place the finding's own "box" or "row"
+    gives; the eye, planted, mark, shimmer and vanish, not placed yet).
+      apart     each piece apart from the figure (not its biggest) over the loop's --allow
+      added, doubled   each piece added, or each copy of a kept mark drawn beside it, from its pixels
+      scale, ground   the figure (drawn at another size, or off the ground: the whole of it)
+      jump      the pixels that change in the big step (the frame and the next), or the pose knocked sideways
+      palette   the pixels in colours outside the palette
+      outline   the coloured edge pixels with no ink beside air
+      gaps      the outline's short gaps on the pose (as gaps reads them)"""
+    rule, a, ks = item["rule"], item.get("loop"), item.get("frames") or []
+    if not a or a not in loops or not ks:
+        return None
+    frames = loops[a]
+    skip = spec.effects | spec.shadow
+    drawn = [np.array([[v is not None and v not in skip for v in r] for r in f], bool) for f in frames]
+    out = []
+    if rule in ("added", "doubled"):
+        for v in item.get("extra", ()):
+            m = np.zeros(drawn[0].shape, bool)
+            for y, x in v["pixels"]:
+                m[y, x] = True
+            out.append({"frame": v["frame"], "box": _bbox(m)})
+    elif rule == "apart":
+        for k in ks:
+            pieces = sorted(_blobs(drawn[k]), key=lambda b: len(b[0]))[:-1]
+            for ys, xs in pieces:
+                if len(ys) > spec.allow.get(a, 0):
+                    m = np.zeros(drawn[k].shape, bool)
+                    m[ys, xs] = True
+                    out.append({"frame": k, "box": _bbox(m)})
+    elif rule in ("scale", "ground"):
+        out = [{"frame": k, "box": _bbox(drawn[k])} for k in ks]
+    elif rule == "jump":
+        step = re.search(r"\(frame (\d+)\)", item["text"])
+        if step:
+            k = int(step.group(1))
+            j = (k + 1) % len(frames)
+            diff = np.array([[u != v for u, v in zip(ru, rv)] for ru, rv in zip(frames[k], frames[j])], bool)
+            out = [{"frame": i, "box": _bbox(diff)} for i in (k, j)]
+        else:
+            out = [{"frame": k, "box": _bbox(drawn[k])} for k in ks]
+    elif rule == "palette" and spec.palette is not None:
+        ok = spec.palette | spec.effects | spec.shadow | spec.glow | {spec.eye}
+        for k in ks:
+            out.append({"frame": k, "box": _bbox(np.array([[v is not None and v not in ok for v in r]
+                                                             for r in frames[k]], bool))})
+    elif rule == "outline":
+        for k in ks:
+            f = frames[k]
+            h, w = len(f), len(f[0])
+            m = np.zeros((h, w), bool)
+            for y, r in enumerate(f):
+                for x, v in enumerate(r):
+                    if v is not None and v not in skip and not spec.is_ink(v) and any(
+                            not (0 <= x + dx < w and 0 <= y + dy < h) or f[y + dy][x + dx] is None
+                            or f[y + dy][x + dx] in spec.shadow for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                        m[y, x] = True
+            out.append({"frame": k, "box": _bbox(m)})
+    elif rule == "gaps":
+        figs, ink = _arrays(frames, spec)
+        for k in ks:
+            m = np.zeros(figs[k].shape, bool)
+            for ys, xs, _ in _gap_runs(figs[k], ink)[0]:
+                m[ys, xs] = True
+            out.append({"frame": k, "box": _bbox(m)})
+    else:
+        return None
+    return [r for r in out if r["box"] is not None] or None
 
 
 def _check(loops, spec, warns=None):
@@ -4832,11 +4920,13 @@ def _preview_size(width, height, frames=1):
                          f"or reduce the input (limit {MAX_PREVIEW_PIXELS:,} pixels, {MAX_PREVIEW_SIDE:,} per side)")
 
 
-def sheet(loops, path, rgb=hexrgb, Z=6, faults=None):
+def sheet(loops, path, rgb=hexrgb, Z=6, faults=None, boxes=None):
     """Every loop's distinct poses (at most 12, spread over the loop, plus any a fault names), each labelled with the
     frames it holds (0-based: "4-7" is one pose held over frames 4 to 7), and under each the pixels changed from the
     pose just before it (shown or not), in red.
-    faults: fault lines (check's result); the tiles of the frames they name are outlined in red."""
+    faults: fault lines (check's result); the tiles of the frames they name are outlined in red.
+    boxes: {(loop, frame): [[top, left, bottom, right], ...]}: where a fault lies there (regions()), boxed in yellow
+    on the pose holding that frame."""
     marked = fault_frames(faults or [], loops)
     rows, width, height = [], 0, 0
     gap, head = 8, 28
@@ -4883,6 +4973,10 @@ def sheet(loops, path, rgb=hexrgb, Z=6, faults=None):
             d.text((x0, y0 + 15), label, fill=(255, 120, 120) if hit[i] else (170, 160, 150))
             out.paste(top, (x0, y0 + head))
             out.paste(diff.resize(top.size, Image.NEAREST), (x0, y0 + head + 2 + top.height))
+            for k in range(k0, k1 + 1):
+                for t, left, b, r in (boxes or {}).get((a, k), ()):
+                    d.rectangle((x0 + left * Z - 3, y0 + head + t * Z - 3, x0 + (r + 1) * Z + 2,
+                                 y0 + head + (b + 1) * Z + 2), outline=(255, 220, 60), width=2)
             if hit[i]:
                 d.rectangle((x0 - 3, y0 + head - 3, x0 + top.width + 2, y0 + head + 4 + 2 * top.height),
                             outline=(255, 70, 70), width=2)
@@ -5216,7 +5310,11 @@ def _publish_previews(loops, spec, faults, out, name):
     png, animated = f"{name}_check.png", f"{name}_check.gif"
     pending = os.path.join(generation, "manifest.json")
     try:
-        sheet(loops, os.path.join(generation, png), faults=faults)
+        boxes = {}
+        for item in _placed(report(loops, faults), loops, spec)["faults"]:
+            for r in item.get("regions", ()):
+                boxes.setdefault((item["loop"], r["frame"]), []).append(r["box"])
+        sheet(loops, os.path.join(generation, png), faults=faults, boxes=boxes)
         gif(loops, os.path.join(generation, animated), fps=spec.fps, speed=spec.speed, move=spec.move, facing=spec.facing)
         with open(pending, "w", encoding="utf-8") as fh:
             folder = os.path.basename(generation)
@@ -5446,7 +5544,7 @@ def main(argv):
     if json_path is not None:
         try:
             with open(json_path, "w", encoding="utf-8", newline="\n") as fh:
-                json.dump(report(loops, faults, warns), fh, indent=1)
+                json.dump(_placed(report(loops, faults, warns), loops, spec), fh, indent=1)
                 fh.write("\n")
         except OSError as e:
             print(f"error: {e}", file=sys.stderr)
