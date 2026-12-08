@@ -193,6 +193,16 @@ def run(verbose=False):
                     f[y][x] = "#30c040"
     cases.append(("added", "walker", badge))
 
+    def shrunk(L):                                        # one idle pose drawn at 0.8 of its size, on its feet
+        f = L["idle"][6]
+        pts = [(y, x) for y, r in enumerate(f) for x, v in enumerate(r) if v is not None]
+        y1 = max(y for y, _ in pts)
+        cx = sum(x for _, x in pts) / len(pts)
+        L["idle"][6] = [[f[round(y1 - (y1 - y) / 0.8)][round(cx + (x - cx) / 0.8)]
+                         if 0 <= round(y1 - (y1 - y) / 0.8) < len(f) and 0 <= round(cx + (x - cx) / 0.8) < len(r)
+                         else None for x in range(len(r))] for y, r in enumerate(f)]
+    cases.append(("scale", "walker", shrunk))
+
     def no_eye(L):
         f = L["move"][3]
         for r in f:

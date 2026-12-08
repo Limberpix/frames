@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Whole-frame losses on generated idles, run by CI: a piece a frame adds in a colour of its own (`added`) and a
-frame lifted off the ground (`ground`), each made in chosen frames of the seven 48x64 fighter idles an image model
+"""Whole-frame losses on generated idles, run by CI: a piece a frame adds in a colour of its own (`added`), a frame
+lifted off the ground (`ground`) and a frame drawn at another size (`scale`), each made in chosen frames of the seven 48x64 fighter idles an image model
 drew (tests/sheets), checked with the eye given and the keep list read off the strip with no drawing.
 
     python -I tests/frame_losses.py
@@ -9,10 +9,12 @@ Changes, each in the frames of every pattern of PATTERNS:
   on the body   a 3x3 block of a green the fighter has not, on the chest
   standing out  a 2x4 block of it on the figure's back, out in the air beside the edge
   lifted        the whole figure two rows up
+  shrunk, grown the whole figure 0.85 or 1.1 times its size, on its feet (nearest pixel)
 For each: the frames the rule names must be exactly the frames changed. The repair (repair_sheet.repair) takes an
 added piece off, and only its pixels, in only those frames: standing out, to air, giving the frame back as it was;
 on the body, painted with the colour round it. On the strips as drawn neither rule names a frame. Measured before 0.1.28 (trials, not in the repo): the added blocks were named by no rule, and the lifted
-frames only by a ground line that named no frame. Exit 0 when all hold, 1 when one does not.
+frames only by a ground line that named no frame; before 0.1.30 a frame shrunk to 0.85 was named in 6 of 9 (by a
+jump or a part cut short) and none by its size. Exit 0 when all hold, 1 when one does not.
 """
 import copy
 import os
@@ -59,6 +61,20 @@ def lifted(f):
     return out
 
 
+def resized(s):
+    def change(f):
+        y0, y1, x0, x1 = _box(f)
+        cx = (x0 + x1) / 2
+        out = [[None] * len(f[0]) for _ in f]
+        for y in range(len(f)):
+            for x in range(len(f[0])):
+                sy, sx = round(y1 - (y1 - y) / s), round(cx + (x - cx) / s)
+                if 0 <= sy < len(f) and 0 <= sx < len(f[0]):
+                    out[y][x] = f[sy][sx]
+        return out
+    return change
+
+
 def named(lines, frames, rule):
     got = set()
     for line in lines:
@@ -76,7 +92,7 @@ def run():
         keep = dict(cand, features=[dict(f, name=f"feature {f['id']}") for f in cand["features"]], transient=[])
         spec = pac.Spec(fps=8, style="redrawn", eye=EYE, keep=keep)
         clean = pac.check({"idle": frames}, spec)
-        for rule in ("added", "ground"):
+        for rule in ("added", "ground", "scale"):
             if named(clean, frames, rule) or any(x.startswith(rule + ":") for x in clean):
                 errors.append(f"{name}: {rule} names the strip as drawn")
         for kind, where in (("on the body", on_body), ("standing out", standing_out)):
@@ -115,6 +131,12 @@ def run():
             got = named(pac.check({"idle": broken}, spec), broken, "ground")
             if got != set(pattern):
                 errors.append(f"{name}: lifted in {pattern}: ground names {sorted(got)}")
+        for kind, change in (("shrunk", resized(0.85)), ("grown", resized(1.1))):
+            for pattern in PATTERNS:
+                broken = [change(f) if k in pattern else f for k, f in enumerate(frames)]
+                got = named(pac.check({"idle": broken}, spec), broken, "scale")
+                if got != set(pattern):
+                    errors.append(f"{name}: {kind} in {pattern}: scale names {sorted(got)}")
         print(f"{name}: checked ({time.time() - start:.0f} s)", flush=True)
     for e in errors:
         print("FAIL", e)

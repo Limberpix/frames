@@ -189,7 +189,8 @@ the first frame's place), and with their options `palette`, `mark`, `spots` (`--
 (`--keep`: a kept feature missing, a kept limb cut short, a kept mark drawn twice beside itself), and `added` (a
 piece of 3 px or more in a colour of its own on under a third of a loop's frames, off every other colour by 40 in
 a channel: an accessory a model put on one pose; not in a declared action, an effect's colour or a transient box);
-`ground` names the frames off the row most frames stand on;
+`ground` names the frames off the row most frames stand on; `scale` names a pose of a non-flier's idle drawn at
+another size (its area's square root and its width each 5 % or more off the idle's medians, the same way);
 `--style redrawn` adds `lostmark` (a mark a patch closes in, gone in some poses) and `gaps` (an outline broken in
 short stretches). Warnings (`warn:` lines) add `skate`, `gait`, `boil`, the action checks, `split` (the torso moved as two
 bands with a 1-px step between them), `hitch` (the head or a part stepping 1 px alone after a long hold), `seam`

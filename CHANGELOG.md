@@ -6,6 +6,24 @@ Versions are numbered major.minor.patch, and every update to main raises it: an 
 `python tools/version.py bump patch` before the commit. Claude Code gives installed users a new copy only when the
 version in `.claude-plugin/plugin.json` changes: commits pushed without it never reach them.
 
+## [0.1.30] - 2026-12-08
+
+### Added
+
+- **`scale`: a pose of the idle drawn at another size.** The square root of its figure's area and its width each
+  5 % or more off their medians over the idle, the same way, name the pose (a crouch or a stretch keeps its width:
+  the selftest's body risen 3 px over stretched legs grows its area 6 %). Not judged for a flier, nor in another
+  loop (a wing beat, a stride or an action's reach changes the area on purpose). On ten generated idles as drawn
+  every frame is within 2 % by its area and 3 % by its width; a frame shrunk to 0.85, named in 6 of 9 before by
+  other rules, is named by its size. `tests/frame_losses.py` also shrinks frames to 0.85 and grows them 1.1 times
+  on the seven fighter idles: named in exactly those frames.
+
+### Changed
+
+- **A per-frame outline gap vote was measured and dropped.** Voting each gap against the other poses gives 25-189
+  such gaps on every frame of ten generated idles as drawn, where the model breaks its outline at random; three
+  edge pixels taken off one frame are named on 3 of 56. The roadmap says so.
+
 ## [0.1.29] - 2026-12-08
 
 ### Fixed

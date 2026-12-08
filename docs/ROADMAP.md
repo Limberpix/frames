@@ -66,10 +66,15 @@ A rule is kept because it helps find or repair such a loss, not because it is al
   each loss made in one frame or two of nine: colour drift, grown 1.2 times, slid 3 px, mirrored, a stray speck,
   the figure cut by the cell's edge named 9 of 9 before; a 3x3 block of a new colour 0 of 9 (now 9 of 9, and on
   ten generated sheets as drawn no piece named); lifted 2 px named by a line naming no frame (now 9 of 9).
-- [ ] Losses still missed on those idles: a frame shrunk to 0.85 (6 of 9 named), outline gaps (three edge pixels
-  of the back taken off: 0 of 9; a generated idle leaves 59-71 coloured edge pixels unlined on every frame), a
-  background fringe (named only as the feet leaving the ground), a piece added in colours the character has, and
-  a part changing sides alone (the whole figure mirrored is named).
+- [x] A pose of the idle drawn at another size is named (`scale`): its area's square root and its width each 5 %
+  or more off the idle's medians, the same way. On ten generated idles as drawn every frame is within 2 % by its
+  area and 3 % by its width; a frame shrunk to 0.85, named in 6 of 9 before (by a jump or a part cut short), and
+  one made 0.9 or 1.1 times its size are now named by it.
+- [ ] Losses still missed on those idles: a background fringe (named only as the feet leaving the ground), a piece
+  added in colours the character has, and a part changing sides alone (the whole figure mirrored is named). An
+  outline gap one frame has is not told from the model's own: voting each gap against the other poses (closed by
+  ink within 1 px on three quarters of them) gives 25-189 such gaps on every frame of the ten idles as drawn, and
+  three edge pixels of the back taken off were named on 3 of 56 frames; dropped.
 - [x] **What must stay, and what may come and go.** A spark leaving a staff, a twinkle or a glow is meant to vanish;
   the mouth, the eyes, a hat's marks and the outline are not. Today only colours can be declared transient
   (`--effects`), which fails when an effect shares a colour with the body (a gold spark and gold trim), and an
@@ -181,7 +186,10 @@ pixel-identical.
   drawing, and one that names such a sheet without naming an idle's own motion is not there yet. Where the design
   drops a kept feature it is named now: the headband, read as a band, is lost on 7 of the 8 poses of the plain
   sheet (`tests/sheets/fighter_plain_01.png`), and drawn back on all 7 from the approved drawing; the eighth,
-  holding 64 % of it, is drawn too once its neighbours are, so the band holds on all 8.
+  holding 64 % of it, is drawn too once its neighbours are, so the band holds on all 8. Tried and not kept: each
+  colour of the drawing holding 2 % of its figure or more, the poses' pixels nearest it (within 60 a channel)
+  counted against its share: under a quarter on most poses names the headband's red on the plain sheet, and a
+  navy the model shades otherwise on two faithful idles (`fighter_idle_02`, `_03`); no colour came out new.
 - [x] Read an eye the model draws in the outline's colour and joins to the outline. On the plain fighter sheet the
   eye touches the cap's brim or the face's front in the outline's tone on 6 poses of 8: no mark was left there, so
   `keep` named it lost. Where no eye mark is near, the eye is now read by its white beside an outline pixel on the

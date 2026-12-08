@@ -138,6 +138,8 @@ Faults (each a line "kind: ..."):
   spots    (with --spots) a pose of a loop other than an action showing fewer of a group's marks than the approved
            drawing, each looked for at its place (the group's window found again in the pose); a mark that turned
            another colour, or into a pinhole, still counts
+  scale    a pose of a non-flier's idle drawn at another size: its figure's area's square root and its width each
+           SCALE_OFF or more off their medians over the idle, the same way
   added    a piece of ADDED_PX or more a frame adds in a colour of its own: on under a third of a loop's frames,
            MARK_CONTRAST off in a channel from every other colour (those a third of the frames draw, the drawing's,
            the eye's, the keep list's); not in a declared action, --effects/--glow/--shadow colours or a transient
@@ -219,6 +221,7 @@ SQUASH_H, SQUASH_AREA, SQUASH_POSES = 0.10, 0.15, 2      # a squash of 10 %+ kee
 BOIL_EDGE, BOIL_SMALL, BOIL_BACK = 0.8, 0.25, 0.5        # boil: edge share, against the median step, reverted share
 SKATE_SWING = 2                                          # skate: a planted foot's step may vary 1 px, plus 1 jitter
 SKATE_NEAR = 2                                           # skate: another contact this close makes a match unsure
+SCALE_OFF = 0.05                                          # scale: a pose this far off the idle's usual size
 PLANT_SLIDE = 1.5                                        # planted: a foot's centre may sit this far off (a sole a px
                                                          # wider on one side moves it half a px)
 GAIT_CLEAR = 0.7                                         # gait: every other wave count under this share of the main
@@ -635,7 +638,7 @@ def _check(loops, spec, warns=None):
     # the motion a model gave is judged by playing it, and no repair here can change it.
     motion = (frozen(loops, spec) + stiff(loops, spec) + (stepped(loops, spec) if redrawn else cadence(loops, spec))
               + snap(loops, spec) + tick(loops, spec, warns) + hop(loops, spec) + shallow(loops, spec))
-    faults += planted(loops, spec)                        # a fault in either style: the feet are the character's
+    faults += planted(loops, spec) + scale(loops, spec)   # a fault in either style: the feet are the character's
     if redrawn:
         still = [x for x in faults if x.startswith("still:")]
         faults = [x for x in faults if not x.startswith("still:")]
@@ -1160,6 +1163,37 @@ def _feet(f):
     y1 = int(ys.max())
     low = _contacts(fig[y1])
     return y1, [(x0 + x1) / 2 for x0, x1 in low], [(x0 + x1) / 2 for x0, x1 in low + _contacts(fig[max(0, y1 - 1)])]
+
+
+def scale(loops, spec):
+    """A pose of the idle drawn at another size: the square root of its figure's area and its width each SCALE_OFF
+    or more off their medians over the idle's frames, the same way (a pose stretched up or squashed keeps its width,
+    and the selftest's body risen 3 px over stretched legs grows its area 0.06). Measured on ten generated idles
+    (seven 48 px fighters, three painted 160 px wizards): every frame's area within 0.02 of the median as drawn and
+    its width within 0.03, a crouch and a breath included; a frame made 0.85 or 0.9 of its size 0.84-0.92 by both,
+    1.1 or 1.2 times 1.07-1.17 by its area and 1.09-1.23 by its width. Scope: the idle of a non-flier (a wing beat changes the
+    area on purpose, as a walk's stride and an action's reach do), its effect, shadow and squash colours left out."""
+    if spec.flier or spec.idle not in loops or spec.idle in spec.actions:
+        return []
+    frames = loops[spec.idle]
+    skip = spec.effects | spec.shadow | spec.squash
+    size, wide = [], []
+    for f in frames:
+        cols = [x for r in f for x, v in enumerate(r) if v is not None and v not in skip]
+        size.append(len(cols) ** 0.5)
+        wide.append(max(cols) - min(cols) + 1 if cols else 0)
+    usual = statistics.median(size) if size else 0
+    if len(frames) < 3 or not usual:
+        return []
+    width = statistics.median(wide)
+    off = [(k, v / usual) for k, v in enumerate(size) if abs(v / usual - 1) >= SCALE_OFF
+           and (v > usual) == (wide[k] > width) and abs(wide[k] / width - 1) >= SCALE_OFF]
+    if not off:
+        return []
+    where = ", ".join(f"{spec.idle}[{k}] ({r:.2f})" for k, r in off)
+    return [f"scale: {spec.idle} a pose drawn at another size: {where} of the usual figure (its area's square root "
+            f"against the median of the loop's): draw it at the size of the others (prepare_sheet.py sets each pose "
+            f"of a sheet onto one scale)"]
 
 
 def planted(loops, spec):
