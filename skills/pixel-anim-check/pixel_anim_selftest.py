@@ -1204,6 +1204,29 @@ def face_marks():
                         key=lambda t: t[1]))))
     print(f"findings boxes where a lost mouth and a lost eye should be {'ok' if good else 'WRONG'}  {mouth} {eyes}")
     ok &= good
+
+    walker, flier = creatures()                           # the far wing hidden 4 frames, a --mark gem lost or off
+    L = copy.deepcopy(flier)
+    L["move"][7] = L["move"][12] = flier_frame(0.5, "move")
+    for k in range(8, 12):
+        L["move"][k] = flier_frame(0.5, "move", hidden=True)
+    wing = [r for f in pac.findings(L, pac.Spec(eye=EYE, flier=True, shadow={SHADOW}))["faults"]
+            if f["rule"] == "vanish" for r in f.get("regions") or ()]
+    shown, hidden = flier_frame(0.5, "move"), flier_frame(0.5, "move", hidden=True)
+    ys, xs = zip(*[(y, x) for y, r in enumerate(shown) for x, v in enumerate(r) if v != hidden[y][x]])
+    gems = []
+    for lose in (True, False):
+        L = {a: _with_gem(v) for a, v in walker.items()}
+        L["move"][5] = ([[FUR if v == GEM else v for v in r] for r in L["move"][5]] if lose
+                        else _with_gem([walker_frame(5 / 16, "move")], dx=2)[0])
+        gems.append([r for f in pac.findings(L, pac.Spec(eye=EYE, marks=[GEM]))["faults"]
+                     if f["rule"] == "mark" for r in f.get("regions") or ()])
+    y = next(y for y, r in enumerate(_with_gem([walker_frame(5 / 16, "move")])[0]) if r[14] == GEM)
+    good = (wing == [{"frame": 8, "box": [min(ys), min(xs), max(ys), max(xs)]}]
+            and gems == [[{"frame": 5, "box": [y, 14, y, 14]}],
+                         [{"frame": 4, "box": [y, 14, y, 14]}, {"frame": 5, "box": [y, 16, y, 16]}]])
+    print(f"findings boxes a hidden far wing and a --mark gem lost or jumping {'ok' if good else 'WRONG'}  {wing} {gems}")
+    ok &= good
     return ok & keep_list()
 
 

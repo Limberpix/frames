@@ -74,7 +74,12 @@ A rule is kept because it helps find or repair such a loss, not because it is al
   added in colours the character has, and a part changing sides alone (the whole figure mirrored is named). An
   outline gap one frame has is not told from the model's own: voting each gap against the other poses (closed by
   ink within 1 px on three quarters of them) gives 25-189 such gaps on every frame of the ten idles as drawn, and
-  three edge pixels of the back taken off were named on 3 of 56 frames; dropped.
+  three edge pixels of the back taken off were named on 3 of 56 frames; dropped. A piece in the character's own
+  colours stuck on the outline (a block of the body colour ringed in ink, 12 px on the fighters, 60 on the wizards)
+  is named by no rule today; read as what a frame draws outside the frames 1 and 2 away either side (set by their
+  middle, widened a pixel per 60 of height), the clean idles draw up to 11 px there (a tail swinging) against the
+  fighters' 12 px block, and the wizards' swaying robe hides their block (all its frames named in 2 of 12
+  patterns); a vote over all frames puts 29-67 px of a clean wizard outside a third of them. Not kept.
 - [x] **What must stay, and what may come and go.** A spark leaving a staff, a twinkle or a glow is meant to vanish;
   the mouth, the eyes, a hat's marks and the outline are not. Today only colours can be declared transient
   (`--effects`), which fails when an effect shares a colour with the body (a gold spark and gold trim), and an
@@ -142,7 +147,9 @@ A rule is kept because it helps find or repair such a loss, not because it is al
   the figure's middle put a mouth 3 rows off), a frame with no eye (each eye of the nearest frame showing it, moved
   with the figure) and `planted` (the feet). On the seven generated fighter idles, each mark erased in chosen
   frames: its centre inside its region on 54 of 54 (46 of 54 placed by the figure's middle).
-- [ ] The same for `mark`, `shimmer` and `vanish`; a loop's timing has no place.
+- [x] The same for `mark` (the `--mark` colour, or the nearest frame's moved with the figure) and `vanish` (the
+  piece that switches off or on, whole: the selftest's hidden far wing boxed to the pixel). `shimmer` and a loop's
+  timing name no frame; the motion rules (hop, tick, snap, skate and the rest) are not placed.
 
 **Done when** a sheet with a feature removed from chosen frames has exactly those frames found, with no
 reference.

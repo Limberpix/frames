@@ -513,12 +513,12 @@ def _dilate(m, r):
     return out
 
 
-def _stabilised(arrs, ink):
+def _stabilised(arrs, ink, dys=None):
     """Each frame moved by the whole rows that best match the rest pose's colours exactly (ink excluded: an outline
     matches anywhere), so a whole-figure lift is taken out before reading what changed (vanish, shallow). The rest
     pose is the one the loop shows most often (ties: the fullest), not frame 0, so the reading does not depend on
     where the loop starts: started inside a far wing's hidden stretch, frame 0 aligned the others against the gap
-    and the vanish went unseen."""
+    and the vanish went unseen. dys, a list, gets each frame's rows moved down."""
     seen = {}
     for a in arrs:
         seen.setdefault(a.tobytes(), [a, 0])[1] += 1
@@ -528,6 +528,8 @@ def _stabilised(arrs, ink):
     for a in arrs:
         dy = max(range(-8, 9), key=lambda d: (int(((_sh(a, d) == ref) & can).sum()), -abs(d)))
         out.append(_sh(a, dy))
+        if dys is not None:
+            dys.append(dy)
     return out
 
 
@@ -569,7 +571,7 @@ def _bbox(m):
 
 def regions(item, loops, spec):
     """Where a finding lies on each frame it names: [{"frame", "box": [top, left, bottom, right]}], or None for a rule
-    with no place on a frame (a loop's timing; mark, shimmer and vanish, not placed yet).
+    with no place on a frame (a loop's timing; shimmer, which names no frame).
       apart     each piece apart from the figure (not its biggest) over the loop's --allow
       added, doubled   each piece added, or each copy of a kept mark drawn beside it, from its pixels
       scale, ground   the figure (drawn at another size, or off the ground: the whole of it)
@@ -583,7 +585,10 @@ def regions(item, loops, spec):
       lostmark  where the patch it sits in places it on that pose (the patch's middle and the mark's offset from
                 it: a face bobs on its own), else its box on the pose showing it, moved with the figure likewise
       eye       a frame with no eye: each eye of the nearest frame showing it, moved likewise
-      planted   the feet: the figure's lowest three rows"""
+      planted   the feet: the figure's lowest three rows
+      mark      the --mark colour's pixels on the frame, or on a frame missing it those of the nearest frame showing
+                it, moved with the figure likewise
+      vanish    the piece that switches off (where it was) or on, on the frame named"""
     rule, a, ks = item["rule"], item.get("loop"), item.get("frames") or []
     if not a or a not in loops or not ks:
         return None
@@ -633,7 +638,9 @@ def regions(item, loops, spec):
                             or f[y + dy][x + dx] in spec.shadow for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
                         m[y, x] = True
             out.append({"frame": k, "box": _bbox(m)})
-    elif rule in ("keep", "lostmark", "eye", "planted"):
+    elif rule == "vanish" and item.get("box") is not None:
+        out += [{"frame": k, "box": item["box"]} for k in ks]
+    elif rule in ("keep", "lostmark", "eye", "planted", "mark"):
         H, W = drawn[0].shape
         n, named = len(frames), set(ks)
 
@@ -673,6 +680,19 @@ def regions(item, loops, spec):
                 for ys, xs in _blobs(eye):                # each eye
                     m = np.zeros(eye.shape, bool)
                     m[ys, xs] = True
+                    out.append({"frame": k, "box": moved(_bbox(m), round(pr - src[0]), round(pc - src[1]))})
+        elif rule == "mark":
+            got = re.search(r"(?:the|no) mark (#[0-9a-fA-F]{6,8})", item["text"])
+            for k in ks if got else ():                                  # the mark on the frame, or the nearest frame's, moved
+                j = next((j for d in range(n) for j in ((k - d) % n, (k + d) % n)
+                          if any(v == got[1] for r in frames[j] for v in r)), None)
+                if j is None:
+                    continue
+                m = np.array([[v == got[1] for v in r] for r in frames[j]], bool)
+                if j == k:
+                    out.append({"frame": k, "box": _bbox(m)})
+                else:
+                    src, (pr, pc) = _anchor(drawn[j].astype(np.int32)), placed(k)
                     out.append({"frame": k, "box": moved(_bbox(m), round(pr - src[0]), round(pc - src[1]))})
         elif rule == "planted":
             for k in ks:                                  # the feet: the figure's lowest three rows
@@ -1449,7 +1469,8 @@ def vanish(loops, spec):
         area = _area(arrs)                                # the loop's usual hold (moves as choppy counts them):
         flags = [_nd(arrs[k], arrs[(k + 1) % n]) > max(1.0, MOVE_EPS * area) for k in range(n)]
         hold_n = statistics.median(_holds(flags)) if any(flags) else 1   # a sheet on threes moves a third as
-        ms = [s > 0 for s in _stabilised(arrs, ink)]      # much per frame as per update
+        dys = []                                          # much per frame as per update
+        ms = [s > 0 for s in _stabilised(arrs, ink, dys)]
         dil = [_dilate(m, VANISH_R) for m in ms]
         ch = [int((ms[i] ^ ms[(i + 1) % n]).sum()) for i in range(n)]
         best = None
@@ -1475,13 +1496,22 @@ def vanish(loops, spec):
                 # A part going and coming back are one event read from both ends; on a tie report it going, so
                 # the loop's start does not pick the end.
                 if best is None or (round(r4, 9), kind == "gone") > (round(best[0], 9), best[4] == "gone"):
-                    best = (r4, s, hold, i, kind)
+                    best = (r4, s, hold, i, kind, blob)
         if best and best[0] >= VANISH_R4:
-            r4, s, hold, i, kind = best
-            out.append(f"vanish: {a} a {s}-px piece {'switches off' if kind == 'gone' else 'switches on'} at "
+            r4, s, hold, i, kind, blob = best
+            m = np.zeros(ms[0].shape, bool)               # its place on the frame named, out of the steadied rows:
+            m[blob] = True                                # the pieces of the change that hold it, whole
+            was, now = (ms[i], ms[(i + 1) % n]) if kind == "gone" else (ms[(i + 1) % n], ms[i])
+            for ys, xs in _blobs(was & ~now):
+                if m[ys, xs].any():
+                    m[ys, xs] = True
+            top, left, bottom, right = _bbox(m)
+            k, H = (i + 1) % n, m.shape[0]
+            box = [max(0, top - dys[k]), left, min(H - 1, bottom - dys[k]), right]
+            out.append(_PoseFault(f"vanish: {a} a {s}-px piece {'switches off' if kind == 'gone' else 'switches on'} at "
                        f"frame {(i + 1) % n} and its place stays empty {hold} frames while the rest barely moves (r4 "
                        f"{r4:.2f}): a far wing hidden at the turn of its stroke; let it show (25-30 % of it) or "
-                       f"hide it only while it crosses edge-on")
+                       f"hide it only while it crosses edge-on", a, ((k, 1),), box=box))
     return out
 
 

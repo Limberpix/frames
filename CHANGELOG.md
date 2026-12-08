@@ -6,6 +6,14 @@ Versions are numbered major.minor.patch, and every update to main raises it: an 
 `python tools/version.py bump patch` before the commit. Claude Code gives installed users a new copy only when the
 version in `.claude-plugin/plugin.json` changes: commits pushed without it never reach them.
 
+## [0.1.35] - 2026-12-08
+
+### Added
+- **A vanished piece's and a `--mark` colour's regions.** A `vanish` finding's `regions` box the piece that
+  switches off (where it was) or on, on the frame named, whole: the pieces of the change that hold what vanish
+  read outside its reach (that part alone boxed half the selftest's hidden far wing). A `mark` finding boxes the
+  mark colour on each frame named, or on a frame missing it the nearest frame's, moved with the figure.
+
 ## [0.1.34] - 2026-12-08
 
 ### Added

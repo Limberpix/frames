@@ -220,7 +220,7 @@ python -I ${CLAUDE_SKILL_DIR}/pixel_anim_check.py --loop idle=idle.png --loop mo
     small, look at the frames named. On a small painted face the model often redraws the mouth in another colour
     and 2-3 px off: `lostmark` alone then misses it (2 of 12 on the wizard sheets) and the keep list finds it.
 - `--json PATH` writes the findings as data: each fault and warning with its rule, loop, 0-based frames and text;
-  `lostmark` adds the mark's place and size, `spots` its group and marks; `keep`, `lostmark`, `eye`, `planted`,
+  `lostmark` adds the mark's place and size, `spots` its group; `keep`, `lostmark`, `eye`, `planted`, `mark`, `vanish`,
   `apart`, `added`, `doubled`, `scale`, `ground`, `jump`, `palette`, `outline`, `gaps` `regions` (a box a frame).
 - In a project with its own pipeline, call `pixel_anim_check.check(loops, Spec(...))` from a small adapter, or
   `findings(loops, Spec(...))` for the same data `--json` writes.
