@@ -1,4 +1,9 @@
-<h1 align="center">Limberpix Frames</h1>
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/limberpix-frames-logo-dark.svg">
+    <img src="docs/brand/limberpix-frames-logo-light.svg" width="480" alt="Limberpix Frames">
+  </picture>
+</h1>
 
 <p align="center">
   <b>Fix what an image model's sprite sheet loses between frames.</b><br>
@@ -9,7 +14,7 @@
 <p align="center">
   <a href="https://github.com/Limberpix/frames/actions/workflows/selftest.yml"><img src="https://img.shields.io/github/actions/workflow/status/Limberpix/frames/selftest.yml?branch=main&style=flat-square&label=selftest" alt="selftest"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="License: MIT"></a>
-  <img src="https://img.shields.io/badge/version-0.1.38-informational?style=flat-square" alt="Version 0.1.38">
+  <img src="https://img.shields.io/badge/version-0.1.39-informational?style=flat-square" alt="Version 0.1.39">
   <img src="https://img.shields.io/badge/python-3.11%2B-3776ab?style=flat-square&logo=python&logoColor=white" alt="Python 3.11+">
   <img src="https://img.shields.io/badge/NumPy-013243?style=flat-square&logo=numpy&logoColor=white" alt="NumPy">
   <img src="https://img.shields.io/badge/Pillow-imaging-6d4aff?style=flat-square" alt="Pillow">
@@ -202,4 +207,4 @@ not rank motion. The full list of limits: [docs/usage.md](docs/usage.md#limitati
 | [docs/ROADMAP.md](docs/ROADMAP.md) | What is done and what is next |
 | [CHANGELOG.md](CHANGELOG.md) · [CONTRIBUTING.md](CONTRIBUTING.md) | Changes, and how to change it |
 
-<p align="center"><sub>MIT License © 2026 therwn · The <a href="docs/brand/LICENSE.md">brand policy</a> covers the Limberpix and Limberpix Frames names.</sub></p>
+<p align="center"><sub>MIT License © 2026 therwn · The <a href="docs/brand/LICENSE.md">brand policy</a> covers the Limberpix and Limberpix Frames names and logo.</sub></p>

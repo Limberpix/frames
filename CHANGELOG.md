@@ -6,6 +6,14 @@ Versions are numbered major.minor.patch, and every update to main raises it: an 
 `python tools/version.py bump patch` before the commit. Claude Code gives installed users a new copy only when the
 version in `.claude-plugin/plugin.json` changes: commits pushed without it never reach them.
 
+## [0.1.39] - 2026-12-10
+
+### Changed
+- **The new Limberpix Frames logo.** The README opens with the new logo, the Limberpix Frames pixel mark and name, in a
+  light-background and a dark-background version (`docs/brand/limberpix-frames-logo-light.svg`,
+  `docs/brand/limberpix-frames-logo-dark.svg`; GitHub shows the one that suits the reader's theme). The plugin icon
+  (`.claude-plugin/icon.png`) is the new Frames app icon, and the brand policy covers the logo artwork again.
+
 ## [0.1.38] - 2026-12-09
 
 ### Changed
