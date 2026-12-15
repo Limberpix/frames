@@ -89,6 +89,9 @@ jobs:
       - name: body_parts selftest
         run: python -I $PYW skills/pixel-animate/body_parts_selftest.py
 
+      - name: pose selftest
+        run: python -I $PYW skills/pixel-animate/pose_selftest.py
+
       - name: creature_map selftest
         run: python -I $PYW skills/pixel-animate/creature_map_selftest.py
 
@@ -208,6 +211,9 @@ jobs:
 
       - name: Cut a flat drawing and check its idle
         run: python -I -B examples/cut_idle.py --out "$OUT/cut-idle"
+
+      - name: Pose the wolf from layers and check its howl and APNG timing
+        run: python -I -B $PYW examples/showcase/beast/howl.py --out "$OUT/howl" --scene
 
       - name: Nothing tracked was changed
         run: git diff --exit-code

@@ -2,15 +2,16 @@
 import argparse
 import json
 from pathlib import Path
+import shutil
 import sys
 
-import numpy as np
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "skills" / skill) for skill in ("pixel-animate", "pixel-anim-check")]
 import body_parts
 import pixel_anim_check
+import pose
 
 SIZE = (28, 22)
 INK, EYE = "#1a1216", "#ffcc33"
@@ -37,25 +38,21 @@ def main():
     if status:
         return status
 
-    files = json.loads((out / "beacon_parts_manifest.json").read_text(encoding="utf-8"))
-    with Image.open(out / files["beacon_labels.png"]) as image:
-        labels = np.array(image)
-    parts = json.loads((out / files["beacon_parts.json"]).read_text(encoding="utf-8"))["parts"]
-    with Image.open(drawing) as image:
-        rgba = np.array(image)
-    layers = [Image.fromarray(np.where((labels == p["label"])[..., None], rgba, 0)) for p in parts]
-    width, height = SIZE
-    hold = 8
-    strip = Image.new("RGBA", (width * hold * 2, height))
-    for key, dy in enumerate((0, -1)):
-        pose = Image.new("RGBA", SIZE)
-        for layer in layers:
-            pose.alpha_composite(layer, (0, dy))
-        for frame in range(key * hold, (key + 1) * hold):
-            strip.paste(pose, (frame * width, 0))
+    motion = out / "hover.json"
+    motion.write_text(json.dumps({"fps": 30, "loops": {"idle": {"frames": 16, "step": 2, "tracks": {
+        "body": [[0, 0, 0, 0], [4, 0, -2, 0], [12, 0, 2, 0]]
+    }}}}, indent=2), encoding="utf-8")
+    status = pose.main([str(drawing), str(out / "beacon_parts_manifest.json"), str(motion), "--out", str(out)])
+    if status:
+        return status
+    data = json.loads((out / "beacon_pose_manifest.json").read_text(encoding="utf-8"))
+    folder, files = out / data["folder"], data["loops"]["idle"]
     idle = out / "beacon_idle.png"
-    strip.save(idle)
-    return pixel_anim_check.main(["--loop", f"idle={idle}", "--frame", str(width), "--eye", EYE, "--flier",
+    shutil.copyfile(folder / files["strip"], idle)
+    assert pixel_anim_check.load(idle, frame=data["size"][0]) == pixel_anim_check.load(
+        folder / files["preview"], fps=data["fps"])
+    return pixel_anim_check.main(["--loop", f"idle={idle}", "--frame", str(data["size"][0]), "--eye", EYE, "--flier",
+                                  "--parts", f"idle={folder / files['parts']}", "--ref", str(folder / data["rest"]),
                                   "--motion", "--out", str(out), "--name", "beacon"])
 
 

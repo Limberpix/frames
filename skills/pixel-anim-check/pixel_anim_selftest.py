@@ -2425,6 +2425,14 @@ def cli(walker):
         ticks = pac.load(timed, fps=30)
         expected = [f for k, f in enumerate(raw) for _ in range(2 if k % 2 == 0 else 1)]
         case("500 ms of distinct GIF poses take 15 game frames", len(ticks) == 15 and ticks == expected, len(ticks))
+        apng = os.path.join(tmp, "poses.png")
+        poses[0].save(apng, save_all=True, default_image=True, append_images=poses[1:3], duration=[100, 100])
+        case("an APNG cover never plays", pac.load(apng) == raw[1:3] and
+             pac.load(apng, fps=30) == [raw[1]] * 3 + [raw[2]] * 3, pac.load(apng))
+        case("even a sub-tick APNG uses the first pose", pac.load(apng, fps=1) == [raw[1]], "")
+        poses[0].save(apng, save_all=True, append_images=poses[1:3], duration=[50, 50, 100])
+        case("an APNG without a cover starts at zero",
+             pac.load(apng, fps=30) == [raw[0]] * 2 + [raw[1]] + [raw[2]] * 3, "")
         poses[0].save(timed, save_all=True, append_images=poses[1:], duration=10)
         case("sub-frame GIF poses fit the available ticks", len(pac.load(timed, fps=30)) == 3, "")
         poses[0].save(timed, duration=500)

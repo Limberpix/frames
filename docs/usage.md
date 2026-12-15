@@ -22,6 +22,7 @@ Every command here runs from the repo root, and each is one line, so it pastes i
   - [repair_sheet.py](#repair_sheetpy)
 - [pixel-animate tools](#pixel-animate-tools)
   - [body_parts.py](#body_partspy)
+  - [pose.py](#posepy)
   - [creature_map.py](#creature_mappy)
   - [shrink.py](#shrinkpy)
 - [Limitations](#limitations)
@@ -94,8 +95,8 @@ You do not need the commands. Ask for the work, for example "animate this fox's 
 "check walk.png before I put it in the game". Claude loads the right skill, runs the scripts and looks at the
 pictures they write.
 
-- **pixel-animate** is a written method, not a generator. It covers how to plan the loops before drawing, how to cut
-  the reference into parts (a rig), and how to pose the parts at full size and shrink every frame on one fixed grid.
+- **pixel-animate** cuts a drawing into parts and poses them from keyframes with `pose.py`. It covers how to plan
+  loops and how to shrink a large reference on one fixed grid.
   It also sets out the motion principles that read in pixels: whole-pixel steps, holds against crawl, the moving
   hold, lift without ticks, wings, legs, snakes, heads, chains and seams. A section covers sprite sheets with few
   drawings (hand-drawn or AI-made), and every loop ends with pixel-anim-check. Claude uses it when you ask it to make
@@ -134,7 +135,7 @@ cut into whole frames).
 
 | Option | Meaning |
 |---|---|
-| `--loop NAME=SRC` | a loop: a horizontal strip PNG, a folder of frame PNGs, or a GIF |
+| `--loop NAME=SRC` | a horizontal strip PNG, a folder of frame PNGs, a GIF or an APNG |
 | `--frame W` / `--frames N` | a strip's frame width, or its frame count (with neither, square frames; a strip that does not cut evenly is refused) |
 | `--eye #rrggbb` | the eye's colour: checked on every frame, its row track printed |
 | `--flier` | it flies: its shadow must not slide, its body height is read for ticks |
@@ -147,7 +148,7 @@ cut into whole frames).
 | `--idle NAME --move NAME` | which loops are the rest and the travel loop (default `idle`, `move`). A name given here must match a `--loop`, or it is a usage error. With no loop of the default name, a `note:` line says which checks do not run: `snap`, `hop`, `shallow` and `drift` need the idle; `still`, `stiff`, `skate` and `gait` need the move; and without a move a walker's `ground` judges every loop |
 | `--legless` | a snake or slug: no body rise asked of its move |
 | `--facing right\|left` | which way the head faces (default right) |
-| `--fps N` | the rate the game plays the loops at (default 30; a decimal is allowed). It sets the GIF's speed and how a GIF input is sampled, and scales `choppy`, `boil`'s rates, `snap`, `hitch`, the eye `tick`'s dwell and an action's held keys |
+| `--fps N` | the game's playback rate (default 30, decimals allowed). It sets the GIF preview speed and how a GIF or APNG input is sampled, and scales `choppy`, `boil`'s rates, `snap`, `hitch`, the eye `tick`'s dwell and an action's held keys |
 | `--out DIR` | preview location (default `.`). If it is also a frame input folder, previews go in `anim-previews` inside it |
 | `--name NAME` | the stem of the written files (default `anim`) |
 | `--no-preview` | run the same checks and print the same diagnostics and tracks without writing a PNG or GIF |
@@ -178,7 +179,8 @@ Every frame of every loop must be the same size, with the figure kept in place r
 - **A strip** is one horizontal PNG. Give `--frame W` or `--frames N`; with neither, square frames are assumed.
 - **A frame folder** is read in file-name order, so zero-pad the numbers (`f00.png`, `f01.png`, ...): otherwise
   `f10.png` comes before `f2.png`. `--frame` and `--frames` do not apply to it.
-- **A GIF** is read at its own timing. The checker rounds elapsed playback time to game frames at `--fps`.
+- **A GIF or APNG** is read at its own timing. The checker skips an APNG's optional still cover and rounds
+  elapsed playback time to game frames at `--fps`.
   Ten 50 ms poses cover 15 frames at 30 fps. To judge one
   image per game frame regardless of its duration, give a strip or a frame folder instead.
 
@@ -510,9 +512,9 @@ instead of `--frame`.
 
 ## pixel-animate tools
 
-The method is [`skills/pixel-animate/SKILL.md`](../skills/pixel-animate/SKILL.md). Three scripts sit beside it.
+The method is [`skills/pixel-animate/SKILL.md`](../skills/pixel-animate/SKILL.md). Four scripts sit beside it.
 
-Read the result manifest once to open a complete set from the same run. The three manifests are
+Read the result manifest once to open a complete set from the same run. The drawing tools write
 `<name>_parts_manifest.json`, `<name>_map_manifest.json` and `<name>_shrink_manifest.json`. Each maps a filename
 such as `figure_labels.png` to its path relative to the manifest. This replaces the old lookup by filename directly
 under `--out`. The CLI publishes the manifest after all files are ready. Earlier result directories stay available
@@ -564,6 +566,23 @@ python skills/pixel-animate/body_parts.py examples/figure.png examples/marks.jso
 ```
 
 It writes `out/figure_parts_manifest.json` with the four output paths and exits 0.
+
+### pose.py
+
+Render a game-size cut from named tracks of keyframes. Each part follows its parent. A key sets the part's
+local offset and clockwise angle. The tool turns the original pixels once per pose using whole-row and
+whole-column shifts. The [motion format and layer API](../skills/pixel-animate/POSE.md) include a complete example.
+
+```sh
+python -I skills/pixel-animate/pose.py drawing.png out/fox_parts_manifest.json motion.json --out out --name fox
+python -I examples/cut_idle.py --out out/hover
+python -I examples/showcase/beast/howl.py --scene
+```
+
+Read `out/fox_pose_manifest.json` to get the output folder, frame size, origin, fps, part colours and the paths for
+each loop. The PNG strips of art and part labels share one frame box across all loops. The transparent APNG
+plays the same frames. The atlas shares identical tiles across loops and keeps a tile index per tick in `tiles`.
+The [examples](../examples/README.md#cut-idle) show both a flat cut and overlapping layers.
 
 ### creature_map.py
 
@@ -719,6 +738,7 @@ python skills/pixel-anim-check/repair_sheet.py --selftest
 python skills/pixel-anim-check/fix_sheet.py --selftest
 python skills/pixel-anim-check/sheet_prompt.py --selftest
 python skills/pixel-animate/body_parts_selftest.py
+python skills/pixel-animate/pose.py --selftest
 python skills/pixel-animate/creature_map_selftest.py
 python skills/pixel-animate/shrink_selftest.py
 python tests/standalone_selftest.py

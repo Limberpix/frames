@@ -4,13 +4,13 @@
     python pixel_anim_check.py --selftest
     python pixel_anim_check.py --help
 
-A loop is a horizontal sprite strip, a folder of frame PNGs, or a GIF. Every loop of a creature must have frames of
+A loop is a horizontal sprite strip, a folder of frame PNGs, a GIF or an APNG. Every loop must have frames of
 one size, the figure in place (not trimmed per frame). A strip is cut by --frame (one frame's width) or --frames (how
 many frames it holds); with neither, its frames are taken as square, and a strip whose width is not a whole number
-of its height is refused. A folder is read in file-name order: zero-pad the numbers (f00.png, f01.png, ...). A GIF
-is sampled at --fps by rounding elapsed playback time to game frames. Exporters store a held pose as one image
-with a longer duration. Colours are #rrggbb, any case, the #
-optional. Options:
+of its height is refused. A folder is read in file-name order: zero-pad the numbers (f00.png, f01.png, ...).
+A GIF or APNG is sampled at --fps by rounding elapsed playback time to game frames. An APNG's optional cover
+is skipped. Exporters store a held pose as one image with a longer duration.
+Colours are #rrggbb, any case, the # optional. Options:
   --frame W           a strip's frame width in px          --frames N   how many frames each strip holds
   --eye #rrggbb       the eye's colour: checked on every frame, the head round it must move (frozen), its row track
                       must not tick (tick), and the face round it must keep its shape (reshape)
@@ -29,7 +29,7 @@ optional. Options:
                       with them must be given; with no loop of the default name a note says which checks do not run
   --legless           it crawls without legs (a snake, a slug): no body rise asked of its move; hop judges every loop
   --out DIR --fps N   where the contact sheet and the GIF go (default .); the rate the game plays them, frames a
-                      second, a decimal allowed (default 30: used to sample a GIF input and play the GIF, and by
+                      second, a decimal allowed (default 30: used to sample a GIF or APNG and play the GIF, and by
                       choppy, boil's rates, snap, hitch, the eye tick's dwell and an action's held keys)
   --name NAME         the stem of the written files (default anim)
   --no-preview        print the same checks and motion tracks without rendering a PNG or GIF
@@ -5186,10 +5186,10 @@ def hexcol(v):
 
 
 def load(src, frame=None, frames=None, fps=None, key=None):
-    """Frames from a strip PNG, a folder of PNGs, or a GIF. A strip is cut by frame (one frame's width) or frames (how
+    """Frames from a strip PNG, a folder of PNGs, a GIF or an APNG. A strip is cut by frame (one frame's width) or frames (how
     many it holds); with neither its frames are square (as wide as the strip is tall). ValueError when the strip's
     width is not a whole number of frames: a wrong cut would be checked as a broken animation. A folder is read in
-    file-name order (zero-pad the numbers: f00.png, f01.png, ...). For a GIF, round cumulative presentation times
+    file-name order (zero-pad the numbers: f00.png, f01.png, ...). For a GIF or APNG, round cumulative presentation times
     to game-frame boundaries. Without fps or a stored duration, count one game frame per image. key, a "#rrggbb",
     reads that exact colour as air (a strip with a flat background instead of transparency)."""
     return _load(src, frame, frames, fps, key, _InputBudget())
@@ -5244,7 +5244,9 @@ def _load(src, frame, frames, fps, key, budget):
 
 
 def _load_timed(im, fps, key, budget):
-    out, elapsed_ms, previous_tick, index = [], 0, 0, 0
+    # Pillow exposes an APNG's optional still cover as image 0. It has no place on the playback timeline.
+    first = 1 if im.format == "PNG" and im.info.get("default_image") else 0
+    out, elapsed_ms, previous_tick, index = [], 0, 0, first
     decoded = _InputBudget()
     while True:
         try:
@@ -5268,7 +5270,7 @@ def _load_timed(im, fps, key, budget):
             budget.add(*im.size, hold)
             out.extend([_grid(im, key)] * hold)
     if not out:
-        im.seek(0)
+        im.seek(first)
         budget.add(*im.size)
         out.append(_grid(im, key))
     return out

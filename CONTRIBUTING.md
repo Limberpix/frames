@@ -29,6 +29,7 @@ the most useful kind.
 python -m pip install -r requirements.txt
 python skills/pixel-anim-check/pixel_anim_selftest.py
 python skills/pixel-animate/body_parts_selftest.py
+python skills/pixel-animate/pose.py --selftest
 python skills/pixel-animate/creature_map_selftest.py
 python skills/pixel-animate/shrink_selftest.py
 python skills/pixel-anim-check/prepare_sheet.py --selftest
@@ -44,6 +45,8 @@ python tests/known_losses_ci.py                # about 20 minutes; give one stri
 python tests/manifest_test.py
 python tests/version_selftest.py
 python examples/make_examples.py --verify
+python examples/cut_idle.py --out out/cut-idle
+python examples/showcase/beast/howl.py --scene
 python tools/version.py check
 ```
 

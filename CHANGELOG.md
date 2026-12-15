@@ -6,6 +6,20 @@ Versions are numbered major.minor.patch, and every update to main raises it: an 
 `python tools/version.py bump patch` before the commit. Claude Code gives installed users a new copy only when the
 version in `.claude-plugin/plugin.json` changes: commits pushed without it never reach them.
 
+## [0.1.40] - 2026-12-15
+
+### Added
+- **Pose a cut drawing from keyframes.** `pixel-animate/pose.py` takes a drawing, the cut manifest from
+  `body_parts.py` and a motion file. It carries children with their joints, turns each layer on the pixel grid,
+  and writes matching art and part strips plus a transparent APNG. Loops share one canvas and origin.
+  A compact atlas stores each distinct pose once, with one tile index per game frame.
+- **Two working examples.** A hovering beacon follows a single track. The showcase wolf lifts its head to howl
+  from seven tracks on overlapping layers, with an optional moonlit scene. Both compare the APNG with the strip.
+
+### Fixed
+- **APNG timing.** `pixel_anim_check.py` skips the optional still cover when sampling an animation. A pair of
+  100 ms poses with a cover used to read as seven game frames at 30 fps. It now reads as six.
+
 ## [0.1.39] - 2026-12-10
 
 ### Changed

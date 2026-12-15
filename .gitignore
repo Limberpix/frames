@@ -13,6 +13,7 @@ __pycache__/
 *_parts_manifest.json
 *_map_manifest.json
 *_shrink_manifest.json
+*_pose_manifest.json
 *_parts.png
 *_parts.json
 *_patches.png

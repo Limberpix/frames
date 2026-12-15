@@ -70,11 +70,11 @@ python -I ${CLAUDE_SKILL_DIR}/pixel_anim_check.py --loop idle=idle.png --loop mo
        [--key "#ff00ff"] [--eye-at 20,9] [--motion] --out check --name fox
 ```
 
-- A loop is a horizontal strip PNG, a folder of frame PNGs, or a GIF.
+- A loop is a horizontal strip PNG, a folder of frame PNGs, a GIF or an APNG (its optional still cover is skipped).
   - For a strip give `--frame W` (one frame's width) or `--frames N` (how many frames it holds). Without either,
     square frames are assumed, and a strip whose width is not a whole number of its height is refused.
   - A folder is read in file-name order: zero-pad the numbers (`f00.png`, `f01.png`, ...).
-  - GIF timing follows the stored delays. Elapsed time is rounded to game frames at `--fps`, so ten 50 ms poses
+  - GIF and APNG timing follows the stored delays. Elapsed time is rounded to game frames at `--fps`, so ten 50 ms poses
     cover 15 frames at 30 fps. A pose shorter than a game frame may fall between samples.
 - Keep the figure in a fixed-size frame across every loop. On a size mismatch the CLI reports `size` and exits
   before comparing motion or rendering previews.

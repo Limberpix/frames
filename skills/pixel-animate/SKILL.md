@@ -173,6 +173,19 @@ python -I ${CLAUDE_SKILL_DIR}/creature_map.py --selftest
 
 ## 2. The rig: the reference cut into parts
 
+For game-size slides and turns use [pose.py](POSE.md). Write the key poses as local offsets and angles. The tool
+samples the motion on whole pixels, carries each part's children with it, and fits every loop in one frame box.
+Use the shared atlas and the manifest's `tiles` for playback so repeated poses keep their exact holds.
+Check the resulting art and part strips together in step 5. Use the same drawing that produced the cut.
+
+```sh
+python -I ${CLAUDE_SKILL_DIR}/pose.py drawing.png DIR/NAME_parts_manifest.json motion.json --out DIR --name NAME
+```
+
+When the art already has layers, keep their overlap. Use `pose.Layer.cut` on each layer and `pose.bake` as in
+[POSE.md](POSE.md). A flat cut loses the pixels under a joint. Inspect seams at the widest turns and supply those
+hidden pixels if needed. Use a custom rig for bends, stretching legs and wings seen edge-on.
+
 Choose the way by the drawing you start from:
 - **The drawing is already at game size** (pixel art drawn at the sprite's own size): pose it at that size and never
   shrink it. Follow the game-size rules below, then the steps, leaving out step 5.

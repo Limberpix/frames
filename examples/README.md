@@ -8,6 +8,7 @@ number checked. The loops play at 30 fps. Run the commands from the repo root.
 - [Walker and flier](#walker-and-flier): the two small creatures the selftest draws, and a walk broken on purpose
 - [Figure](#figure): a drawing and its bones, for `body_parts.py`
 - [Cut idle](#cut-idle) starts with a flat PNG and bones and poses the exported layers
+- [Wolf howl](#wolf-howl) turns overlapping layers with seven keyframe tracks
 - [Fighter](#fighter): a two-legged figure drawn and posed at game size
 - [Showcase](#showcase): the wolf, the bird and the lizard, three loops each
 
@@ -98,9 +99,26 @@ overlay), `figure_patches.png`, `figure_labels.png` (the cutting mask) and `figu
 ## Cut idle
 
 Run `python -I examples/cut_idle.py --out out/cut-idle` to build and check a hovering beacon. The script writes
-`beacon.png` and `beacon-marks.json`, runs `body_parts.py`, and resolves `beacon_labels.png` and `beacon_parts.json`
-from the cut manifest. It builds `beacon_idle.png` from the two extracted layers and runs the checker,
-which reports zero faults and prints the preview directory.
+`beacon.png`, `beacon-marks.json` and `hover.json`. It runs `body_parts.py`, then [`pose.py`](../skills/pixel-animate/POSE.md)
+on the cut. One track lifts and lowers the body on twos. The head follows it. The script checks the art and
+part strips together and compares every frame of the APNG with `beacon_idle.png`.
+
+## Wolf howl
+
+```sh
+python -I examples/showcase/beast/howl.py --scene
+```
+
+The wolf dips its muzzle, lifts its head to call, takes a shorter second breath and settles. The chest carries
+the upper legs and the paws stay planted. The neck, head, jaw, ears and tail follow the [keys](showcase/beast/howl.json)
+in their own time. [howl.py](showcase/beast/howl.py) uses the showcase drawing's overlapping layers.
+It checks that the first frame matches the standing wolf exactly and every pose keeps its ground pixels.
+The checker gives one `reshape` warning because it aligns the face by sliding it while the head turns about 45°
+and the jaw opens. The exposed areas of the neck and backing fur vary as they overlap.
+
+Read `out/howl/wolf_pose_manifest.json` for the 90-frame transparent strip, part labels and APNG.
+The 576×464 atlas holds all 45 distinct poses. Play the `tiles` list at 30 fps for the full three seconds.
+`--scene` adds `out/howl/moonlight.gif` at 4×. Copy that file to `docs/img/gallery/moonlight.gif` to refresh the gallery.
 
 ## Fighter
 

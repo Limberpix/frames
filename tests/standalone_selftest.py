@@ -16,7 +16,8 @@ def main():
         scripts = [skills / "pixel-anim-check" / name for name in ("pixel_anim_check.py", "prepare_sheet.py",
                                                                     "repair_sheet.py", "fix_sheet.py",
                                                                     "sheet_prompt.py")]
-        scripts.extend(skills / "pixel-animate" / (name + ".py") for name in ("body_parts", "creature_map", "shrink"))
+        for name in ("body_parts", "creature_map", "shrink", "pose"):
+            scripts.append(skills / "pixel-animate" / (name + ".py"))
         for script in scripts:
             result = subprocess.run([sys.executable, "-I", "-B", "-X", "utf8", "-W", "error::DeprecationWarning",
                                      str(script), "--selftest"], cwd=tmp, capture_output=True, text=True, encoding="utf-8")
