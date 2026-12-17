@@ -36,6 +36,7 @@ pixels with edge ink at both ends) in the colour of the ink beside them: a model
 makes it flicker between poses. It touches every frame with a gap, so it is asked for, not done by default: a style
 that leaves its outline open on purpose has no gaps by that reading (a lit outline runs longer than 4 px).
 
+When --out is the source frame folder, outputs go under its anim-repairs subfolder.
 Out, in --out: <name>_repaired.png (the frames side by side), <name>_repair.json (each repair: the mark, the frame,
 its donor, the shift, the pixels drawn; each mark that found no donor; the faults before and after) and
 <name>_repair.png (the frames before and after, a repaired frame framed in green). Their paths are printed.
@@ -56,6 +57,7 @@ import json
 import math
 import os
 import sys
+import tempfile
 
 import numpy as np
 from PIL import Image, ImageDraw
@@ -867,22 +869,37 @@ def main(argv):
         spec = pac.Spec(ink=cols("--ink") or None, effects=cols("--effects"), shadow=cols("--shadow"),
                         eye=pac.hexcol(got["--eye"]) if "--eye" in got else None, fps=fps, style="redrawn",
                         keep=keep)
-        folder = got.get("--out", ".")
+        folder = os.path.realpath(got.get("--out", "."))
         os.makedirs(folder, exist_ok=True)
+        if os.path.isdir(src) and os.path.samefile(src, folder):
+            folder = os.path.join(folder, "anim-repairs")
+            if os.path.normcase(os.path.realpath(folder)) != os.path.normcase(folder):
+                raise ValueError("anim-repairs must not redirect to another folder")
+            os.makedirs(folder, exist_ok=True)
         targets = [os.path.join(folder, f"{name}_{tail}") for tail in ("repaired.png", "repair.json", "repair.png")]
-        inputs = [src] + ([got["--keep"]] if "--keep" in got else [])
+        inputs = pac._png_paths(src) if os.path.isdir(src) else [src]
+        if "--keep" in got:
+            inputs.append(got["--keep"])
         for t in targets:
+            if os.path.lexists(t) and not os.path.isfile(t):
+                raise ValueError(f"output is not a file: {t}")
             if any(os.path.exists(t) and os.path.exists(s) and os.path.samefile(t, s) for s in inputs):
                 raise ValueError(f"would write over an input: {t}")
+        out, log = repair(frames, spec, name="move" if "--move" in got else "idle", gaps="--gaps" in got)
+        # Finish all encoders before replacing any earlier result.
+        with tempfile.TemporaryDirectory(dir=folder) as stage:
+            files = [os.path.join(stage, os.path.basename(t)) for t in targets]
+            _strip_image(out, spec.rgb).save(files[0])
+            with open(files[1], "w", encoding="utf-8", newline="\n") as fh:
+                json.dump(log, fh, indent=1)
+                fh.write("\n")
+            changed = {r["frame"] for r in log["repairs"]} | set(log["gaps"])
+            _before_after(frames, out, changed, spec.rgb, files[2])
+            for tmp, dest in zip(files, targets):
+                os.replace(tmp, dest)
     except (ValueError, OSError, KeyError, json.JSONDecodeError, Image.DecompressionBombError) as e:
         print(f"error: {e}  (--help lists the options)", file=sys.stderr)
         return 2
-    out, log = repair(frames, spec, name="move" if "--move" in got else "idle", gaps="--gaps" in got)
-    _strip_image(out, spec.rgb).save(targets[0])
-    with open(targets[1], "w", encoding="utf-8", newline="\n") as fh:
-        json.dump(log, fh, indent=1)
-        fh.write("\n")
-    _before_after(frames, out, {r["frame"] for r in log["repairs"]} | set(log["gaps"]), spec.rgb, targets[2])
     print(f"{name}: {len(log['repairs'])} repair(s), {len(log['skipped'])} skipped")
     for r in log["repairs"]:
         how = r["placed"] + ("" if r["match"] is None else f", {r['match']:.0%} of them matching")

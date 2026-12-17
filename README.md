@@ -14,7 +14,7 @@
 <p align="center">
   <a href="https://github.com/Limberpix/frames/actions/workflows/selftest.yml"><img src="https://img.shields.io/github/actions/workflow/status/Limberpix/frames/selftest.yml?branch=main&style=flat-square&label=selftest" alt="selftest"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="License: MIT"></a>
-  <img src="https://img.shields.io/badge/version-0.1.40-informational?style=flat-square" alt="Version 0.1.40">
+  <img src="https://img.shields.io/badge/version-0.1.41-informational?style=flat-square" alt="Version 0.1.41">
   <img src="https://img.shields.io/badge/python-3.11%2B-3776ab?style=flat-square&logo=python&logoColor=white" alt="Python 3.11+">
   <img src="https://img.shields.io/badge/NumPy-013243?style=flat-square&logo=numpy&logoColor=white" alt="NumPy">
   <img src="https://img.shields.io/badge/Pillow-imaging-6d4aff?style=flat-square" alt="Pillow">
@@ -142,6 +142,7 @@ Every fault, what it means and its usual fix: [pixel-anim-check/SKILL.md](skills
 The wolf's [howl](examples/README.md#wolf-howl) runs from seven keyframe tracks. Run
 `python -I examples/showcase/beast/howl.py --scene` for a 45-pose atlas, transparent sprite strip,
 part strip, APNG and the moonlit GIF.
+Add `--listen` to play the firefly encounter with planted paws and delayed ear turns.
 
 <p align="center">
   <img src="docs/img/hero.gif" width="688" alt="Three pixel-art creatures animated with pixel-animate, a young wolf, a kingfisher-like bird and a chameleon-like lizard, each playing its idle, then its move, then its attack">

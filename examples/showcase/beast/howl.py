@@ -1,4 +1,4 @@
-"""Play the wolf's howl from its original overlapping layers with pixel-animate/pose.py."""
+"""Play the wolf's howl or firefly encounter from its original layers with pixel-animate/pose.py."""
 import argparse
 import json
 from pathlib import Path
@@ -17,7 +17,7 @@ import pose
 
 
 def layers():
-    """All four paws are independent roots. The ruff covers the shoulder when the neck tips back."""
+    """The contact tracks plant all four paws while the upper legs follow the chest."""
     result = {}
     standing = rig.render(rig.stand())
 
@@ -37,7 +37,7 @@ def layers():
                     for p, ch in pixels.items() if p in standing}
 
         add(name, inked(high), joint, "body")
-        add(name + "_paw", inked({q: ch for px in low for q, ch in px.items()}), joint)
+        add(name + "_paw", inked({q: ch for px in low for q, ch in px.items()}), joint, name)
 
     leg("1", "hip_far")
     leg("2", "shoulder_far")
@@ -69,31 +69,33 @@ def outline(art):
     art.paste(Image.fromarray(a))
 
 
-def howl():
-    score = json.loads((HERE / "howl.json").read_text(encoding="utf-8"))
+def howl(action="howl"):
+    score = json.loads((HERE / f"{action}.json").read_text(encoding="utf-8"))
     anim = pose.bake((wolf.W, wolf.H), layers(), score)
     outline(anim.rest)
-    for art, _ in anim.loops["howl"][::score["loops"]["howl"]["step"]]:
+    for art, _ in anim.loops[action][::score["loops"][action]["step"]]:
         outline(art)
     return anim
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--out", type=Path, default=ROOT / "out" / "howl")
-    parser.add_argument("--scene", action="store_true", help="also play the howl in moonlight as a 4x GIF")
+    parser.add_argument("--out", type=Path)
+    parser.add_argument("--scene", action="store_true", help="also play the gesture in moonlight as a 4x GIF")
+    parser.add_argument("--listen", action="store_true", help="follow a firefly with delayed ear turns")
     args = parser.parse_args()
-    out = args.out
-    anim = howl()
+    action = "listen" if args.listen else "howl"
+    out = args.out or ROOT / "out" / action
+    anim = howl(action)
     path = pose.publish(anim, out, "wolf")
     data = json.loads(path.read_text(encoding="utf-8"))
-    files, folder = data["loops"]["howl"], out / data["folder"]
+    files, folder = data["loops"][action], out / data["folder"]
     print(folder / files["preview"])
     width = anim.rest.width
     frames = check.load(folder / files["strip"], frame=width)
     labels = check.load(folder / files["parts"], frame=width)
     assert frames == check.load(folder / files["preview"], fps=anim.fps)
-    # The howl starts on exactly the same pixels as the showcase idle. All paws keep their ground pixels.
+    # Both gestures start on the showcase idle. All paws keep their ground pixels.
     x0, y0 = anim.origin
     rest = {(x + x0, y + y0): wolf.PALETTE[c] for (x, y), (c, _) in rig.render(rig.stand()).items()}
     assert rest == {(x, y): c for y, row in enumerate(frames[0]) for x, c in enumerate(row) if c}
@@ -101,20 +103,20 @@ def main():
     assert all(f[ground] == frames[0][ground] for f in frames)
     spec = check.Spec(eye=wolf.EYE, ink={wolf.PALETTE[ch] for ch in rig.OUTLINE}, motion=True, fps=anim.fps,
                       ref=check.load(folder / data["rest"], frames=1)[0], palette=set(wolf.PALETTE.values()),
-                      parts={"howl": labels}, actions={"howl": "gesture"},
+                      parts={action: labels}, actions={action: "gesture"},
                       squash=[anim.colours[p] for p in ("neck", "ruff")])
     warns = []
-    faults = check.check({"howl": frames}, spec, warns)
-    print(f"howl: {len(frames)} frames, {len(faults)} fault(s), {len(warns)} warning(s)")
+    faults = check.check({action: frames}, spec, warns)
+    print(f"{action}: {len(frames)} frames, {len(faults)} fault(s), {len(warns)} warning(s)")
     for line in faults + warns:
         print(line)
-    # The face check aligns by translation. The muzzle deliberately turns up 45 degrees and opens.
-    if faults or any(not line.startswith("warn: reshape: howl ") for line in warns):
+    # The labelled head turns rigidly, while the separate jaw is allowed to open.
+    if faults or warns:
         return 1
     if args.scene:
         import moonlight
-        scene = out / "moonlight.gif"
-        print(scene, moonlight.play(anim, scene))
+        scene = out / ("firefly.gif" if args.listen else "moonlight.gif")
+        print(scene, moonlight.play(anim, scene, action))
     return 0
 
 

@@ -102,9 +102,34 @@ def ledge():
     return im
 
 
-def play(anim, path):
+def firefly(pen, t):
+    # Come up from the reeds, pause by the nose and dart away above the trees.
+    keys = [(0, 177, 84), (24, 127, 52), (40, 112, 56), (52, 110, 53),
+            (68, 135, 19), (92, 166, 7)]
+    for (a, x0, y0), (b, x1, y1) in zip(keys, keys[1:]):
+        if a <= t < b:
+            u = (t - a) / (b - a)
+            u = u * u * (3 - 2 * u)
+            x = round(x0 + (x1 - x0) * u + 1.5 * math.sin(t * 0.38))
+            y = round(y0 + (y1 - y0) * u + 2 * math.cos(t * 0.47))
+            if 5 < t < 85:
+                backlit = (x - MOON[0]) ** 2 + (y - MOON[1]) ** 2 < 20 ** 2
+                warm = "#ac602e" if backlit else "#ffc877"
+                wing = "#403448" if backlit else "#bdebe5"
+                if not backlit and math.sin(t * 0.65) > -0.45:
+                    pen.ellipse((x - 2, y - 1, x + 2, y + 1), "#aa6d3a")
+                pen.line((x - 1, y, x + 1, y), warm)
+                pen.point((x, y + 1), warm)
+                span = 1 if t % 4 < 2 else 2
+                for side in (-1, 1):
+                    pen.line((x + side, y - 1, x + span * side, y - (3 - span)), wing)
+            pen.point((x, y), "#ffefbd")
+            break
+
+
+def play(anim, path, action="howl"):
     sky, rock = landscape(), ledge()
-    loop = anim.loops["howl"]
+    loop = anim.loops[action]
     frames = []
     for t, (art, _) in enumerate(loop):
         im = sky.copy()
@@ -122,7 +147,7 @@ def play(anim, path):
             r = round(5 + 4 * math.sin(phase * 2 + i))
             pen.line((x - r, y, x + r, y), "#86b2b8" if i % 3 else "#ebdba6")
         # A pair of glints travelling along the same arc just after the two notes.
-        for start in (28, 53):
+        for start in ((28, 53) if action == "howl" else ()):
             u = (t - start) / 23
             if 0 <= u <= 1:
                 x = 103 + round(31 * u)
@@ -139,5 +164,7 @@ def play(anim, path):
             y = 88 - (i * 13) % 31 + round(3 * math.cos(a))
             pen.point((x, y), "#ffc877" if math.sin(a) > 0.2 else "#bf7752")
         im.paste(art, (32 - anim.origin[0], GROUND - 53 - anim.origin[1]), art)
+        if action == "listen":
+            firefly(pen, t)
         frames.append(np.asarray(im))
     return write_gif(path, frames, 4)

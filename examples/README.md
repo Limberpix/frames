@@ -107,14 +107,19 @@ part strips together and compares every frame of the APNG with `beacon_idle.png`
 
 ```sh
 python -I examples/showcase/beast/howl.py --scene
+python -I examples/showcase/beast/howl.py --listen --scene
 ```
 
 The wolf dips its muzzle, lifts its head to call, takes a shorter second breath and settles. The chest carries
 the upper legs and the paws stay planted. The neck, head, jaw, ears and tail follow the [keys](showcase/beast/howl.json)
 in their own time. [howl.py](showcase/beast/howl.py) uses the showcase drawing's overlapping layers.
 It checks that the first frame matches the standing wolf exactly and every pose keeps its ground pixels.
-The checker gives one `reshape` warning because it aligns the face by sliding it while the head turns about 45°
-and the jaw opens. The exposed areas of the neck and backing fur vary as they overlap.
+The part labels let the checker recognise the rigid head turn while the separate jaw opens.
+The exposed areas of the neck and backing fur vary as they overlap.
+
+The second command renders a firefly approaching the wolf's nose. The [listening gesture](showcase/beast/listen.json)
+keeps all four paws planted for 108 frames. Its ears inherit the head's angle two and four frames late.
+See `out/listen/firefly.gif` and `out/listen/wolf_pose_manifest.json` for the scene and the separate game art.
 
 Read `out/howl/wolf_pose_manifest.json` for the 90-frame transparent strip, part labels and APNG.
 The 576×464 atlas holds all 45 distinct poses. Play the `tiles` list at 30 fps for the full three seconds.

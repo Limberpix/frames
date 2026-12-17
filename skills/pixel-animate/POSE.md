@@ -47,14 +47,35 @@ the head dips, looks up and settles.
   the drawing in the parent's axes. A part turns about its pivot, then moves by its offset. Give angles along
   the intended arc, e.g. 350 to 370 for a 20° turn. The last key leads back to the first across frame zero.
 - `linear` (default) moves evenly. `ease` slows at both ends. `hold` keeps a pose up to the next key. A single
-  key sets a constant offset and turn. A part without a track follows its parent. Keep planted paws as separate
-  roots if they need to stay put while the chest rises. Give the joints enough overlap for the deepest pose.
+  key sets a constant offset and turn. A part without a track follows its parent. Give the joints enough
+  overlap for the deepest pose.
 - `step` (default 1) holds each sample that many frames. At 30 fps, step 2 produces 15 poses a second. The frame
   count and every key time must be multiples of the step. To mix twos and threes, use step 1 and `hold` keys.
 - `order` lists every part once, back to front. Leave it out to draw in the order in the cut. A foreground
   pixel replaces what it covers. Use hard-edged pixel art. Check seams after rotation, especially thin tips.
 - Keep a job within 1024 frames and 4 million frame-pixels including padding, and each loop within 60 seconds.
   The same pixel budget applies to the sum of the layer sizes in motion. The rate is 1–240 fps, default 30.
+
+## Foot contacts and follow-through
+
+Add either field beside `tracks` inside a loop. For a 16-frame walk sampled on twos, try
+
+```json
+{
+  "contacts": {"front_paw": [[12, 4]], "back_paw": [[4, 12]]},
+  "lag": {"tail": 2}
+}
+```
+
+- A contact freezes that part's position and angle at the first frame until the end frame, excluded.
+  Here the front paw plants on frame 12, stays planted across frame 0 and releases on frame 4.
+  Use `[[0, 16]]` for an entire cycle. The manifest records these intervals for footstep events.
+  Descendants inherit the locked joint. Animate the leg into the planted paw and match the release pose
+  to avoid a pop. Overlapping intervals for one part are rejected.
+- A lag keeps the joint attached to the current parent position and inherits its angle from the specified
+  number of frames earlier, wrapping around the loop. The part's own keys still play on time.
+  A tail or ear needs a turning parent for this to show.
+- Put all frame numbers on the loop's step grid. A delay must be shorter than the loop.
 
 ## Read the result
 

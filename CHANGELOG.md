@@ -6,6 +6,17 @@ Versions are numbered major.minor.patch, and every update to main raises it: an 
 `python tools/version.py bump patch` before the commit. Claude Code gives installed users a new copy only when the
 version in `.claude-plugin/plugin.json` changes: commits pushed without it never reach them.
 
+## [0.1.41] - 2026-12-16
+
+### Added
+- Pose tracks support planted contacts across the loop boundary and delayed parent rotation.
+  The wolf's new firefly gesture demonstrates both controls.
+
+### Fixed
+- Folder repairs keep source frames separate from generated sheets. A failed preview render leaves previous files intact.
+- Full-length pose strips can be checked alongside the matching part strip and still reference.
+- A labelled head turning during a gesture can pass the face check when its geometry and paint stay consistent.
+
 ## [0.1.40] - 2026-12-15
 
 ### Added

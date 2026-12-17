@@ -104,7 +104,25 @@ def run():
                 if name == "idle":
                     assert times == [400, 600]
 
+        # A planted child can hold across the seam and release to its moving parent.
+        clip = {"frames": 8, "step": 2, "tracks": {"arm": [[0, 0, 0, 0], [4, 0, 0, 180]]},
+                "contacts": {"tip": [[6, 2]]}}
+        planted = pose.bake(size, layers, {"loops": {"walk": clip}})
+        ox, oy = planted.origin
+        for i, (x, y) in enumerate([(2, 4), (2, 4), (0, 2), (2, 4)]):
+            assert planted.loops["walk"][i * 2][0].getpixel((ox + x, oy + y)) == amber
+        path = pose.publish(planted, root, "walk")
+        assert json.loads(path.read_bytes())["loops"]["walk"]["contacts"] == clip["contacts"]
+        # Only the angle lags. The joint still rides today's parent, including across frame zero.
+        lagged = pose._transforms("turn", {**clip, "contacts": {}, "lag": {"tip": 2}},
+                                  layers, ["arm", "tip"], 8, 2)
+        for i, tip in enumerate(lagged["tip"]):
+            assert tip.place(4, 2) == lagged["arm"][i].place(4, 2)
+            assert tip.deg == lagged["arm"][i - 1].deg
+
         for bad in ({"frames": True}, {"step": 4}, {"frames": 5000}, {"fps": 12}, {"tracks": {"missing": []}},
+                    {"lag": {"tip": 1}}, {"lag": {"arm": 2}}, {"contacts": {"tip": [[2, 2]]}},
+                    {"contacts": {"tip": [[28, 4], [2, 6]]}}, {"contacts": {"foot": [[0, 4]]}},
                     {"tracks": {"tip": [[1, 0, 0, 0]]}}, {"tracks": {"tip": [[0, 1, 0, 0], [0, 2, 0, 0]]}},
                     {"tracks": {"arm": [[0, 0, 0, float("nan")]]}}, {"tracks": {"arm": [[0, 100000, 0, 0]]}},
                     {"tracks": {"arm": [[0, 0, 0, 0, "typo"]]}}):

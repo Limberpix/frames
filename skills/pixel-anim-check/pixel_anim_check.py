@@ -1588,6 +1588,56 @@ def _distinct(frames):
     return out
 
 
+def _turning_head(frames, labels, spec):
+    """Confirm a rigid turn of the labelled part carrying the eye, independently of the jaw.
+
+    Conservative heuristic for gestures only. Calibrated here on the showcase wolf's howl and a
+    synthetic 55-pixel head turning 90 degrees, including a negative case with 20 repainted pixels.
+    The wolf turns about 45 degrees and shows 145-149 head pixels against 147 at rest. Allow 6%
+    area and 15% variance drift for overlap and integer rounding, and up to 10% unmatched paint.
+    Require a turn of at least 20 degrees and a well-defined axis (24 px, variance >= 1 and
+    aspect variance ratio >= 1.5). These floors are provisional safeguards for small or round masks.
+    """
+    if not spec.eye or len(labels) != len(frames):
+        return False
+    turned = False
+    eye = None
+    for k, (frame, mask) in enumerate(zip(frames, labels)):
+        eye = _eye_piece(frame, spec, eye)
+        if eye is None or _frame_size(frame) != _frame_size(mask):
+            return False
+        ey, ex = map(round, eye)
+        if not k:
+            head = mask[ey][ex]
+        if head is None or mask[ey][ex] != head:
+            return False
+        # Align on the head's long axis. Round/small parts do not establish a reliable orientation.
+        points = [(x, y) for y, row in enumerate(mask) for x, v in enumerate(row) if v == head]
+        if len(points) < 24:
+            return False
+        xy = np.array(points, dtype=float)
+        xy -= xy.mean(0)
+        sizes, axes = np.linalg.eigh(xy.T @ xy / len(xy))
+        if sizes[0] < 1 or sizes[1] < 1.5 * sizes[0]:
+            return False
+        axis = axes[:, 1]
+        if not k:
+            initial, area, spread = axis, len(xy), sizes
+        if abs(len(xy) - area) > area * 0.06 or np.any(abs(sizes - spread) > spread * 0.15):
+            return False
+        dot = initial @ axis
+        turned |= abs(dot) < math.cos(math.radians(20))
+        u, v = axis if dot >= 0 else -axis
+        aligned = np.rint(xy @ np.array([[u, -v], [v, u]])).astype(int)
+        # Allow a one-pixel rasterization difference, but check the actual paint, including the eye.
+        paint = [(i, j, frame[y][x]) for (i, j), (x, y) in zip(aligned, points)]
+        if not k:
+            ref = {(i + dx, j + dy, col) for i, j, col in paint for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
+        if any(p not in ref for p in paint if p[2] == spec.eye) or sum(p not in ref for p in paint) > area * 0.1:
+            return False
+    return turned
+
+
 def reshape(loops, spec, warns):
     """A7: the face is rigid. Aligned on itself, the head keeps its silhouette and ink lines (mouth line, jaw) unless
     a face move is drawn on purpose. AI sheets fail this first, redrawing the head in every cell.
@@ -1657,6 +1707,9 @@ def reshape(loops, spec, warns):
             continue
         mean = sum(res) / len(res)
         if mean > RESHAPE:
+            if (a != spec.idle and spec.actions.get(a, (None,))[0] == "gesture"
+                    and _turning_head(frames, spec.parts.get(a, []), spec)):
+                continue
             line = (f"reshape: {a} the face changes shape between poses (mean {mean:.3f} of its pixels change class "
                     f"after the best alignment; worst {max(res):.2f}): draw the head once and move it whole (paste "
                     f"one approved head, placed by the eye), or read every drawing on one grid")
@@ -5546,13 +5599,17 @@ def main(argv):
         if min_rate is not None and (not math.isfinite(min_rate) or min_rate <= 0):
             raise ValueError("--min-rate must be finite and over 0")
 
+        # The full pose budget is 1024 art + 1024 label frames. Bound the two stills
+        # separately so the matching rest pose fits even at that limit.
+        stills = _InputBudget()
+
         def image(name):
             p = opt(name)
             if p is None:
                 return None
             if not os.path.isfile(p):
                 raise ValueError(f"no such file: {p}")
-            return _image_grid(p, key, budget)
+            return _image_grid(p, key, stills)
         pal = image("--palette")
         ref = image("--ref")
         spot_groups = None

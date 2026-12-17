@@ -282,6 +282,22 @@ def run():
             os.path.isfile(f) for f in files) and again == truth and len(logged["repairs"]) == 2, code)
         case("an unknown option is a usage error", usage == 2, usage)
         case("--fps 0 or nan, --frame with --frames, a path as --name: usage errors", bad == [2] * 4, bad)
+        folder = os.path.join(d, "walk")
+        os.mkdir(folder)
+        paths = [os.path.join(folder, f"{i:02}.png") for i in range(len(broken))]
+        paths[-1] = os.path.join(folder, "walk_repaired.png")
+        for f, path in zip(broken, paths):
+            st._strip([f], path)
+        args = [folder, "--fps", "10", "--eye", st.EYE, "--out", folder]
+        repaired = os.path.join(folder, "anim-repairs", "walk_repaired.png")
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            codes = [rs.main(args), rs.main(args)]
+            with patch.object(rs, "_before_after", side_effect=OSError("disk full")):
+                failed = rs.main(args + ["--name", "another"])
+        case("repeat repairs never include or overwrite source frames", codes == [0, 0]
+             and pac.load(folder) == broken and pac.load(repaired, frame=32) == truth, codes)
+        case("a failed preview does not publish the strip", failed == 2 and not os.path.exists(
+            os.path.join(folder, "anim-repairs", "another_repaired.png")), failed)
     print("selftest:", "all hold" if ok else "FAILED")
     return ok
 

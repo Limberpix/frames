@@ -2250,6 +2250,14 @@ def cli(walker):
         _strip(broken_move(walker["move"]), broken)
         _strip(walker["move"], clean)
         opts = ["--frame", "34", "--eye", EYE, "--out", str(root / "duplicates")]
+        with Image.open(clean) as source:
+            ref = root / "budget_ref.png"
+            source.crop((0, 0, 34, source.height)).save(ref)
+            with patch.object(pac, "MAX_INPUT_FRAMES", 2 * source.width // 34), \
+                    patch.object(pac, "MAX_INPUT_PIXELS", 2 * source.width * source.height):
+                code, report = run_main(["--loop", "move=" + clean, "--parts", "move=" + clean,
+                                         "--ref", str(ref), "--no-preview"] + opts)
+                case("a full clip plus labels leaves room for its still", code in (0, 1), report[-180:])
         for first, second in ((broken, clean), (clean, broken)):
             code, report = run_main(["--loop", "move=" + first, "--loop", "move=" + second] + opts)
             case("duplicate move rejected: " + Path(first).name,
@@ -2628,6 +2636,20 @@ def repaired_audit(walker):
     with patch.object(pac, "RESHAPE", -1):
         pac.reshape({"attack": [face(False, 0), face(True, 0)]}, Spec(eye=EYE), warns)
     case("reshape reads a face redrawn at the frame's top", warns and "mean 0.000" not in warns[0], warns)
+
+    head = [[FUR if 5 <= y < 10 and 2 <= x < 13 else None for x in range(15)] for y in range(15)]
+    head[7][5] = EYE
+    rotated = [list(r) for r in zip(*head[::-1])]
+    labels = [[[FUR if v else None for v in r] for r in f] for f in (head, rotated)]
+    spec = Spec(eye=EYE, parts={"nod": labels}, actions={"nod": "gesture"})
+    case("a labelled rigid head can turn", pac._turning_head([head, rotated], labels, spec), "")
+    damaged = copy.deepcopy(rotated)
+    for y in range(8, 12):
+        damaged[y][5:10] = [INK] * 5
+    warns = []
+    with patch.object(pac, "RESHAPE", -1):
+        pac.reshape({"nod": [head, damaged]}, spec, warns)
+    case("a gesture still reports a repainted head", bool(warns), warns)
 
     A, B = face(False, 4), face(True, 4)
     spark = lambda g: [[SPARK if (y, x) == (1, 1) else v for x, v in enumerate(r)] for y, r in enumerate(g)]   # noqa

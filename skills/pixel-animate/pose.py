@@ -17,7 +17,7 @@ paths, atlas indices and one origin for all loops.
 """
 import argparse
 from bisect import bisect_right
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import json
 import math
 import os
@@ -190,6 +190,61 @@ class Animation:
     colours: dict
     rest: Image.Image
     loops: dict                 # name -> list of (art, part map) pairs, repeated holds share images
+    contacts: dict = field(default_factory=dict)
+
+
+def _lock_contacts(samples, intervals, step, label):
+    """Freeze a planted part in world space. Half-open intervals may cross the loop seam."""
+    n = len(samples) * step
+    if not isinstance(intervals, list) or not intervals:
+        raise ValueError(f"{label}: contacts need a list of [start, end] intervals")
+    used = set()
+    for pair in intervals:
+        if (not isinstance(pair, list) or len(pair) != 2
+                or any(type(t) != int or t % step for t in pair)
+                or not 0 <= pair[0] < n or not 0 <= pair[1] <= n or pair[0] == pair[1]):
+            raise ValueError(f"{label}: invalid contact {pair!r} on the step {step} grid")
+        first, end = (t // step for t in pair)
+        for i in range(first, end if end > first else end + len(samples)):
+            k = i % len(samples)
+            if k in used:
+                raise ValueError(f"{label}: overlapping contacts")
+            used.add(k)
+            samples[k] = samples[first]
+
+
+def _transforms(name, clip, layers, hierarchy, n, step):
+    contacts, lag = clip.get("contacts", {}), clip.get("lag", {})
+    for key, values in (("contacts", contacts), ("lag", lag)):
+        if not isinstance(values, dict) or values.keys() - layers.keys():
+            raise ValueError(f"{name}: {key} must map known parts to values")
+    # Solve one part over the full cycle before its children. A delayed turn or a
+    # contact across frame zero can then sample the end of the parent track.
+    transforms = {None: [_Transform()] * (n // step)}
+    for p in hierarchy:
+        part = layers[p]
+        parents = transforms[part.parent]
+        delay = lag.get(p, 0)
+        label = f"{name}, part {p!r}"
+        if type(delay) != int or not 0 <= delay < n or delay % step or (delay and part.parent is None):
+            raise ValueError(f"{label}: lag needs a parent and a frame offset on the step {step} grid")
+        if p in clip["tracks"] or delay:
+            try:
+                keys = clip["tracks"].get(p, [[0, 0, 0, 0]])
+                samples = []
+                for i, (dx, dy, deg) in enumerate(_track(keys, n, step)):
+                    parent = parents[i]
+                    if delay:
+                        deg += parents[i - delay // step].deg - parent.deg
+                    samples.append(parent.child(part.pivot, dx, dy, deg))
+            except ValueError as exc:
+                raise ValueError(f"{label}: {exc}") from None
+        else:
+            samples = parents.copy()
+        if p in contacts:
+            _lock_contacts(samples, contacts[p], step, label)
+        transforms[p] = samples
+    return transforms
 
 
 def bake(size, layers, motion):
@@ -216,7 +271,7 @@ def bake(size, layers, motion):
         _name(name)
         if not isinstance(clip, dict) or not isinstance(clip.get("tracks"), dict):
             raise ValueError(f"{name}: expected a clip with tracks")
-        unknown = clip.keys() - {"frames", "step", "tracks"}
+        unknown = clip.keys() - {"frames", "step", "tracks", "contacts", "lag"}
         if unknown:
             raise ValueError(f"{name}: unknown loop fields: {sorted(unknown)}")
         n, step, tracks = clip.get("frames"), clip.get("step", 1), clip["tracks"]
@@ -227,21 +282,13 @@ def bake(size, layers, motion):
             raise ValueError(f"{name}: too many frames or pixels, or longer than 60 seconds")
         if tracks.keys() - layers.keys():
             raise ValueError(f"{name}: unknown parts {sorted(tracks.keys() - layers.keys())}")
-        curves = {}
-        for p, keys in tracks.items():
-            try:
-                curves[p] = list(_track(keys, n, step))
-            except ValueError as exc:
-                raise ValueError(f"{name}, part {p!r}: {exc}") from None
+        transforms = _transforms(name, clip, layers, hierarchy, n, step)
         positions[name] = []
         for i in range(n // step):
             frame = {}
-            transforms = {None: _Transform()}
             for p in hierarchy:
                 part = layers[p]
-                parent = transforms[part.parent]
-                transforms[p] = parent.child(part.pivot, *curves[p][i]) if p in curves else parent
-                x, y = transforms[p].place(part.x, part.y)
+                x, y = transforms[p][i].place(part.x, part.y)
                 frame[p] = x, y
                 left, top = min(left, int(x.min()) - 1), min(top, int(y.min()) - 1)
                 right, bottom = max(right, int(x.max()) + 2), max(bottom, int(y.max()) + 2)
@@ -268,7 +315,8 @@ def bake(size, layers, motion):
         loops[name] = []
         for points in poses:
             loops[name].extend([paint(points)] * step)
-    return Animation(fps, (-left, -top), colours, rest, loops)
+    contacts = {k: v["contacts"] for k, v in motion["loops"].items() if v.get("contacts")}
+    return Animation(fps, (-left, -top), colours, rest, loops, contacts)
 
 
 def _atlas(animation, data, folder):
@@ -302,6 +350,8 @@ def _write(animation, folder):
         prefix = f"{i:02d}_{name}"
         files = dict(strip=prefix + ".png", parts=prefix + "_parts.png", preview=prefix + ".apng")
         data["loops"][name] = dict(frames=len(frames), **files)
+        if name in animation.contacts:
+            data["loops"][name]["contacts"] = animation.contacts[name]
         for j, kind in enumerate(("strip", "parts")):
             strip = Image.new("RGBA", (w * len(frames), h))
             for t, pair in enumerate(frames):

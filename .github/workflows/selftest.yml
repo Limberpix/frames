@@ -215,6 +215,9 @@ jobs:
       - name: Pose the wolf from layers and check its howl and APNG timing
         run: python -I -B $PYW examples/showcase/beast/howl.py --out "$OUT/howl" --scene
 
+      - name: Check the firefly gesture with paw contacts and delayed ear turns
+        run: python -I -B $PYW examples/showcase/beast/howl.py --out "$OUT/listen" --listen --scene
+
       - name: Nothing tracked was changed
         run: git diff --exit-code
 

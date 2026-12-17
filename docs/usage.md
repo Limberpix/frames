@@ -362,11 +362,14 @@ and generations go under `anim-previews/`. If a flat contact sheet from an older
 move it out of the frame directory. An explicitly supplied PNG is read regardless of its filename.
 
 Use one name per loop and give `--name` as a filename stem. If an output would overwrite a source, choose another
-`--out` or `--name`. For batch jobs, `--no-preview` keeps the checks, diagnostics and motion tracks and skips image
+`--out` or `--name`. When repairing a folder of frames in place, `repair_sheet.py` writes to its
+`anim-repairs` subfolder so a second run reads the same input. For batch jobs, `--no-preview` keeps the
+checks, diagnostics and motion tracks and skips image
 rendering and publication.
 
-The checker accepts up to 2,048 frames and 8 million frame-pixels per CLI run, including part strips, palette and
-reference inputs. A frame-pixel counts once per game frame, including held frames expanded from a GIF. Timed
+The checker accepts up to 2,048 frames and 8 million frame-pixels per CLI run including part strips. The palette
+and reference stills share a separate 8 million pixel limit. A frame-pixel counts once per game frame, including
+held frames expanded from a GIF. Timed
 inputs and GIF previews are limited to 120 seconds. Each preview is capped at 80 million rendered pixels across
 its images and 32,768 pixels per side. The showcase's largest input set uses under 2 million frame-pixels. Its
 largest GIF needs about 73 million at the default zoom. Use `--no-preview` when only preview size is exceeded.
