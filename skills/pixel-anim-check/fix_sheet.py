@@ -24,12 +24,14 @@ loop, whose feet step on purpose (an idle's feet must stay on their pixels: plan
    each frame it could not mend gets a prompt to redraw that frame alone.
    -> <name>_fixed.png, <name>_repair.json, <name>_repair.png
 4. pixel_anim_check.py on the fixed strip, --style redrawn: its faults and warnings, a contact sheet and a GIF.
-Exit code: the check's (0 no fault, 1 faults), 2 a usage error.
+   -> <name>_before_after.gif, the prepared strip (left) and the fixed one (right) playing side by side at --fps
+Exit code: the check's (0 no fault, 1 faults), 2 a usage error (a bad option, an output that cannot be written).
 """
 import json
 import math
 import os
 import sys
+import tempfile
 
 import numpy as np
 from PIL import Image
@@ -91,6 +93,8 @@ def main(argv):
         if "--grid" in got:
             args += ["--grid", got["--grid"]]
         _validate(got)                                    # before prepare writes anything
+        if "--features" in flags and "--eye" in got:
+            _eye_drawn(got["--ref"], got["--eye"])
         inputs = [src, got["--ref"]] + ([got["--keep"]] if "--keep" in got else [])
         # the steps guard their own inputs, not the user's: a painted hero_drawing.png given as --ref was written
         # over. Only what this run writes counts: the list --features wrote is the next run's --keep
@@ -98,16 +102,16 @@ def main(argv):
             t = os.path.join(folder, name + tail)
             if any(os.path.exists(t) and os.path.exists(s) and os.path.samefile(t, s) for s in inputs):
                 raise ValueError(f"would write over an input: {t} (choose another --out or --name)")
-    except ValueError as e:
+    except (ValueError, OSError, Image.DecompressionBombError) as e:
         print(f"error: {e}  (--help lists the options)", file=sys.stderr)
         return 2
     print("1. prepare")
-    code = ps.main(args)
+    code = ps.main(args, alone=False)
     if code:
         return code
     try:
         return _after_prepare(got, flags, folder, name, loop)
-    except ValueError as e:
+    except (ValueError, OSError) as e:                    # an output open in another program too
         print(f"error: {e}  (--help lists the options)", file=sys.stderr)
         return 2
 
@@ -146,10 +150,19 @@ def _validate(got):
             raise ValueError(f"--keep {got['--keep']} is not JSON") from None
 
 
+def _eye_drawn(ref, eye):
+    """ValueError when the drawing (a path) has the eye colour nowhere. A painted one is judged after the prepare, on
+    the strip's palette, which its eye colour is brought onto too."""
+    with Image.open(ref) as im:
+        drawing = pac._grid(im)
+    if len({v for r in drawing for v in r if v is not None}) <= ps.REF_COLOURS:
+        pac._eye_on(drawing, pac.hexcol(eye))
+
+
 PREPARED = ("_strip.png", "_ref.png", "_prepare.json")    # what every run writes,
 LISTED = ("_drawing.png", "_features.json", "_features.png")   # a --features run,
-REPAIRED = ("_repaired.png", "_fixed.png", "_repair.json", "_repair.png", "_check.png", "_check.gif",
-            "_check.json")                                # and a repair run
+REPAIRED = ("_repaired.png", "_fixed.png", "_repair.json", "_repair.png", "_before_after.gif",
+            "_check.png", "_check.gif", "_check.json")                                # and a repair run
 
 
 def _snapped(got, strip):
@@ -215,16 +228,31 @@ def _after_prepare(got, flags, folder, name, loop):
     if code == 2:
         return code
     fixed = os.path.join(folder, f"{name}_fixed.png")
-    os.replace(os.path.join(folder, f"{name}_repaired.png"), fixed)
+    pac._replace_manifest(os.path.join(folder, f"{name}_repaired.png"), fixed)
     print("3. check the fixed strip")
     cargs = ["--loop", f"{loop}={fixed}", "--frame", str(width), "--style", "redrawn", "--out", folder,
              "--name", name] + common + eye_at
     if "--keep" in got:
         cargs += ["--keep", got["--keep"]]
-    return pac.main(cargs)
+    code = pac.main(cargs)
+    if code != 2:
+        played = _before_after(strip, fixed, width, float(got.get("--fps", 30)), folder, name)
+        print(f"fixed: {fixed}  play before and after, side by side: {played}")
+    return code
+
+
+def _before_after(strip, fixed, width, fps, folder, name):
+    """The prepared strip and the fixed one side by side as a GIF at fps, to judge by playing it; its path."""
+    target = os.path.join(folder, f"{name}_before_after.gif")
+    with tempfile.TemporaryDirectory(dir=folder) as stage:
+        pending = os.path.join(stage, "before_after.gif")
+        pac.gif({"before": pac.load(strip, frame=width), "after": pac.load(fixed, frame=width)}, pending, fps=fps)
+        pac._replace_manifest(pending, target)
+    return target
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(errors="backslashreplace")     # a name the console's code page lacks is escaped, no crash
     if "--selftest" in sys.argv:
         try:
             import fix_sheet_selftest

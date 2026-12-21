@@ -37,6 +37,7 @@ python skills/pixel-anim-check/repair_sheet.py --selftest
 python skills/pixel-anim-check/fix_sheet.py --selftest
 python skills/pixel-anim-check/sheet_prompt.py --selftest
 python tests/ci_cases.py
+python tests/whole_faces.py
 python tests/loss_matrix.py
 python tests/accessory_losses.py               # about 3 minutes
 python tests/piece_losses.py
@@ -50,14 +51,15 @@ python examples/showcase/beast/howl.py --scene
 python tools/version.py check
 ```
 
-`tests/ci_cases.py` runs the two generated sheets in `examples/generated` through the generated-sheet route and changes
-kept features in chosen frames: erased or recoloured far (lost: must be found and repaired), and recoloured a near
-tone, drawn a pixel lower or twice as wide (only redrawn: must pass). A change that finds less, names a frame it
-should not, or repairs less fails it.
-`tests/known_losses_ci.py` does the same for erased marks on six more generated idles in `tests/sheets`, and
-`tests/accessory_losses.py` for a thin accessory (the fighter's headband knot) whose colour is lost while its outline
-stays, `tests/piece_losses.py` for two sparkles apart from a wizard's figure, erased, and `tests/band_losses.py`
-for the fighter's headband redrawn in the hair's or the face's colour. They pin
+`tests/ci_cases.py` runs two of the generated sheets in `examples/generated` (the boy and the blob) through the
+generated-sheet route and changes kept features in chosen frames: erased or recoloured far (lost: must be found and
+repaired), and recoloured a near tone, drawn a pixel lower or twice as wide (only redrawn: must pass). A change that
+finds less, names a frame it should not, or repairs less fails it. `tests/whole_faces.py` brings the other three
+sheets there down to game size and counts the face pixels that come out off the drawing: a face whole on the sheet
+must stay whole. `tests/known_losses_ci.py` does the same as `ci_cases.py` for erased marks on six more generated
+idles in `tests/sheets`, and `tests/accessory_losses.py` for a thin accessory (the fighter's headband knot) whose
+colour is lost while its outline stays, `tests/piece_losses.py` for two sparkles apart from a wizard's figure, erased,
+and `tests/band_losses.py` for the fighter's headband redrawn in the hair's or the face's colour. They pin
 today's counts: one frame fewer found or repaired fails, and more is printed. When a change is meant to move those
 numbers, update the pins at the top and say why in the changelog.
 

@@ -860,12 +860,19 @@ def main(argv):
         frames = pac._load(src, frame, frames_n, fps, key, pac._InputBudget())
         if not frames:
             raise ValueError(f"no frames in {src}")
+        if all(v is not None for f in frames for r in f for v in r):   # its ground read as the figure: nothing would
+            raise ValueError(f"{src} has no transparent pixel in any frame, so its background would be read as the "
+                             f"figure: name the background colour with --key #rrggbb, or bring a sheet an image "
+                             f"model drew through fix_sheet.py")   # be found lost, and the run call it clean
         if len({pac._frame_size(f) for f in frames}) != 1:
             raise ValueError("the frames differ in size: repair needs one size")
         keep = None
         if "--keep" in got:
-            with open(got["--keep"], encoding="utf-8") as fh:
-                keep = pac.read_keep(json.load(fh))
+            try:
+                with open(got["--keep"], encoding="utf-8") as fh:
+                    keep = pac.read_keep(json.load(fh))
+            except json.JSONDecodeError:
+                raise ValueError(f"--keep {got['--keep']} is not JSON") from None
         spec = pac.Spec(ink=cols("--ink") or None, effects=cols("--effects"), shadow=cols("--shadow"),
                         eye=pac.hexcol(got["--eye"]) if "--eye" in got else None, fps=fps, style="redrawn",
                         keep=keep)
@@ -896,7 +903,7 @@ def main(argv):
             changed = {r["frame"] for r in log["repairs"]} | set(log["gaps"])
             _before_after(frames, out, changed, spec.rgb, files[2])
             for tmp, dest in zip(files, targets):
-                os.replace(tmp, dest)
+                pac._replace_manifest(tmp, dest)
     except (ValueError, OSError, KeyError, json.JSONDecodeError, Image.DecompressionBombError) as e:
         print(f"error: {e}  (--help lists the options)", file=sys.stderr)
         return 2
@@ -920,6 +927,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(errors="backslashreplace")     # a name the console's code page lacks is escaped, no crash
     if "--selftest" in sys.argv:
         try:
             import repair_sheet_selftest

@@ -12,6 +12,7 @@ import json
 import os
 import sys
 import tempfile
+from unittest.mock import patch
 
 import numpy as np
 from PIL import Image
@@ -120,6 +121,24 @@ def run():
         with open(mine, "rb") as fh:
             kept = fh.read() == before
         case("an input named as an output is refused, and left as it was", over == 2 and kept, over)
+
+        played = os.path.join(d, "face_before_after.gif")
+        with Image.open(played) as im:
+            size, count = im.size, im.n_frames
+        case("before and after play side by side", size == (2 * (32 + 6) * 5, (len(truth[0]) + 4) * 5)
+             and count == 2 * N, (size, count))
+        Image.fromarray(pst._rgba(truth[0]), "RGBA").save(drawing)
+        nowhere, err = os.path.join(d, "nowhere"), io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            code = fs.main([sheet, "--ref", drawing, "--features", "--eye", "#13f7a1", "--out", nowhere])
+        case("an eye colour the drawing has nowhere is refused, its nearest named", code == 2 and not os.path.exists(
+            nowhere) and "#13f7a1" in err.getvalue() and "nearest" in err.getvalue(), (code, err.getvalue()))
+        err = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err), \
+                patch.object(fs.pac, "_replace_manifest", side_effect=PermissionError("open in a viewer")):
+            code = fs.main(base + ["--name", "held"])
+        case("an output open elsewhere is an error (exit 2), not a crash", code == 2 and "open in a viewer"
+             in err.getvalue(), (code, err.getvalue()))
 
         empty = os.path.join(d, "empty")
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):

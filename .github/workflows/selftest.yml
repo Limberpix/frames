@@ -128,6 +128,9 @@ jobs:
       - name: A pose drawn at another size, crouching or not, comes back at its own scale
         run: python -I -B $PYW tests/own_scale.py
 
+      - name: Faces whole on three generated sheets stay whole at game size
+        run: python -I -B $PYW tests/whole_faces.py
+
       - name: Examples match the selftests' creatures
         run: python -I examples/make_examples.py --verify
 

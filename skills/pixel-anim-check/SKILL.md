@@ -27,8 +27,8 @@ A walk or a run in place takes `--move` on both runs: it is then checked as the 
 purpose (an idle's must stay on their pixels), and a kept limb not found as the drawing has it is named "lost, or
 posed otherwise" and never drawn in (a walk poses its limbs otherwise than a standing drawing, and drawing one in
 doubled a generated fighter's arm and leg): that frame gets a redraw prompt.
-Show the user `out/idle_repair.png` and the GIF; report what was repaired, what was skipped and why, and what the
-check still names. Do not call the sheet fixed from the exit code alone.
+Show the user `out/idle_repair.png` and `out/idle_before_after.gif`; report what was repaired, what was skipped and why,
+any `look:` line and what the check still names. Do not call the sheet fixed from the exit code alone.
 
 **0 faults means no listed defect was found, not that the motion is good.** Never report a fault count, or a count
 going down, as the animation's quality. In one test (one viewer, one character: a cloaked wizard whose partly lined
@@ -275,19 +275,19 @@ colour darkened, in the figure's lowest quarter), keeps a pocket the figure clos
 ground's own colour (an eye drawn near the ground's colour stays; a gap between arm and staff goes), and on a
 ground that is not a green key, one of the ground's colour too when it falls on the drawing's figure (a boy's dark
 trousers on a dark ground stay; the gap between its legs, on the drawing's air, goes), finds the grid
-(or takes `--grid CxR`), gives every pose one scale (a pose 5 % off by its area and 4 % by its width the same way
+(or takes `--grid CxR`), gives every pose one scale (the size of the sheet's own pixels where they are clear; a pose 5 % off by its area and 4 % by its width the same way
 keeps its own, from its height or, crouching, its area, and is named; a squash or a crouch keeps the sheet's), puts the feet on the
-drawing's feet, lays the game grid on the sheet's own pixel edges when it is crisp pixel art (else a game pixel
-straddles two of its pixels: outlines doubled, feet broken), sets each pose up to 4 px sideways onto the first pose
-where that makes them a tenth more alike (a model places each pose its own way, and the loop slid from side to
+drawing's feet, lays the game grid on the sheet's own pixel edges when it is crisp pixel art, each line following its
+uneven blocks (else a game pixel straddles two of them: pupils and mouths in pieces), sets each pose up to 4 px
+sideways, its soles on the first pose's when they are the same, else where that makes them a tenth more alike (a model places each pose its own way, and the loop slid from side to
 side), and brings each pose down by vote on one palette (the drawing's own colours when it has 64 or fewer). A pose
 reaching past the drawing's box (a stretch, an antenna, a scarf's tail) gets room instead of a cut: the frames grow
 by what it needs, and `<name>_ref.png` is the drawing with the same room (`fix_sheet.py` uses it; give it as
 `--ref`, and move `--eye-at` by the room on the left and the top, when checking by hand). It writes
 `<name>_strip.png`, frames of the drawing's size side by side, and prints the check command for it. Run that with
 `--style redrawn` and the rate the game plays at.
-- Look at the strip first: a pose cut by its cell, two poses in one cell (give `--grid`), a background colour left
-  on the figure.
+- Look at the strip first: a pose cut by its cell, two poses in one cell (give `--grid`; a `look:` line names the ones
+  it can tell), a background colour left on the figure.
 - On a 2048 px generated sheet of a 160 px wizard (4x4, a green key, sparks beside the staff) it found the 16 poses
   and matched the trial pipeline's silhouette on 99.6 % of the pixels.
 

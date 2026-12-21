@@ -12,6 +12,7 @@ import os
 import random
 import sys
 import tempfile
+from unittest.mock import patch
 
 import numpy as np
 from PIL import Image
@@ -49,6 +50,42 @@ def _sheet(frames, big=(), soft=False, spark=False, ground=KEY):
     if spark:                                             # a spark in the gap between the first two cells
         sheet.paste((255, 244, 160), (CELL_W - 4, 150, CELL_W + 2, 156))
     return np.array(sheet.convert("RGBA"))
+
+
+def _uneven(frames):
+    """frames laid out 5 by 2 in blocks of Z px on average, each row and column of a pose 5 to 7 px, as a model draws
+    them: a line is up to 1 px off the even grid."""
+    rnd = np.random.default_rng(5)
+
+    def lines(n):
+        off = [0]
+        for _ in range(n - 1):
+            off.append(int(np.clip(off[-1] + rnd.integers(-1, 2), -1, 1)))
+        return np.diff([k * Z + d for k, d in enumerate(off)] + [n * Z])
+    sheet = np.zeros((2 * CELL_H, 5 * CELL_W, 4), np.uint8)
+    sheet[...] = KEY + (255,)
+    for k, f in enumerate(frames):
+        a = _rgba(f)
+        a = np.repeat(np.repeat(a, lines(a.shape[0]), 0), lines(a.shape[1]), 1)
+        y, x = (k // 5) * CELL_H + 30, (k % 5) * CELL_W + 20
+        part = sheet[y:y + a.shape[0], x:x + a.shape[1]]
+        part[a[..., 3] > 0] = a[a[..., 3] > 0]
+    return sheet
+
+
+def _tailed(d):
+    """A body on two feet, its tail low beside it d px further out and leaning the other way as it goes."""
+    g = [[None] * 40 for _ in range(32)]
+
+    def box(y0, x0, y1, x1, c):
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                g[y][x] = c
+    box(4, 22 + d // 3, 26, 34 + d // 3, "#c04030")
+    box(23, 12 - d, 27, 24, "#e08040")                    # the tail, in the lowest quarter
+    box(26, 22, 32, 26, "#402010")
+    box(26, 30, 32, 34, "#402010")
+    return g
 
 
 def _same(a, b):
@@ -168,7 +205,9 @@ def run():
     cell = np.zeros((big.shape[0] + 40, big.shape[1] + 40, 4), np.uint8)
     cell[...] = (255, 0, 255, 255)
     cell[10:10 + big.shape[0], 20:20 + big.shape[1]][big[..., 3] > 0] = big[big[..., 3] > 0]
-    out, log = ps.prepare(np.concatenate([cell, cell], 1), flat, grid=(2, 1))
+    pair = np.concatenate([cell, cell], 1)
+    with patch.object(ps, "PITCH_SURE", 2):               # read on an even grid, as a sheet of less clear pixels is
+        out, log = ps.prepare(pair, flat, grid=(2, 1))
     case("a lowest row laid a row lower gets room, not a cut", log.get("pad", {}).get("bottom") == 1 and (
         out[0, -1, 1:-1, :3] == flat[-1, 1:-1, :3]).all(), log.get("pad"))
 
@@ -209,6 +248,70 @@ def run():
     got = ps.down(rgb[t:b + 1, l:r + 1], sliver[t:b + 1, l:r + 1], 10, -9, 0, pal, (3, 2), 0.42)
     case("a 1-px sliver at a tight cut's edge draws no game pixel", (got[..., 3] > 0).any(1).tolist()
          == [False, True, True], (got[..., 3] > 0).any(1).tolist())
+
+    maze = np.ones((23, 31), bool)                        # air joined to the edge by a path that winds, and a piece
+    for y in range(1, 22, 2):                             # of it closed in
+        maze[y] = False
+        maze[y, 0 if y % 4 == 1 else -1] = True
+    maze[:, [0, -1]] &= np.arange(23)[:, None] != 11
+    maze[9:16, 12:19] = False
+    maze[11:14, 14:17] = True
+    want, todo = np.zeros(maze.shape, bool), [(y, x) for y, x in zip(*np.nonzero(maze))
+                                              if y in (0, 22) or x in (0, 30)]
+    while todo:                                           # pixel by pixel
+        y, x = todo.pop()
+        if 0 <= y < 23 and 0 <= x < 31 and maze[y, x] and not want[y, x]:
+            want[y, x] = True
+            todo += [(y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)]
+    shut = ps._pieces(maze & ~want)
+    case("the air is what a walk from the edge reaches, by any winding", (ps._outside(maze) == want).all()
+         and not want[12, 15] and any(set(zip(ys.tolist(), xs.tolist())) == {(y, x) for y in range(11, 14)
+                                                                         for x in range(14, 17)} for ys, xs in shut))
+
+    wobbly, marks = _uneven(frames), {v: pac.hexrgb(v) for v in (st.EYE, st.MOUTH)}
+    got, log = ps.prepare(wobbly, ref)
+    lost = [(k, v) for k in range(N) for v, c in marks.items()
+            if (got[k][..., :3] == c).all(-1).sum() != (truth[k][..., :3] == c).all(-1).sum()]
+    case("eyes a pixel wide stay on a sinking figure drawn in uneven blocks", not lost and abs(
+        log.get("own_pixels", 0) - Z) < 0.06, (lost, log["scale"], log.get("own_pixels")))
+
+    tailed = [_tailed(d) for d in (0, 3, 6, 9, 9, 6, 3, 0, 3, 6)]
+    got, log = ps.prepare(_sheet(tailed), _rgba(tailed[0]))
+    soles = [np.nonzero(f[-2:, :, 3].any(0))[0].tolist() for f in got]
+    case("feet drawn alike stand still, whatever sways beside them", all(x == soles[0] for x in soles),
+         [x[0] - soles[0][0] for x in soles])
+
+    def look(im, grid=None):
+        return " ".join(ps.prepare(im, ref, grid)[1].get("look", []))
+    plain = _sheet(frames)
+    H, W = plain.shape[:2]
+    clean = [look(plain), look(plain, (5, 2))]
+    through, few = look(plain, (3, 2)), look(plain, (1, 2))
+    touch = plain.copy()                                  # a bar from the first pose into the second
+    touch[H // 4 - 4:H // 4 + 4, W // 10:3 * W // 10] = (90, 40, 40, 255)
+    case("a grid through a figure, fewer cells than poses and two poses read as one are named", clean == ["", ""]
+         and "cuts through the figure" in through and "gives 2 frames" in few and "10 poses" in few
+         and "frame 0 is" in look(touch) and "two poses" in look(touch), (clean, through, few, look(touch)))
+
+    with tempfile.TemporaryDirectory() as d:
+        sheet, drawing = os.path.join(d, "sheet.png"), os.path.join(d, "face.png")
+        Image.fromarray(plain[..., :3], "RGB").save(sheet)
+        Image.fromarray(ref, "RGBA").save(drawing)
+        earlier = os.path.join(d, "face_strip.png")
+        with open(earlier, "wb") as fh:
+            fh.write(b"earlier")
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err), \
+                patch.object(ps.os, "replace", side_effect=PermissionError("open in a viewer")):
+            code = ps.main([sheet, "--ref", drawing, "--out", d, "--name", "face"])
+        with open(earlier, "rb") as fh:
+            kept = fh.read() == b"earlier"
+        case("an output open elsewhere is an error (exit 2), the earlier one left", code == 2 and kept
+             and "open in a viewer" in err.getvalue(), (code, kept, err.getvalue()))
+        spaced = os.path.join(d, "my sheets")
+        with contextlib.redirect_stdout(out):
+            ps.main([sheet, "--ref", drawing, "--out", spaced, "--name", "face"])
+        case("the next command quotes a path with a space", f'--out "{spaced}"' in out.getvalue(), out.getvalue())
     print("selftest:", "all hold" if ok else "FAILED")
     return ok
 

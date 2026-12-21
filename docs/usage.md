@@ -440,11 +440,14 @@ python skills/pixel-anim-check/fix_sheet.py sheet.png --ref drawing.png --keep o
 the frames' does. With `--eye` the face's marks are kept and the list records the eye colour, so the second run
 needs no `--eye`. With `--keep` (or neither) it prepares the sheet (`<name>_strip.png`), repairs it
 (`<name>_fixed.png`, `<name>_repair.json`, `<name>_repair.png`) and runs the check on the fixed strip in `--style
-redrawn`, with its contact sheet and GIF. `--grid`, `--gaps`, `--move`, `--eye`, `--eye-at`, `--ink`, `--effects`,
+redrawn`, with its contact sheet and GIF, and writes `<name>_before_after.gif`: the prepared strip (left) and the
+fixed one (right) playing side by side at `--fps`. `--grid`, `--gaps`, `--move`, `--eye`, `--eye-at`, `--ink`, `--effects`,
 `--shadow` and `--fps` are passed on; with a painted drawing the colours are brought onto the strip's palette first
 (a line says so). Every option is checked before anything is written, and an output of the run that would write
 over the sheet, the drawing or the keep list is a usage error; the list `--features` wrote is not one, a run with
-`--keep` reads it and leaves it as it is. The exit code is the check's.
+`--keep` reads it and leaves it as it is. With `--features`, an `--eye` colour that is on no pixel of the drawing is a
+usage error naming the drawing's nearest colours. The exit code is the check's; 2 also when an output cannot be
+written (open in another program).
 
 ### prepare_sheet.py
 
@@ -459,20 +462,28 @@ python skills/pixel-anim-check/prepare_sheet.py sheet.png --ref drawing.png [--g
    over the channels; 24 at least, 90 at most), a green key's greenish fringe, and a ground shadow under the feet.
 2. **Cells:** `--grid CxR`, or found from the empty rows and columns between poses (gaps of 0.5 % of the sheet; a
    spark alone in a gap joins its nearest pose).
-3. **One scale** from the poses' heights against the drawing's; a pose 5 % off the others by its area's square
-   root and 4 % by its width, the same way, keeps its own: its height's, or its area's when the two differ by
-   over 2.5 % (a pose drawn bigger that also crouches).
-4. **One anchor:** the lowest row and the middle of the lowest quarter on the drawing's.
+3. **One scale:** the size of the sheet's own pixels, when the poses' edges agree on one of 3 px or more within
+   4 % of what their heights give (`"own_pixels"` in the log), else the poses' heights against the drawing's; a
+   pose 5 % off the others by its area's square root and 4 % by its width, the same way, keeps its own: its
+   height's, or its area's when the two differ by over 2.5 % (a pose drawn bigger that also crouches).
+4. **One anchor:** the lowest row and the middle of the lowest quarter on the drawing's, then the soles on the first
+   pose's when they are drawn alike (a tail that sways moves the middle, not the feet).
 5. **By vote** onto the drawing's grid: every pixel snapped to one palette first (the drawing's colours when it has
    64 or fewer, else `--colours` tones cut from the sheet and 16 from its vivid pixels), a game pixel drawn when
    `--cover` of its cell is figure, in the colour with the most area. A pose cut tight is read with air round it,
-   so a 1-px sliver at its edge does not fill a whole game pixel.
+   so a 1-px sliver at its edge does not fill a whole game pixel. Where the sheet's own pixels were found, each line
+   between the game pixels follows them by up to 0.6 of a game pixel: a model draws its blocks unevenly, and an even
+   grid cut pupils and mouths in pieces.
 
 Out: `<name>_strip.png` and `<name>_prepare.json` (background, cells, scales, palette); the check command is
 printed. A pose reaching past the drawing's box, above, below or to a side, is given room, not cut ("pad" in the
 log), and `<name>_ref.png` is the drawing with the same room: check with it as `--ref`. Exit 0 done, 2 a usage error
 (no grid found, a missing file, a drawing without transparency, poses drawn smaller than the drawing, a `--name`
-that is not a file name).
+that is not a file name, an output that cannot be written).
+
+A `look:` line (`"look"` in the log) names a cut that is probably wrong; the run goes on. It is printed for a `--grid`
+whose lines cut through a figure or that gives fewer frames than the gaps show poses, and, with no `--grid`, for a
+cell at least 1.75 times as wide as the median (two poses that touch, read as one).
 
 ### repair_sheet.py
 
@@ -503,7 +514,7 @@ instead of `--frame`.
 - **Out:** `<name>_repaired.png`, `<name>_repair.json` (repairs, skips, the faults before and after) and
   `<name>_repair.png` (before and after, the frames it changed framed in green). Exit 0 nothing left to repair, 1
   a mark still missing, 2 a usage error (a bad `--fps`, `--frame` with `--frames`, a `--name` that is not a file
-  name, no frames).
+  name, no frames, frames with no transparent pixel: give the background's colour as `--key`).
 - **`--gaps`** also closes the outline's gaps on every frame, as `gaps` reads them, in the colour of the ink beside
   them. It is asked for, not done by default: it touches every frame, and a trim colour reaching the silhouette's
   edge between ink pixels turns to ink as well.
@@ -747,6 +758,7 @@ python skills/pixel-animate/shrink_selftest.py
 python tests/standalone_selftest.py
 python tests/drawing_publication_test.py
 python tests/ci_cases.py
+python tests/whole_faces.py
 python tests/loss_matrix.py
 python tests/known_losses_ci.py
 python tests/manifest_test.py

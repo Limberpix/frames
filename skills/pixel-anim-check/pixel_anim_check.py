@@ -3000,14 +3000,29 @@ def features(ref, spec, loops=None, drawn=True):
                 f["keep"] = False
         out["ticked"] = ("no mark (no drawing and no eye: tick the ones that must stay, or give --eye to keep the "
                          "face's), and every part thinner than the body") + ticked[ticked.find(";"):] * (";" in ticked)
+        if spec.eye is not None:                          # given, and lost on the very frame the list is read off
+            out["ticked"] = out["ticked"].replace("or give --eye to keep the face's", f"as the eye colour {spec.eye} "
+                                                  "is not on the first frame: give the approved drawing as --ref")
     elif eye is None and loops and any(a not in spec.actions for a in loops):   # actions alone: no rest to vote,
         held = _held(loops, spec, out)                                          # and every mark stays kept
         for f in feats:
             if f["kind"] == "mark":                       # a part keeps its own: seen when lost, or not judged
                 f["keep"] = held.get(f["id"], 0) >= LOST_HAVE
-        out["ticked"] = (f"the marks the frames hold in {LOST_HAVE:.0%} of their poses (give --eye to keep the face), "
+        eye_said = "give --eye to keep the face" if spec.eye is None else f"no {spec.eye}, the eye, on the drawing"
+        out["ticked"] = (f"the marks the frames hold in {LOST_HAVE:.0%} of their poses ({eye_said}), "
                          f"and every part thinner than the body")
     return out
+
+
+def _eye_on(drawing, eye):
+    """ValueError when no pixel of the approved drawing (a frame) is in the eye colour, naming its nearest colours: the
+    list was then written as if no eye had been given, the face's marks unprotected and nothing said."""
+    colours = {v for r in drawing for v in r if v is not None}
+    if eye is None or eye in colours or not colours:
+        return
+    near = sorted(colours, key=lambda c: (sum((a - b) ** 2 for a, b in zip(hexrgb(c), hexrgb(eye))), c))[:3]
+    raise ValueError(f"the eye colour {eye} is on no pixel of the approved drawing, so its face cannot be told: give "
+                     f"--eye the colour the drawing has there (its nearest: {', '.join(near)})")
 
 
 def read_keep(raw):
@@ -5675,6 +5690,8 @@ def main(argv):
         if json_path is not None and any(os.path.exists(src) and os.path.samefile(json_path, src) for src in sources
                                          if os.path.exists(json_path)):
             raise ValueError(f"--json {json_path} is one of the inputs")
+        if "--features" in got and ref is not None:
+            _eye_on(ref, spec.eye)
         if "--features" in got:                           # into anim-previews when --out is a frame folder, as the
             os.makedirs(opt("--out", "."), exist_ok=True)   # check's pictures: a picture among the frames was read
             folder = _preview_folder(opt("--out", "."), name, sources)   # as a frame next run
@@ -5741,6 +5758,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(errors="backslashreplace")     # a name the console's code page lacks is escaped, no crash
     if "--selftest" in sys.argv:
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         try:

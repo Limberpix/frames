@@ -18,42 +18,50 @@ frame comes out at its size, with the figure on its box.
    bands of rows with figure pixels split by empty rows, each band's columns by empty columns (gaps of 0.5 % of the
    sheet's side), a run under a quarter of the median (a spark alone in a gap) joined to its nearest. Give --grid
    when poses touch.
-3. One scale: each cell's figure height against the drawing's; the median for every cell, a cell whose figure is
-   5 % or more off the cells' median by its area's square root and 4 % by its width, the same way, taking its own
-   (named in the log: the model drew it bigger or smaller). A pose only taller or shorter is a squash, a crouch or a
-   stretch, and keeps the sheet's scale: a generated blob's idle squashes 25 % and widens 6 % (its area shrinks
-   as its width grows), and was drawn back up to full height. The own scale is the pose's height against the
-   drawing's, unless it is over 2.5 % off the one its area gives (the median scale times its area's square root
-   against the median's): a crouch or a stretch moved its height, and the area's is used. Measured on seven
-   generated fighter idles laid out 6 times as a sheet, each with one pose drawn 12 % bigger or smaller: a
-   crouching pose drawn bigger was kept at the sheet's scale before and came out 7 % too tall, and now agrees with
-   its frame in 75-100 % of its pixels; a pose that does not crouch comes back as before.
+3. One scale: the size of the sheet's own pixels, when the poses' edges agree on one within 4 % of what their heights
+   give ("own_pixels" in the log); else each cell's figure height against the drawing's, the median. It is every cell's;
+   a cell whose figure is 5 % or more off the cells' median by its area's square root and 4 % by its width, the same
+   way, takes its own (named in the log: the model drew it bigger or smaller). A pose only taller or shorter is a
+   squash, a crouch or a stretch, and keeps the sheet's scale: a generated blob's idle squashes 25 % and widens 6 % (its
+   area shrinks as its width grows), and was drawn back up to full height. The own scale is the pose's height against
+   the drawing's, unless it is over 2.5 % off the one its area gives (the median scale times its area's square root
+   against the median's): a crouch or a stretch moved its height, and the area's is used. Measured on seven generated
+   fighter idles laid out 6 times as a sheet, each with one pose drawn 12 % bigger or smaller: a crouching pose drawn
+   bigger was kept at the sheet's scale before and came out 7 % too tall, and now agrees with its frame in 75-100 % of
+   its pixels; a pose that does not crouch comes back as before.
 4. One anchor: the lowest row of the figure on the drawing's lowest row, the middle of its lowest quarter (the feet,
    the hem) on the drawing's. A ground shadow kept as figure moved that middle and the feet with it (step 1 drops
    it); fitting each pose's silhouette to the drawing's instead swayed a generated wizard 3 px. A sheet drawn on its own
    clean pixel grid has the game grid laid on that grid (under half a game pixel off the anchor), so no game pixel
-   straddles two of its pixels (a generated blob's outline came out doubled and its feet broken). Then each pose is set
-   up to 4 px sideways onto the first pose where that makes them a tenth more alike ("steady" in the log): a generated
-   blob's poses sat 1-2 px either side and it slid from side to side, and a generated wizard's feet slid 2.5-4.5 px over
-   four frames.
+   straddles two of its pixels (a generated blob's outline came out doubled and its feet broken), and where step 3 found
+   the size of its pixels each line follows them, up to 0.6 of a game pixel (a model's blocks are uneven): on seven
+   generated sheets of three characters the face's pixels off the drawing went from 1369 to 678. Then each pose is set
+   up to 4 px sideways ("steady" in the log): its soles onto the first pose's when they are the same (a dragon's
+   swaying tail moved the anchor, and its still feet slid 2 px), else the whole of it where that makes them a tenth more
+   alike: a generated blob's poses sat 1-2 px either side and it slid from side to side, and a generated wizard's feet
+   slid 2.5-4.5 px over four frames.
 5. Down to the drawing's grid by vote, never an average: every sheet pixel is snapped to one palette first; a game
    pixel is drawn when --cover of its cell is figure, in the colour with the most area there. The palette is the
    drawing's own colours when it has 64 or fewer, else --colours tones (default 32) cut from the sheet's figure
    and 16 more from its saturated or bright pixels alone (a crystal, a glow, gold trim: small areas a cut over the
    whole figure merges away).
 Out, in --out: <name>_strip.png (the frames side by side, the drawing's size each) and <name>_prepare.json (the
-background, each cell's box and scale, the palette). A pose reaching past the drawing's box (a blob stretching 13 %
+background, each cell's box and scale, the palette, and under "look" what suggests a wrong cut: a grid through a
+figure, fewer cells than poses, two poses in one cell). A pose reaching past the drawing's box (a blob stretching 13 %
 taller, its antennae 2 px over the top) is given room, not cut: the frames grow by the rows and columns it needs
 ("pad" in the log), and <name>_ref.png is the drawing with the same room. The next command is printed.
-Exit code: 0 done, 2 a usage error (no grid found, a missing file, a drawing without transparency).
+Exit code: 0 done, 2 a usage error (no grid found, a missing file, a drawing without transparency,
+an output that cannot be written).
 """
 import json
 import math
 import os
 import sys
+import tempfile
+import time
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image
 
 KEY_TOL = 90                                              # summed channel distance from the key colour that is air,
 KEY_SPREAD, KEY_LEAST = 6, 24                             # at most: the corners' own spread times this, at least this
@@ -64,13 +72,20 @@ OWN_AGREE = 0.025                                         # width the same way k
 SHADOW_DARK, SHADOW_OFF = (0.4, 0.9), 10                  # a ground shadow: the ground's colour times this, this near
 GRID_STEP, GRID_SURE = 40, 0.5                            # a colour change (summed channels); how well the changes
                                                           # must agree on a grid for the game grid to be laid on it
+PITCH_SURE, PITCH_NEAR, PITCH_LEAST = 0.25, 0.04, 3       # the poses' edges agreeing this well on one pixel size, this
+                                                          # near the size their heights give and this big: it is used
+BEND, BEND_COST, BEND_SEES = 0.6, 0.8, 5                  # a grid line bends this far (game px) to the sheet's own
+                                                          # edges, at this cost a game px, seeing this far to a side
 STEADY, STEADY_GAIN = 4, 0.1                              # a pose is set this far sideways onto the first, when that
                                                           # makes them this much more alike
+SOLES, SOLES_SAME = 3, 0.85                               # the lowest rows a pose stands on, and how much of them it
+                                                          # must share with the first pose's to be set down on them
 POCKET_DRAWN = 0.6                                        # a pocket this much on the drawing's figure is the figure
 POCKET_GROUND = 0.3                                       # a closed-in pocket this much the ground's colour is a gap
 SHADOW_LEAST = 0.01                                       # and this share of the figure at least (the boy's: 6.7 %; a
                                                           # generated wizard's dark green fringe: 0.3 %)
 REF_COLOURS = 64                                          # a drawing with this many colours or fewer is the palette
+TWO_WIDE = 1.75                                           # a cell this many times the median width may hold two poses
 ACCENTS = 16                                              # tones cut from the sheet's vivid pixels alone
 
 
@@ -118,10 +133,7 @@ def _open_air(a, rgb=None, key=None):
     core, ringed by a greenish fringe far off the key, which by its median turned the gap into figure and changed
     12-17 % of the strip), and the same boy's trousers (12-18 off), which no colour tells from a gap. Air is what
     reaches the cell's edge in 4-connected steps."""
-    pad = np.pad(a, 1, constant_values=True)
-    im = Image.fromarray(pad.astype(np.uint8) * 255).copy()   # a copy: one sharing the array is not filled
-    ImageDraw.floodfill(im, (0, 0), 128)
-    out = (np.array(im) == 128)[1:-1, 1:-1]
+    out = _outside(a)
     if rgb is None or key is None:
         return out
     px = rgb.astype(int)
@@ -134,19 +146,41 @@ def _open_air(a, rgb=None, key=None):
     return out
 
 
+def _outside(a):
+    """The True pixels of a boolean array joined to its edge in 4-connected steps. A run of them along a row or a
+    column is reached whole once one of its pixels is, so each round spreads by runs, not by pixels: Pillow's flood
+    fill walked every pixel in Python and took half the time of a sheet."""
+    pad = np.pad(a, 1, constant_values=True)
+    out = np.zeros(pad.shape, bool)
+    out[[0, -1]] = out[:, [0, -1]] = True
+    rows = np.cumsum(~pad.ravel()).reshape(pad.shape)     # one number a run; a row's last run and the next row's
+    cols = np.cumsum(~pad.T.ravel()).reshape(pad.T.shape).T   # first share theirs, both on the edge
+    before = 0
+    while (count := int(out.sum())) > before:
+        before = count
+        for runs in (rows, cols):
+            reached = np.zeros(int(runs[-1, -1]) + 1, bool)
+            reached[runs[out]] = True
+            out = reached[runs] & pad
+    return out[1:-1, 1:-1]
+
+
 def _pieces(m):
     """4-connected pieces of a boolean array, as (ys, xs)."""
-    im = Image.fromarray(m.astype(np.uint8)).copy()
-    out, todo = [], m.copy()
-    for y, x in zip(*np.nonzero(m)):
-        if not todo[y, x]:
+    cells_ = list(zip(*(v.tolist() for v in np.nonzero(m))))
+    out, todo = [], set(cells_)
+    for first in cells_:
+        if first not in todo:
             continue
-        ImageDraw.floodfill(im, (int(x), int(y)), 2)
-        got = np.array(im) == 2
-        ys, xs = np.nonzero(got)
+        todo.remove(first)
+        got = [first]
+        for y, x in got:                                  # grows as it is walked
+            for q in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)):
+                if q in todo:
+                    todo.remove(q)
+                    got.append(q)
+        ys, xs = np.array(sorted(got)).T
         out.append((ys, xs))
-        todo[got] = False
-        im.paste(0, mask=Image.fromarray(got.astype(np.uint8) * 255))
     return out
 
 
@@ -215,6 +249,39 @@ def cells(air, grid=None):
     return out
 
 
+def _miscut(air, boxes, grid):
+    """What suggests the sheet was cut wrong, as lines: poses a given grid's lines cut (the figure drawn on both sides
+    of a line), a grid of fewer cells than the poses the sheet's own gaps give, and, with no grid, a cell TWO_WIDE
+    times the median width (two poses that touch, read as one: twice a pose's width and more; the widest pose of 24
+    generated sheets, idles and walks of three characters and a blob, is 1.19 times its sheet's median). A 4x2 sheet cut
+    3x2 or 2x2 was fixed and checked with the faults of its halves and nothing naming the grid."""
+    H, W = air.shape
+    fig, out = ~air, []
+    if grid:
+        cols, rows = grid
+        cut = set()
+        for k, (top, left, bottom, right) in enumerate(boxes):
+            if (right + 1 < W and (fig[top:bottom + 1, right] & fig[top:bottom + 1, right + 1]).any()
+                    or left and (fig[top:bottom + 1, left] & fig[top:bottom + 1, left - 1]).any()
+                    or bottom + 1 < H and (fig[bottom, left:right + 1] & fig[bottom + 1, left:right + 1]).any()
+                    or top and (fig[top, left:right + 1] & fig[top - 1, left:right + 1]).any()):
+                cut.add(k)
+        if cut:
+            out.append(f"--grid {cols}x{rows} cuts through the figure in frame(s) {', '.join(map(str, sorted(cut)))}: "
+                       f"poses that touch, or not the sheet's grid")
+        own = len(cells(air))
+        if own > len(boxes):
+            out.append(f"--grid {cols}x{rows} gives {len(boxes)} frames, and the gaps on the sheet {own} poses: count "
+                       f"them on the sheet")
+        return out
+    wide = [r - l + 1 for _, l, _, r in boxes]
+    for k, w in enumerate(wide):
+        if w >= TWO_WIDE * float(np.median(wide)):
+            out.append(f"frame {k} is {w / float(np.median(wide)):.1f} times as wide as the others: two poses that "
+                       f"touch, read as one? Give the sheet's --grid CxR")
+    return out
+
+
 def _box(m):
     ys, xs = np.nonzero(m)
     return int(ys.min()), int(ys.max()), int(xs.min()), int(xs.max())
@@ -261,9 +328,11 @@ def _snap(rgb, pal):
     return nearest[inverse].reshape(packed.shape)
 
 
-def down(rgb, air, s, oy, ox, pal, size, cover):
+def down(rgb, air, s, oy, ox, pal, size, cover, ground=None):
     """One cell brought down to size (h, w) by vote: game pixel (Y, X) reads the cell's pixels whose
     ((y - oy) / s, (x - ox) / s) fall in it; drawn when cover of them is figure, in their commonest palette colour.
+    ground: (the line the figure stands on, counted from the top, and its y on the cell): that line is there, and the
+    others follow the sheet's own (_bent). None: an even grid.
     The cell is read with ceil(s) px of air round it: a cell cut tight round its pose counted a game pixel on its
     edge by the few sheet pixels inside the cut, and a 1-px sliver drew a whole game pixel."""
     h, w = size
@@ -271,6 +340,8 @@ def down(rgb, air, s, oy, ox, pal, size, cover):
     rgb = np.pad(rgb, ((p, p), (p, p), (0, 0)))
     air = np.pad(air, p, constant_values=True)
     oy, ox = oy + p, ox + p                               # the same game grid on the padded cell
+    if ground is not None:
+        return _down_bent(rgb, air, s, oy, ox, pal, size, cover, (ground[0], ground[1] + p))
     H, W = air.shape
     yy, xx = np.mgrid[0:H, 0:W]
     Y, X = np.floor((yy + 0.5 - oy) / s).astype(int), np.floor((xx + 0.5 - ox) / s).astype(int)
@@ -286,6 +357,113 @@ def down(rgb, air, s, oy, ox, pal, size, cover):
     out[shown, :3] = pal[votes[shown].argmax(1)]
     out[shown, 3] = 255
     return out.reshape(h, w, 4)
+
+
+def _down_bent(rgb, air, s, oy, ox, pal, size, cover, ground):
+    """down() with each game pixel read between its own four lines (_bent), not on an even grid."""
+    h, w = size
+    H, W = air.shape
+    first = max(0, int((0 - oy) // s)), max(0, int((0 - ox) // s))   # the game pixels the cell reaches
+    last = min(h, int((H - oy) // s) + 1), min(w, int((W - ox) // s) + 1)
+    out = np.zeros((h, w, 4), np.uint8)
+    n, m = last[0] - first[0], last[1] - first[1]
+    if n <= 0 or m <= 0:
+        return out
+    oy, ox = oy + first[0] * s, ox + first[1] * s
+    cy = np.clip(np.round(oy + (np.arange(n) + 0.5) * s).astype(int), 0, H - 1)
+    cx = np.clip(np.round(ox + (np.arange(m) + 0.5) * s).astype(int), 0, W - 1)
+    across, along = np.zeros((H, W)), np.zeros((W, H))
+    across[:, 1:], along[:, 1:] = _edges(rgb, air, 1), _edges(rgb, air, 0).T
+    left = _bent(_seen(across, BEND_SEES * s)[cy], ox, s, m)   # (n, m + 1): the lines left of each game pixel, a row
+    still = ground[0] - first[0], ground[1]
+    top = _bent(_seen(along, BEND_SEES * s)[cx], oy, s, n, still).T   # (n + 1, m): the lines above each, a column
+    y0, y1, x0, x1 = top[:-1], top[1:], left[:, :-1], left[:, 1:]
+    reach = np.arange(max((y1 - y0).max(), (x1 - x0).max(), 1))
+    yy = y0[..., None, None] + reach[:, None]             # every sheet pixel each game pixel reads
+    xx = x0[..., None, None] + reach
+    read = (yy < y1[..., None, None]) & (xx < x1[..., None, None]) & (yy >= 0) & (yy < H) & (xx >= 0) & (xx < W)
+    yy, xx = np.broadcast_arrays(yy, xx)
+    which = np.broadcast_to(np.arange(n * m).reshape(n, m, 1, 1), read.shape)[read]
+    ys, xs = yy[read], xx[read]
+    fig = ~air[ys, xs]
+    total = np.bincount(which, minlength=n * m)
+    votes = np.bincount(which[fig] * len(pal) + _snap(rgb, pal)[ys[fig], xs[fig]],
+                        minlength=n * m * len(pal)).reshape(n * m, len(pal))
+    shown = (votes.sum(1) >= cover * np.maximum(total, 1)) & (total > 0)
+    part = np.zeros((n * m, 4), np.uint8)
+    part[shown, :3] = pal[votes[shown].argmax(1)]
+    part[shown, 3] = 255
+    out[first[0]:last[0], first[1]:last[1]] = part.reshape(n, m, 4)
+    return out
+
+
+def _edges(rgb, air, axis):
+    """How hard the colour changes from each pixel to the next along axis, 0 to 1, where the figure is on a side."""
+    fig = ~air
+    step = np.abs(np.diff(rgb.astype(int), axis=axis)).sum(-1)
+    beside = fig[:, 1:] | fig[:, :-1] if axis == 1 else fig[1:] | fig[:-1]
+    return np.where((step > GRID_STEP) & beside, np.minimum(step, 300) / 300, 0.0)
+
+
+def _seen(edges, sigma):
+    """Edges (an array) smoothed down its rows, so a line sees those a few game pixels to either side of it."""
+    r = int(3 * sigma) + 1
+    k = np.exp(-0.5 * (np.arange(-r, r + 1) / sigma) ** 2)
+    size = len(edges) + 2 * r
+    seen = np.fft.irfft(np.fft.rfft(edges, size, axis=0) * np.fft.rfft(k / k.sum(), size)[:, None], size, axis=0)
+    return seen[r:r + len(edges)]
+
+
+def _bent(edges, o, s, n, still=None):
+    """The n + 1 lines between n game pixels, for each row of edges: line k near o + k * s, moved to the sheet's own
+    edges by BEND game pixels at most and never far from its neighbour's move (the best path, line by line). Line still[0]
+    is at still[1]: the ground, or a sole 1.3 blocks thick came out a row deeper under some columns than others. A model
+    asked for blocks of 6 px draws them 5 to 7, some rows of a sinking body half a block: on an even grid of the right
+    size a generated keeper's pupils (1 px wide) still went on one pose of eight."""
+    reach = max(1, round(BEND * s))
+    moves = np.arange(-reach, reach + 1)
+    at = np.round(o + np.arange(n + 1) * s).astype(int)[:, None] + moves
+    on = (at >= 0) & (at < edges.shape[1])
+    edges = edges / max(1e-9, edges.max())
+    worth = np.where(on, edges[:, np.clip(at, 0, edges.shape[1] - 1)], 0.0) - 0.1 / s * np.abs(moves)
+    if still is not None and 0 <= still[0] <= n:
+        worth[:, still[0], np.arange(len(moves)) != np.abs(at[still[0]] - still[1]).argmin()] = -1e6
+    step = np.abs(moves[:, None] - moves)
+    cost = np.where(step <= max(2, round(s / 4)), BEND_COST / s * step, 1e9)
+    best, back = worth[:, 0], []
+    for k in range(1, n + 1):
+        paths = best[:, :, None] - cost
+        back.append(paths.argmax(1))
+        best = paths.max(1) + worth[:, k]
+    state, rows = best.argmax(1), np.arange(len(edges))
+    out = np.empty((len(edges), n + 1), int)
+    for k in range(n, -1, -1):
+        out[:, k] = at[k, state]
+        if k:
+            state = back[k - 1][rows, state]
+    return out
+
+
+def _pitch(cells_, s):
+    """The size of the sheet's own pixels, when it has them: the size within PITCH_NEAR of s that the colour changes of
+    all the poses (each its pixels and air) agree on, by PITCH_SURE at least; else None. The heights alone
+    give a size too small when the figure sinks as it breathes: three generated idles read at 7.25, 5.86 and 5.84
+    sheet px a game px were drawn at 7.45, 5.97 and 5.97, so the grid slid 1-2 game px over a pose and cut its eyes and
+    mouth in pieces the sheet had whole. On 43 generated sheets those drawn in pixels of 3 px and more, near the size the
+    heights give, agree at 0.30 and more, the painted ones at 0.20 and less."""
+    sizes = np.linspace(s * (1 - PITCH_NEAR), s * (1 + PITCH_NEAR), 161)
+    if sizes[0] < PITCH_LEAST:
+        return None
+    agree = np.zeros(len(sizes))
+    for rgb, a in cells_:
+        for axis in (0, 1):
+            e = _edges(rgb, a, axis).sum(1 - axis)
+            if e.any():
+                turn = np.exp(2j * np.pi * (np.arange(len(e)) + 1) / sizes[:, None])
+                agree += np.abs(turn @ e) / e.sum()
+    agree /= 2 * len(cells_)
+    k = int(agree.argmax())
+    return float(sizes[k]) if agree[k] >= PITCH_SURE else None
 
 
 def prepare(sheet, ref, grid=None, colours=32, cover=0.42):
@@ -318,6 +496,9 @@ def prepare(sheet, ref, grid=None, colours=32, cover=0.42):
     s_all = float(np.median(scales))
     w_all = float(np.median([p[3] for p in parts]))
     r_all = float(np.median([p[5] for p in parts]))
+    pitch = _pitch([p[:2] for p in parts], s_all)
+    if pitch:
+        s_all = pitch
     if s_all < 1:                                         # every game pixel must get a sheet pixel or more
         raise ValueError(f"the poses on the sheet are smaller than the drawing ({s_all:.2f} sheet px a game px): "
                          f"give a sheet drawn bigger than game size")
@@ -334,14 +515,20 @@ def prepare(sheet, ref, grid=None, colours=32, cover=0.42):
         ox = (_lower_middle(~a) + 0.5) - (rmid + 0.5 + m) * use   # pixel centres on both sides
         if key is not None and not _green(key):          # a green key is never drawn: its pockets are gaps
             a = _drawn_pockets(a, plain, rm, oy, ox, use, m)
-        laid.append((rgb, a, use, _on_grid(oy, rgb, a, use, 0), _on_grid(ox, rgb, a, use, 1)))
+        bent = pitch is not None and not own              # on the sheet's own pixels, where they are clear
+        sure = 0 if bent else GRID_SURE
+        laid.append((rgb, a, use, _on_grid(oy, rgb, a, use, 0, sure), _on_grid(ox, rgb, a, use, 1, sure),
+                     (ry1 + 1 + m, y1 + 1) if bent else None))
         notes.append({"box": [top, left, bottom, right], "scale": round(use, 3), "own_scale": own})
     # the palette after the pockets are given back: a pocket drawn in the ground's tone keeps that tone
-    pal, which = _palette(ref, np.concatenate([rgb[~a] for rgb, a, _, _, _ in laid]), colours)
-    for rgb, a, use, oy, ox in laid:                      # room below too: the grid laid on the sheet's own may
-        frames.append(down(rgb, a, use, oy, ox, pal, (h + 2 * m, w_ref + 2 * m), cover))   # move the feet a row down
+    pal, which = _palette(ref, np.concatenate([rgb[~a] for rgb, a, *_ in laid]), colours)
+    for rgb, a, use, oy, ox, ground in laid:              # room below too: the grid laid on the sheet's own may
+        frames.append(down(rgb, a, use, oy, ox, pal, (h + 2 * m, w_ref + 2 * m), cover, ground))   # move the feet
     big = np.stack(frames)
-    steady = [0] + [_steady(f, big[0]) for f in big[1:]]   # each pose sideways onto the first
+    steady = [0]                                          # each pose sideways onto the first: its soles on the first's
+    for f in big[1:]:                                     # when they are the same, else the whole of it
+        d = _planted(f, big[0])
+        steady.append(_steady(f, big[0]) if d is None else d)
     for k, d in enumerate(steady):
         if d:
             big[k] = _slid(big[k], d)
@@ -353,6 +540,11 @@ def prepare(sheet, ref, grid=None, colours=32, cover=0.42):
     out = big[:, m - pad["top"]:m + h + pad["bottom"], m - pad["left"]:m + w_ref + pad["right"]]
     log = {"background": background, "cells": notes, "scale": round(s_all, 3),
            "palette": f"{len(pal)} colours, {which}"}
+    if pitch:
+        log["own_pixels"] = round(pitch, 3)
+    miscut = _miscut(air, boxes, grid)
+    if miscut:
+        log["look"] = miscut
     if any(pad.values()):                                 # a pose reaching past the drawing's box: room, not a cut
         log["pad"] = pad
     for c, d in zip(notes, steady):
@@ -379,10 +571,10 @@ def _drawn_pockets(a, plain, rm, oy, ox, s, m):
     return a
 
 
-def _on_grid(o, rgb, a, s, axis):
+def _on_grid(o, rgb, a, s, axis, sure=GRID_SURE):
     """The offset o (of the game grid, along axis) moved under half a game pixel so the game pixels' edges fall on the
     sheet's own pixel edges, when it has them: the colour changes inside the figure (a, its air), at their phase
-    round the scale s, agreeing at GRID_SURE or more. A generated blob drawn 21.3 sheet px a pixel (its edges
+    round the scale s, agreeing at sure or more. A generated blob drawn 21.3 sheet px a pixel (its edges
     agreeing at 0.93-0.99) was read with the game grid laid across its pixels: each game pixel straddled two, its
     outline came out doubled and in bars apart from the body, its feet broken, and the shapes shook from frame to
     frame. A painted or blurred sheet (a generated boy's agree at 0.05-0.23) has no edges to meet and is left as it
@@ -398,7 +590,7 @@ def _on_grid(o, rgb, a, s, axis):
     if len(pos) < 8:
         return o
     mean = np.exp(2j * np.pi * pos / s).mean()
-    if abs(mean) < GRID_SURE:
+    if abs(mean) < sure:
         return o
     edge = (np.angle(mean) / (2 * np.pi) * s) % s
     return o + ((edge - o + s / 2) % s) - s / 2
@@ -411,6 +603,25 @@ def _misfit(f, g):
     both = fa & ga
     far = np.minimum(np.abs(f[..., :3].astype(int) - g[..., :3].astype(int)).sum(-1), 300)
     return (far[both].sum() + 300 * (fa ^ ga).sum()) / max(1, (fa | ga).sum())
+
+
+def _planted(f, first):
+    """The sideways shift (px, STEADY at most) that sets a pose's soles (its SOLES lowest rows) on the first pose's, when
+    they are the same soles (SOLES_SAME of the pixels either draws there), else None: a step, a squash. The anchor
+    reads the middle of the lowest quarter, and what sways there moves it: a generated dragon's feet, on the same
+    pixels of all eight cells, were slid 2 px by its tail, and the check then asked for the frames to be redrawn."""
+    def soles(g):
+        rows = np.nonzero(g[..., 3].any(1))[0]
+        return g[max(0, rows[-1] + 1 - SOLES):rows[-1] + 1, :, 3] > 0 if len(rows) else None
+    a, b = soles(f), soles(first)
+    if a is None or b is None or a.shape != b.shape:
+        return None
+    tried = []
+    for d in range(-STEADY, STEADY + 1):
+        moved = np.roll(a, d, 1)                          # the frames have more room than this on both sides
+        tried.append((-(moved & b).sum() / (moved | b).sum(), abs(d), d))
+    same, _, d = min(tried)
+    return d if -same >= SOLES_SAME else None
 
 
 def _steady(f, first):
@@ -444,7 +655,27 @@ def padded(ref, pad):
     return np.pad(ref, ((pad.get("top", 0), pad.get("bottom", 0)), (pad.get("left", 0), pad.get("right", 0)), (0, 0)))
 
 
-def main(argv):
+def _replace(pending, target):
+    """os.replace, a concurrent Windows rename or scan given a moment to settle."""
+    for delay in (0.01, 0.02, 0.04, 0.08, 0.16):
+        try:
+            os.replace(pending, target)
+            return
+        except PermissionError as exc:
+            if getattr(exc, "winerror", None) not in (5, 32, 33):
+                raise
+            time.sleep(delay)
+    os.replace(pending, target)
+
+
+def _quoted(path):
+    """A path as it is typed on a command line."""
+    return f'"{path}"' if " " in str(path) else str(path)
+
+
+def main(argv, alone=True):
+    """The command line (see the module's help). alone: False when fix_sheet.py runs it, which goes on by itself, so
+    no next command is printed."""
     if not argv or "--help" in argv or "-h" in argv:
         print(__doc__)
         return 0 if argv else 2
@@ -490,32 +721,43 @@ def main(argv):
         with Image.open(got["--ref"]) as im:
             ref = np.array(im.convert("RGBA"))
         frames, log = prepare(sheet, ref, grid, colours, cover)
+        with tempfile.TemporaryDirectory(dir=folder) as stage:   # written whole first: a file open elsewhere is an
+            files = [os.path.join(stage, os.path.basename(t)) for t in targets]   # error, not half a file
+            Image.fromarray(np.concatenate(list(frames), 1), "RGBA").save(files[0])
+            with open(files[1], "w", encoding="utf-8", newline="\n") as fh:
+                json.dump(log, fh, indent=1)
+                fh.write("\n")
+            if "pad" in log:
+                Image.fromarray(padded(ref, log["pad"]), "RGBA").save(files[2])
+            for pending, target in zip(files, targets):
+                if os.path.exists(pending):
+                    _replace(pending, target)
     except (ValueError, OSError, Image.DecompressionBombError) as e:
         print(f"error: {e}  (--help lists the options)", file=sys.stderr)
         return 2
     n, h, w = frames.shape[:3]
-    Image.fromarray(np.concatenate(list(frames), 1), "RGBA").save(targets[0])
-    with open(targets[1], "w", encoding="utf-8", newline="\n") as fh:
-        json.dump(log, fh, indent=1)
-        fh.write("\n")
     print(f"{name}: {n} frames of {w}x{h} from the sheet ({log['background']}; scale {log['scale']} sheet px a game "
           f"px; palette {log['palette']})")
     for k, c in enumerate(log["cells"]):
         if c["own_scale"]:
             off = c["scale"] / log["scale"] - 1
             print(f"  frame {k}: drawn {off:+.0%} off the others' size, kept at its own scale")
+    for line in log.get("look", ()):
+        print(f"  look: {line}")
     if "pad" in log:
-        Image.fromarray(padded(ref, log["pad"]), "RGBA").save(targets[2])
         room = ", ".join(f"{v} px {k}" for k, v in log["pad"].items() if v)
         print(f"  a pose reaches past the drawing's box: the frames have {room} of room, and the drawing with the "
               f"same room is {targets[2]} (check with it as --ref)")
     print("strip:", targets[0], " log:", targets[1])
-    print(f"next: python -I {os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pixel_anim_check.py')} "
-          f"--loop idle={targets[0]} --frame {w} --style redrawn --fps N --out {folder} --name {name}")
+    if alone:
+        check = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pixel_anim_check.py")
+        print(f"next: python -I {_quoted(check)} --loop {_quoted('idle=' + targets[0])} --frame {w} --style redrawn "
+              f"--fps N --out {_quoted(folder)} --name {_quoted(name)}")
     return 0
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(errors="backslashreplace")     # a name the console's code page lacks is escaped, no crash
     if "--selftest" in sys.argv:
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         try:

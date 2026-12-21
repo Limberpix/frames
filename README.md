@@ -14,7 +14,7 @@
 <p align="center">
   <a href="https://github.com/Limberpix/frames/actions/workflows/selftest.yml"><img src="https://img.shields.io/github/actions/workflow/status/Limberpix/frames/selftest.yml?branch=main&style=flat-square&label=selftest" alt="selftest"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="License: MIT"></a>
-  <img src="https://img.shields.io/badge/version-0.1.41-informational?style=flat-square" alt="Version 0.1.41">
+  <img src="https://img.shields.io/badge/version-0.1.42-informational?style=flat-square" alt="Version 0.1.42">
   <img src="https://img.shields.io/badge/python-3.11%2B-3776ab?style=flat-square&logo=python&logoColor=white" alt="Python 3.11+">
   <img src="https://img.shields.io/badge/NumPy-013243?style=flat-square&logo=numpy&logoColor=white" alt="NumPy">
   <img src="https://img.shields.io/badge/Pillow-imaging-6d4aff?style=flat-square" alt="Pillow">
@@ -31,10 +31,9 @@
 </p>
 
 <p align="center">
-  <img src="docs/img/gallery/generated_boy_before_after.gif" height="210" alt="A boy's 12-frame idle drawn by an image model: cut from the sheet he shifts and his feet slide; after fix_sheet.py he stands on the same pixels">
-  <img src="docs/img/gallery/generated_blob_before_after.gif" height="210" alt="A green blob's 12-frame idle drawn by an image model: cut from the sheet it slides from side to side; after fix_sheet.py it squashes and stretches in place">
+  <img src="docs/img/gallery/generated_cast.gif" width="720" alt="Three idles drawn by an image model and brought to game size: a round mushroom merchant with a red spotted cap and a staff, a copper-haired lantern keeper in a teal cloak, and a chubby coral-red baby dragon with a golden wing">
   <br>
-  <sub>Two generated idles: as the sheet came (left of each) and after <code>fix_sheet.py</code> (right).</sub>
+  <sub>Three characters an image model drew, asked through <code>sheet_prompt.py</code> and brought to game size by <code>fix_sheet.py</code>: <a href="examples/README.md#a-sheet-an-image-model-drew">run them yourself</a>.</sub>
 </p>
 
 <p align="center">
@@ -71,7 +70,7 @@ python -m pip install -r requirements.txt
 python skills/pixel-anim-check/fix_sheet.py sheet.png --ref drawing.png \
     --features --eye "#495d89" --out out --name idle
 
-# 2. prepare, repair and check: a fixed strip, a before-and-after picture, a GIF to play
+# 2. prepare, repair and check: a fixed strip, and out/idle_before_after.gif to play
 python skills/pixel-anim-check/fix_sheet.py sheet.png --ref drawing.png \
     --keep out/idle_features.json --fps 8 --out out --name idle
 ```
@@ -79,7 +78,7 @@ python skills/pixel-anim-check/fix_sheet.py sheet.png --ref drawing.png \
 > [!TIP]
 > Play the GIF before using the strip. The check names what is missing; whoever plays the loop judges the motion.
 
-Ready to run on two generated sheets: [examples/generated](examples/README.md#a-sheet-an-image-model-drew).
+Ready to run on five generated sheets: [examples/generated](examples/README.md#a-sheet-an-image-model-drew).
 
 **The sheet not drawn yet?** `sheet_prompt.py drawing.png --who ... --motion ... --keep ...` writes what to give the
 image model: the sheet with the drawing already in cell 1, and a prompt that names what must stay. On 12 generated

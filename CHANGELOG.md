@@ -6,6 +6,38 @@ Versions are numbered major.minor.patch, and every update to main raises it: an 
 `python tools/version.py bump patch` before the commit. Claude Code gives installed users a new copy only when the
 version in `.claude-plugin/plugin.json` changes: commits pushed without it never reach them.
 
+## [0.1.42] - 2026-12-22
+
+### Added
+- **Three new example characters** in `examples/generated`: a lantern keeper, a baby dragon and a mushroom merchant, each
+  an 8-pose idle an image model drew through `sheet_prompt.py`, with its approved drawing and confirmed keep list.
+- `tests/whole_faces.py`, run by CI: the faces of these three sheets, whole on the sheet, stay whole at game size.
+- `fix_sheet.py` writes `<name>_before_after.gif`: the prepared strip and the fixed one, playing side by side at `--fps`.
+- `prepare_sheet.py` prints a `look:` line when the cut is probably wrong: a `--grid` through a figure, a grid giving
+  fewer frames than the gaps show poses, or two touching poses read as one. Such sheets were processed without a word.
+
+### Changed
+- Preparing a sheet is faster: the background search and the grouping of pixels no longer walk every pixel through
+  Pillow's flood fill. This change alone left the strips of four generated sheets the same, pixel for pixel.
+
+### Fixed
+- **`prepare_sheet.py` broke faces the sheet had whole.** It took the size of a game pixel from the poses' heights, which
+  shrink as a figure breathes, and laid an even grid over blocks a model draws unevenly: pupils and mouths 1-2 px wide
+  went or changed shape, and the check could pass them. It now reads the size of the sheet's own pixels where the poses
+  agree on one, and each grid line follows them. On seven generated sheets the face's pixels off the drawing went from
+  1369 to 678. Painted sheets are read as before.
+- **Still feet slid.** A swaying tail or hem moved the anchor and the feet with it (a dragon's by 2 px), and the check
+  asked for the frames to be redrawn. A pose whose soles are the first pose's is now set down on them.
+- `repair_sheet.py` called a strip with no transparent pixel clean. It is now a usage error that asks for `--key`.
+- An `--eye` colour that is not on the approved drawing was ignored, and no face mark came kept. It is now an error
+  naming the drawing's nearest colours.
+- A `--name` or path the console's code page lacks (Japanese on a Turkish console) stopped a script with a traceback
+  after its work was done.
+- An output open in another program ended `prepare_sheet.py` and `fix_sheet.py` with a traceback and exit 1, the code
+  for faults. It is now an error with exit 2.
+- `fix_sheet.py` no longer prints the next command of its first step, and `prepare_sheet.py` quotes paths with spaces
+  in it.
+
 ## [0.1.41] - 2026-12-16
 
 ### Added

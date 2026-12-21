@@ -3,8 +3,7 @@
 Everything here but the generated sheets is drawn by code in this repo, so each picture can be rebuilt and each
 number checked. The loops play at 30 fps. Run the commands from the repo root.
 
-- [A sheet an image model drew](#a-sheet-an-image-model-drew): two 12-frame idles from an image model, prepared and checked
-
+- [A sheet an image model drew](#a-sheet-an-image-model-drew): five idles from an image model, prepared and checked
 - [Walker and flier](#walker-and-flier): the two small creatures the selftest draws, and a walk broken on purpose
 - [Figure](#figure): a drawing and its bones, for `body_parts.py`
 - [Cut idle](#cut-idle) starts with a flat PNG and bones and poses the exported layers
@@ -14,7 +13,33 @@ number checked. The loops play at 30 fps. Run the commands from the repo root.
 
 ## A sheet an image model drew
 
-Two idle sheets an image model drew on a dark ground, 12 poses each (6 by 2), in [`generated/`](generated): a boy
+<p align="center"><img src="../docs/img/gallery/generated_cast.gif" width="720" alt="The mushroom merchant, the lantern keeper and the dragon at game size, idling side by side"></p>
+
+Three 8-pose idles in [`generated/`](generated), each asked for through `sheet_prompt.py` with the approved drawing
+beside it: a lantern keeper (44x62), a baby dragon (63x79) and a mushroom merchant (55x59). `<name>_keep.json` is the
+confirmed keep list: the face, the hands and what they hold, named; the marks `--features` proposed that are only
+shading (the dragon's scales, the lines under the mushroom's cap) are off it.
+
+```sh
+python skills/pixel-anim-check/fix_sheet.py examples/generated/keeper_sheet.png --ref examples/generated/keeper_drawing.png --keep examples/generated/keeper_keep.json --fps 8 --out out --name keeper
+python skills/pixel-anim-check/fix_sheet.py examples/generated/dragon_sheet.png --ref examples/generated/dragon_drawing.png --keep examples/generated/dragon_keep.json --fps 8 --out out --name dragon
+python skills/pixel-anim-check/fix_sheet.py examples/generated/mushroom_sheet.png --ref examples/generated/mushroom_drawing.png --keep examples/generated/mushroom_keep.json --fps 8 --out out --name mushroom
+```
+
+| lantern keeper | dragon | mushroom merchant |
+|:---:|:---:|:---:|
+| <img src="../docs/img/gallery/generated_keeper_before_after.gif" alt="The keeper's idle: the sheet cut into frames, and after fix_sheet.py"> | <img src="../docs/img/gallery/generated_dragon_before_after.gif" alt="The dragon's idle: the sheet cut into frames, and after fix_sheet.py"> | <img src="../docs/img/gallery/generated_mushroom_before_after.gif" alt="The mushroom's idle: the sheet cut into frames, and after fix_sheet.py"> |
+
+Asked this way, the sheets kept every face, and nothing is left to repair: the work is in bringing them down whole.
+They showed that `prepare_sheet.py` broke faces the model had drawn right. The model's blocks are 5 or 6 px, but uneven,
+and a figure that sinks as it breathes made the tool take them for smaller: pupils one pixel wide went, mouths
+changed shape. It now reads the size of the sheet's own pixels and lets each grid line follow them
+(`tests/whole_faces.py` holds it to that). `outline` still warns on some frames, where the drawing itself has coloured
+pixels on its edge.
+
+### Two sheets on a dark ground
+
+Two idle sheets an image model drew on a dark ground, 12 poses each (6 by 2), in the same folder: a boy
 with a headband and a sword, and a green blob that squashes and stretches. The drawings, `boy_drawing.png` (46x66) and
 `blob_drawing.png` (17x16), are each sheet's first pose brought down to game size with
 `skills/pixel-animate/shrink.py` (`--scale 6.0 --colours 24` and `--scale 21.3 --colours 16`).

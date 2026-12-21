@@ -176,6 +176,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(errors="backslashreplace")     # a name the console's code page lacks is escaped, no crash
     if "--selftest" in sys.argv:
         try:
             import sheet_prompt_selftest

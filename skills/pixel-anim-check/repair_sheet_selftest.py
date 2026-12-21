@@ -13,6 +13,8 @@ import sys
 import tempfile
 from unittest.mock import patch
 
+from PIL import Image
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import pixel_anim_check as pac  # noqa: E402
@@ -281,6 +283,17 @@ def run():
         case("the command line writes the strip, the log and the picture", code == 0 and all(
             os.path.isfile(f) for f in files) and again == truth and len(logged["repairs"]) == 2, code)
         case("an unknown option is a usage error", usage == 2, usage)
+        flat = os.path.join(d, "flat.png")                # the same strip on a flat ground, and named by --key
+        with Image.open(strip) as im:
+            ground = Image.new("RGBA", im.size, (1, 2, 3, 255))
+            ground.alpha_composite(im.convert("RGBA"))
+            ground.convert("RGB").save(flat)
+        base, err = [flat, "--frame", "32", "--fps", "10", "--eye", st.EYE, "--out", d, "--name", "flat"], io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            opaque, keyed = rs.main(base), rs.main(base + ["--key", "#010203"])
+        case("a strip with no transparent pixel is refused, not called clean", opaque == 2 and keyed == 0
+             and "no transparent pixel" in err.getvalue()
+             and pac.load(os.path.join(d, "flat_repaired.png"), frame=32) == truth, (opaque, keyed, err.getvalue()))
         case("--fps 0 or nan, --frame with --frames, a path as --name: usage errors", bad == [2] * 4, bad)
         folder = os.path.join(d, "walk")
         os.mkdir(folder)
