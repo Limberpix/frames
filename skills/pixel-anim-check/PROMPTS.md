@@ -19,15 +19,17 @@ order** (through the tool's image input: a path written in the prompt is not a p
 
 One image model, 2026-12-05: three approved drawings (a 48x64 fighter in a side view, a generated 46x66 boy
 swordsman, a painted 160x160 wizard), an 8-pose idle each, two sheets asked for plainly and two through this
-page. The plain request was what a user would write: the drawing attached, and "make a pixel-art sprite sheet of
+page. The sheets are of that day; the numbers were measured again on them on 2026-12-22 with 0.1.42, which reads more
+features than the first tool did (a headband, more of the wizard's parts: 68 and 14 were lost then).
+The plain request was what a user would write: the drawing attached, and "make a pixel-art sprite sheet of
 an 8-frame idle animation of <who>: 4 columns and 2 rows ... flat solid magenta background". Every sheet went
 through `fix_sheet.py` with the keep list `--features` proposed (the face's marks and the thin parts, with `--eye`).
 
 | | plain | this page |
 |---|---:|---:|
-| Kept marks and parts missing or moved, before the repair (frame by feature, 6 sheets) | **68** | **14** |
-| Frames the repair could not mend (a redraw prompt each) | 21 | 8 |
-| Distance from the drawing, mean over the poses (fighter / boy / wizard) | 0.68 / 0.77 / 0.75 | 0.22 / 0.53 / 0.55 |
+| Kept marks and parts missing or moved, before the repair (frame by feature, 6 sheets) | **98** | **17** |
+| Frames the repair could not mend (a redraw prompt each) | 20 | 8 |
+| Distance from the drawing, mean over the poses (fighter / boy / wizard) | 0.75 / 0.76 / 0.75 | 0.25 / 0.56 / 0.54 |
 
 Both columns on a magenta ground, the key the first version of `sheet_prompt.py` picked; it now picks green for all
 three (the key colour, below). The distance is a pose against the drawing on the drawing's own grid (prepare's): the drawing's pixels it lacks,
@@ -36,12 +38,14 @@ pixels. The idle's own motion is in it, on both sides.
 
 - **Asked plainly, the model redrew the design.** The fighter's red headband came back a purple cap with orange
   ties on both sheets (and his fists in wraps on one, his shoes red on the other); the boy's sword changed hands and his sheath went; the wizard's face
-  lost its shading. These two fighter sheets check with **0 faults**: a design changed on every pose is not lost
-  *between* frames, so the keep check is silent. Only the distance (or a look) shows it. Through this page the
-  design stayed on every pose of all six sheets.
-- **The boy's losses went from 13 and 8 to 0 and 0**, his face, headband and sword on every pose.
+  lost its shading. A design changed on every pose is not lost *between* frames, so the check sees little of it: on
+  these two fighter sheets it names the headband's red band on 4 and 8 poses, the repair draws that back from the
+  drawing, and they end at **0 faults** with the purple cap still on. Only the distance (or a look) shows it. Through
+  this page the design stayed on every pose of all six sheets.
+- **The boy's losses went from 22 and 8 to 2 and 0**, his face, headband and sword on every pose. The 2 are a false
+  alarm: a hand and leg, read as one part, called cut short on two poses that draw them whole.
 - **The wizard's mouth was not helped.** On a painted 160 px face whose nose and mouth sit 2-3 px apart, asking for
-  a mouth of whole pixels did not hold it: missing or moved in 5 and 0 of the 8 poses asked plainly, in 0, 6, 7 and 2
+  a mouth of whole pixels did not hold it: missing or moved in 4 and 0 of the 8 poses asked plainly, in 0, 6, 7 and 2
   through this page (the last two on green). The repair draws it back. What did go is the marks lost on every pose
   (the design redrawn): 3 and 2 a plain sheet, 1, 0, 0 and 0 through this page.
 - **The key colour.** With a magenta ground the wizard (purples on a quarter of its pixels) came back with a

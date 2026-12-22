@@ -6,6 +6,15 @@ Versions are numbered major.minor.patch, and every update to main raises it: an 
 `python tools/version.py bump patch` before the commit. Claude Code gives installed users a new copy only when the
 version in `.claude-plugin/plugin.json` changes: commits pushed without it never reach them.
 
+## [0.1.43] - 2026-12-22
+
+### Changed
+- The example pages show what 0.1.42 makes of the boy and the blob: their before-and-after GIFs are drawn again (the
+  old blob had a white pixel the repair added to its head in frame 3), and the text says what is found today.
+- The prompt guide's numbers are measured again on the same 12 sheets with 0.1.42: kept marks lost before the repair
+  98 asked plainly and 17 through the guide (68 and 14 with the tool of 2026-12-05, which read fewer features).
+- The roadmap lists whole faces as done, and a false alarm still open: a part called cut short where it is whole.
+
 ## [0.1.42] - 2026-12-22
 
 ### Added

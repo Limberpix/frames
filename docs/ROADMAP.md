@@ -157,6 +157,8 @@ A rule is kept because it helps find or repair such a loss, not because it is al
 - [x] The same for `mark` (the `--mark` colour, or the nearest frame's moved with the figure) and `vanish` (the
   piece that switches off or on, whole: the selftest's hidden far wing boxed to the pixel). `shimmer` and a loop's
   timing name no frame; the motion rules (hop, tick, snap, skate and the rest) are not placed.
+- [ ] A kept part called cut short on poses that draw it whole: a generated boy's hand and
+  leg, read as one part, in 2 of 8 poses (0.1.42).
 
 **Done when** a sheet with a feature removed from chosen frames has exactly those frames found, with no
 reference.
@@ -178,6 +180,9 @@ reference.
 - [x] A pose reaching past the drawing's box gets room, not a cut (a stretch's antennae, a scarf's tail).
 - [x] Poses a model placed its own way are set onto the first (up to 4 px sideways): the loop no longer slides.
 - [x] The game grid laid on a crisp sheet's own pixel edges: no game pixel straddles two of the sheet's.
+- [x] A face the sheet has whole stays whole at game size: the size of the sheet's own pixels is read, each grid line
+  follows the model's uneven blocks, and still feet stand on the first pose's. On seven generated sheets of three
+  characters the face's pixels off the drawing went from 1369 to 678 (`tests/whole_faces.py`).
 - [ ] Name a big step a loop takes in one frame (a generated idle crouching 7 px over 4 frames and rising in one):
   motion, judged by playing it, so a warning at most.
 - [x] Close the outline's gaps (`--gaps`, on every frame, asked for).
@@ -207,7 +212,7 @@ pixel-identical.
 - [x] A prompt guide for image models that keeps the losses down from the start: `sheet_prompt.py` and
   `PROMPTS.md`. The drawing enlarged in cell 1 of the sheet asked for, the marks named, eyes and mouth of whole
   pixels, a key colour the figure does not lean to. On 12 generated idles of three characters the kept marks lost before
-  the repair went from 68 to 14 and the design held on every pose (asked plainly, it was redrawn on all of them);
+  the repair went from 98 to 17 (0.1.42) and the design held on every pose (asked plainly, it was redrawn on all of them);
   a painted wizard's 2 px mouth is lost as often either way.
 - [ ] A design redrawn on every pose loses nothing between frames, so `keep` is silent (two plain fighter sheets
   checked with 0 faults and a purple cap for a red headband): `fix_sheet.py` runs no drift reading against the

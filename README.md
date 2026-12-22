@@ -14,7 +14,7 @@
 <p align="center">
   <a href="https://github.com/Limberpix/frames/actions/workflows/selftest.yml"><img src="https://img.shields.io/github/actions/workflow/status/Limberpix/frames/selftest.yml?branch=main&style=flat-square&label=selftest" alt="selftest"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="License: MIT"></a>
-  <img src="https://img.shields.io/badge/version-0.1.42-informational?style=flat-square" alt="Version 0.1.42">
+  <img src="https://img.shields.io/badge/version-0.1.43-informational?style=flat-square" alt="Version 0.1.43">
   <img src="https://img.shields.io/badge/python-3.11%2B-3776ab?style=flat-square&logo=python&logoColor=white" alt="Python 3.11+">
   <img src="https://img.shields.io/badge/NumPy-013243?style=flat-square&logo=numpy&logoColor=white" alt="NumPy">
   <img src="https://img.shields.io/badge/Pillow-imaging-6d4aff?style=flat-square" alt="Pillow">
@@ -82,7 +82,7 @@ Ready to run on five generated sheets: [examples/generated](examples/README.md#a
 
 **The sheet not drawn yet?** `sheet_prompt.py drawing.png --who ... --motion ... --keep ...` writes what to give the
 image model: the sheet with the drawing already in cell 1, and a prompt that names what must stay. On 12 generated
-idles the marks lost before the repair went from 68 to 14, and the design held on every pose:
+idles the marks lost before the repair went from 98 to 17, and the design held on every pose:
 [PROMPTS.md](skills/pixel-anim-check/PROMPTS.md).
 
 ## 🧩 Two skills
