@@ -6,6 +6,13 @@ Versions are numbered major.minor.patch, and every update to main raises it: an 
 `python tools/version.py bump patch` before the commit. Claude Code gives installed users a new copy only when the
 version in `.claude-plugin/plugin.json` changes: commits pushed without it never reach them.
 
+## [0.1.44] - 2026-12-22
+
+### Changed
+- CI lets one advisory through by its id, GHSA-rr9w-vmjp-9cg9: Pillow's ImageMath can crash on a crafted TIFF, no
+  release fixes it yet, and no script here uses ImageMath. Any other record still stops CI, and so does this one
+  once a fixed release is listed.
+
 ## [0.1.43] - 2026-12-22
 
 ### Changed

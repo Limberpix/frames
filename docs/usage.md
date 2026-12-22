@@ -34,7 +34,8 @@ Every command here runs from the repo root, and each is one line, so it pastes i
 - Python 3.11 or newer, NumPy 1.24.3 or newer, and Pillow 13.0.0 or newer. Install with
   `python -m pip install -r requirements.txt`.
 - CI tests the exact dependency minimums with Python 3.11 and resolves current compatible releases with Python 3.12
-  on Ubuntu and Windows. It checks the installed NumPy and Pillow releases against PyPI advisories.
+  on Ubuntu and Windows. It checks the installed NumPy and Pillow releases against PyPI advisories; one
+  let through is named in the workflow with its reason, and only until a release fixes it.
 - Claude Code or Codex, if you want an agent to use the skills. The scripts also run on their own.
 
 Both skills work with any engine or art tool: they read and write plain PNGs and GIFs.

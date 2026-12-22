@@ -53,14 +53,23 @@ jobs:
           from json import load
           from urllib.request import urlopen
 
+          # Records let through by their id, each with why. One holds only while no release fixes it: once PyPI
+          # lists a fixed version it fails here again, to raise the requirement and take the record off this list.
+          accepted = {
+              "GHSA-rr9w-vmjp-9cg9": "Pillow's ImageMath can crash on a crafted TIFF; no script here uses ImageMath",
+          }
           found = []
           for package in ("numpy", "Pillow"):
               installed = version(package)
               with urlopen(f"https://pypi.org/pypi/{package}/{installed}/json", timeout=30) as response:
                   records = load(response)["vulnerabilities"]
-              active = [item["id"] for item in records if not item.get("withdrawn")]
+              active = [item for item in records if not item.get("withdrawn")]
               print(f"{package} {installed}: {len(active)} active advisory record(s)")
-              found.extend(active)
+              for item in active:
+                  if item["id"] in accepted and not item.get("fixed_in"):
+                      print(f"  let through, no fixed release yet: {item['id']}: {accepted[item['id']]}")
+                  else:
+                      found.append(item["id"] + (f" (fixed in {', '.join(item['fixed_in'])})" if item.get("fixed_in") else ""))
           if found:
               raise SystemExit(", ".join(found))
           PY
