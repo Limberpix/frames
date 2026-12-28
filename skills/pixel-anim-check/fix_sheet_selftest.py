@@ -69,6 +69,29 @@ def run():
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             both = fs.main(base + ["--features", "--keep", keep])
         case("--features with --keep is a usage error", both == 2, both)
+        eye = next(f["box"] for f in found["features"] if f["name"] == "eye")
+        mouth = next(f["box"] for f in found["features"] if f["name"] == "mouth")
+        must = [t for name, b in (("eye", eye), ("mouth", mouth)) for t in (
+            "--must", f"{name}={b[1]},{b[0]},{b[3]},{b[2]}")]
+        plain = [sheet, "--ref", drawing, "--out", d, "--name", "must", "--fps", "10"]
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            code = fs.main(plain + must)
+        fixed = pac.load(os.path.join(d, "must_fixed.png"), frame=32)
+        case("--must alone, in one run: the same strip, checked clean", code == 0 and fixed == truth,
+             (code, [k for k in range(N) if fixed[k] != truth[k]], out.getvalue()[-400:]))
+        case("  and it says how each one moves", any(x.startswith("  mouth: down +0 ") for x in out.getvalue(
+            ).splitlines()), out.getvalue())
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            code = fs.main(plain + must + ["--leave", "mouth@2"])
+        fixed = pac.load(os.path.join(d, "must_fixed.png"), frame=32)
+        case("--leave keeps the sheet's own drawing on its frames", code == 0 and [
+            k for k in range(N) if fixed[k] != truth[k]] == [2], (code, [k for k in range(N) if fixed[k] != truth[k]]))
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            bad = [fs.main(plain + extra) for extra in (["--must", "eye=3,4"], ["--leave", "eye@2"], must + [
+                "--leave", "nose"], must + ["--leave", "eye@99"], must + ["--features"], must + ["--keep", keep],
+                must + must[:2], ["--must", "eye=1,1,90,90"])]
+        case("a box, a name or a frame that is not there is a usage error", bad == [2] * 8, bad)
         own = os.path.join(d, "face_features.json")          # the quick start: the list --features wrote, edited in
         with open(own, "w", encoding="utf-8") as fh:         # place and given back with the same --out and --name
             json.dump(found, fh)

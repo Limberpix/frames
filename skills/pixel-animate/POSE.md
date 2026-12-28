@@ -6,7 +6,7 @@ arm or a turning head. If a turn needs the hidden side of a part, supply overlap
 
 ## From a drawing
 
-Give `body_parts.py` a drawing and bones as in [SKILL.md](SKILL.md). Check the overlay and the named joints.
+Give `body_parts.py` a drawing and bones as in [RIG.md](RIG.md#cut-the-drawing). Check the overlay and the named joints.
 Use the same drawing with its cut manifest.
 
 ```sh

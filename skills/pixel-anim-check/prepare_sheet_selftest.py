@@ -119,6 +119,24 @@ def run():
     out, _ = ps.prepare(_sheet(frames, soft=True), ref)
     case("a soft sheet with a green fringe comes back nearly whole (95 %)", _same(out, truth) >= 0.95,
          _same(out, truth))
+    blue = (0, 69, 253)                                   # another screen, a colour the drawing has nothing near
+    out, _ = ps.prepare(_sheet(frames, soft=True, ground=blue), ref)
+    whole = _same(out, truth)
+    case("a soft sheet on a blue screen comes back nearly whole (95 %)", whole >= 0.95, whole)
+    ringed, closed = [[list(r) for r in f] for f in frames], []
+    for k, f in enumerate(ringed):                        # a ring at the side whose hole swings with it, off its place
+        dx = 3 if k % 2 else 0                            # on the drawing: the screen seen through it is a gap
+        for y in range(33, 40):
+            for x in range(1 + dx, 8 + dx):
+                rim = y in (33, 39) or x in (1 + dx, 7 + dx)
+                f[y][x] = st.INK if rim else None
+        closed.append([(y, x) for y in range(34, 39) for x in range(2 + dx, 7 + dx)])
+    out, _ = ps.prepare(_sheet(ringed, ground=blue), _rgba(ringed[0]))
+    filled = [k for k in range(N) if any(out[k][y, x, 3] for y, x in closed[k])]
+    case("a screen seen through a ring that swings is a gap", not filled, filled)
+    drawn = np.unique(_rgba(frames[0])[..., :3].reshape(-1, 3), axis=0)
+    case("a dark ground, or one the drawing's colours come near, is no screen", not ps._screen((47, 54, 73), drawn)
+         and not ps._screen((0, 69, 253), np.array([[20, 80, 220]])) and ps._screen(blue, drawn), drawn)
     air, _ = ps._air(_sheet(frames, spark=True))
     case("a spark alone in a gap makes no cell of its own", len(ps.cells(air)) == 10, len(ps.cells(air)))
 
@@ -144,6 +162,15 @@ def run():
     case("a pose its anchor put off is set back onto the first", _same(out[:, body], truth[:, body]) == 1.0
          and [c["steady"] for c in log["cells"]][3] != 0, ([c["steady"] for c in log["cells"]],
                                                             _same(out[:, body], truth[:, body])))
+
+    stood = np.zeros((30, 60, 4), np.uint8)              # two shoes, and the same two 6 px off under straight knees
+    stood[27:30, 20:28] = stood[27:30, 40:48] = 255
+    far, step = np.roll(stood, -6, 1), stood.copy()
+    step[27:30, 40:48] = 0
+    step[27:30, 32:40] = 255
+    case("the same soles are found 6 px off, and a step is no slide",
+         ps._planted(far, stood) == 6 and ps._planted(step, stood) is None,
+         (ps._planted(far, stood), ps._planted(step, stood)))
 
     top = min(y for y, r in enumerate(frames[0]) if any(v is not None for v in r))
     tall = [[list(r) for r in f] for f in frames]

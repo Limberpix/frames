@@ -96,17 +96,16 @@ You do not need the commands. Ask for the work, for example "animate this fox's 
 "check walk.png before I put it in the game". Claude loads the right skill, runs the scripts and looks at the
 pictures they write.
 
-- **pixel-animate** cuts a drawing into parts and poses them from keyframes with `pose.py`. It covers how to plan
-  loops and how to shrink a large reference on one fixed grid.
-  It also sets out the motion principles that read in pixels: whole-pixel steps, holds against crawl, the moving
-  hold, lift without ticks, wings, legs, snakes, heads, chains and seams. A section covers sprite sheets with few
-  drawings (hand-drawn or AI-made), and every loop ends with pixel-anim-check. Claude uses it when you ask it to make
+- **pixel-animate** cuts a drawing into layers and moves them by whole pixels, with `pose.py` or a script of its own.
+  Its page is short: what makes a loop feel alive, and what keeps the drawing whole. The detail sits beside it, read
+  when needed: `RIG.md` (cutting, posing, shrinking a large reference on one fixed grid) and `MOTION.md` (holds, wings,
+  legs, snakes, heads, chains, seams, attacks). Claude uses it when you ask it to make
   or remake a sprite animation, to choose how a creature attacks, or when you say an animation looks stiff, broken,
   or unlike its drawing. The method itself is in [`skills/pixel-animate/SKILL.md`](../skills/pixel-animate/SKILL.md).
-- **pixel-anim-check** runs `pixel_anim_check.py` on every loop of a creature and reports faults by name. It also
-  prints two read-outs, the per-step change list and the eye's row track, and writes a contact sheet and a GIF. The
-  skill then has Claude inspect them by eye for what numbers cannot see: likeness, seams, life in every part, and
-  rhythm. Claude uses it whenever a sprite animation is made or changed, and before one is shown to anyone. The
+- **pixel-anim-check** starts from Claude's own look at the sheet beside the drawing. It then picks a way: rebuild
+  every frame from the drawing with the sheet as the motion to follow, repair the sheet with `fix_sheet.py`, or ask the
+  model again. For any other loop it runs `pixel_anim_check.py`, which reports faults by name and writes a contact
+  sheet and a GIF. `SHEETS.md` and `CHECKS.md` hold the detail. Claude uses it whenever a sprite animation is made or changed, and before one is shown to anyone. The
   steps are in [`skills/pixel-anim-check/SKILL.md`](../skills/pixel-anim-check/SKILL.md).
 
 ## In Codex
@@ -165,7 +164,7 @@ cut into whole frames).
 | `--parts LOOP=PATH` | a part strip for that loop (the same frames, each rig part one flat colour): per-part volume and lag are judged on it |
 | `--squash #hex,...` | part colours whose area changes on purpose (wings, a squashed body) |
 | `--palette PATH` | the approved drawing: every frame must keep to its colours |
-| `--ref PATH` | the approved drawing at game size: the idle's nearest pose must match it |
+| `--ref PATH` | the approved drawing at game size: the idle's nearest pose must match it, and `outline` lets a frame leave open up to one and a half times what the drawing itself does (its style, not a fault) |
 | `--glow #hex,...` | colours shown in some frames on purpose (glow steps, glints, blink lids) |
 | `--mark #hex,...` | small defining marks (a gem, a lamp): on every frame, never jumping 2 px in one frame |
 | `--sheet LOOP` | that loop was drawn as a sheet or by AI: a part switched off for one cell is looked for |
@@ -210,7 +209,7 @@ first frame shows several. An `eye` fault is the eye missing on a frame, or in t
 jumping out of its head's box in one frame (a cell mirrored or off its anchor, or the eye lost while its colour
 shows elsewhere); in other loops that jump is a warning.
 Each fault, with its usual cause and fix, is
-in the table in [`skills/pixel-anim-check/SKILL.md`](../skills/pixel-anim-check/SKILL.md#2-what-each-fault-means-and-the-usual-fix).
+in the table in [`skills/pixel-anim-check/CHECKS.md`](../skills/pixel-anim-check/CHECKS.md#faults).
 
 ### Example runs
 
@@ -432,7 +431,22 @@ whole or keyed, never blended into the key.
 The two tools below and the check in one command, for a sheet an image model drew:
 
 ```sh
-python skills/pixel-anim-check/fix_sheet.py sheet.png --ref drawing.png --features --out out --name idle
+python skills/pixel-anim-check/fix_sheet.py sheet.png --ref drawing.png --must "left eye=17,11,20,15" --must "mouth=20,18,22,18" --fps 8 --out out --name idle
+```
+
+| Option | Meaning |
+|---|---|
+| `--must "NAME=X0,Y0,X1,Y1"` | what every frame has to show, as a box on the drawing in its own pixels (column, row; both corners inside). Repeat it for each eye, the mouth, each hand. Any size and colour, inside the figure too |
+| `--leave "NAME@K,K"` | keep the sheet's own drawing of it on those frames (0-based): a blink, a hand turned on purpose. Without `@`, on every frame |
+
+The run writes the list it used (`<name>_keep.json`) and its picture (`<name>_features.png`), and prints how each named
+part moves, in whole pixels against frame 0: the motion to follow when the frames are built anew from the drawing. How a
+named part is followed, copied and placed: [SHEETS.md](../skills/pixel-anim-check/SHEETS.md#what-must-stay).
+
+The other way is a list of candidates read off the drawing, confirmed and given back:
+
+```sh
+python skills/pixel-anim-check/fix_sheet.py sheet.png --ref drawing.png --features --eye "#495d89" --out out --name idle
 python skills/pixel-anim-check/fix_sheet.py sheet.png --ref drawing.png --keep out/idle_features.json --fps 8 --out out --name idle
 ```
 
@@ -460,7 +474,9 @@ python skills/pixel-anim-check/prepare_sheet.py sheet.png --ref drawing.png [--g
 ```
 
 1. **Background:** transparency, or the corners' colour within six times the corners' own spread of it (summed
-   over the channels; 24 at least, 90 at most), a green key's greenish fringe, and a ground shadow under the feet.
+   over the channels; 24 at least, 90 at most), the fringe of a screen (a green key, or another vivid colour
+   at least 90 off every colour of the drawing), and a ground shadow under the feet. A screen seen through a closed
+   shape (a lantern's handle) is always a gap.
 2. **Cells:** `--grid CxR`, or found from the empty rows and columns between poses (gaps of 0.5 % of the sheet; a
    spark alone in a gap joins its nearest pose).
 3. **One scale:** the size of the sheet's own pixels, when the poses' edges agree on one of 3 px or more within
@@ -551,7 +567,7 @@ python skills/pixel-animate/body_parts.py --selftest
   A bone is 1 to 4 points. A `null` in a bone starts a new piece: use it for a part seen in pieces (a staff above
   and below the hand, a cape on both sides of the legs). Each piece is 1 to 4 points. `examples/marks.json` is a
   working landmarks file for `examples/figure.png` and uses both. The file's format and how to place bones are in
-  [the skill, section 1b](../skills/pixel-animate/SKILL.md#1b-map-the-body-first-body_partspy-landmarks-by-eye-edges-by-measure).
+  [RIG.md](../skills/pixel-animate/RIG.md#cut-the-drawing).
 - The cut follows the drawing's own ink lines and colour edges. It writes `<name>_parts.png` (an overlay of the
   parts), `<name>_patches.png`, `<name>_parts.json` (per part: kind, parent, pivot, area share, bounding box and
   label) and `<name>_labels.png`. Cut the original drawing wherever the label image equals the part's JSON `label`
@@ -617,7 +633,7 @@ person with a staff and a cape as `serpent or worm`: a wrong plan, which is the 
 ### shrink.py
 
 Brings one frame posed at a large reference's resolution down to game size. Use it on the painted-reference path
-(pixel-animate section 2, step 5); a drawing already at game size is posed at that size and never shrunk.
+([RIG.md](../skills/pixel-animate/RIG.md#a-large-painted-drawing)); a drawing already at game size is posed at that size and never shrunk.
 
 ```
 python skills/pixel-animate/shrink.py REF.png --size W,H --colours N [--out DIR] [--name NAME]
@@ -685,7 +701,7 @@ the palette's order.
 - **One 4-frame hold among twos is not caught.** A lost update is seen only at the loop's seam (`seam`) or where the
   usual hold is 3 or more (`choppy`), and the measure tried (how far the motion carries through a hold) read an accepted
   flier idle's turns as worse than broken loops: check the rig's pose list for two identical ticks outside a turn
-  (pixel-animate, section 5) and look for the stall in the GIF.
+  and look for the stall in the GIF.
 - **A bob drawn upside down (the body up while the legs are spread) is not caught.** With part strips (each leg part's
   centre against the body part's top row) the clean walks read +0.53 (the selftest walker), -0.03 (the lizard) and -0.24
   (the beast) against -0.71 for the walker turned upside down, and without them (the lower band's width) +0.71, +1.0 and

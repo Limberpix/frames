@@ -693,6 +693,7 @@ def walk_tempo():
             ("6 poses at 200, 180, 180 ms", held(walk(6), [10, 9, 9, 10, 9, 9]), 50, {}, False),
             ("4 drawings held 6 frames (5 a second)", few, 30, {}, True),
             ("4 poses at 280 ms", slow, 100, {}, True),
+            ("a new pose on every frame of the 4 fps asked for", walk(8), 4, {}, False),
             ("4 poses at 280 ms, --min-rate 3", slow, 100, {"min_rate": 3}, False),
             ("4 drawings held 6 frames, --min-rate 3", few, 30, {"min_rate": 3}, False)):
         got = [x for x in pac.cadence({"move": frames}, Spec(fps=fps, **kw)) if x.startswith("choppy:")]
@@ -1470,7 +1471,7 @@ def keep_parts():
     out, log = rs.repair(cut, Spec(**spec, keep=found))
     case("and drawn back whole", not [x for x in pac.check({"idle": out}, Spec(**spec, keep=found))
                                       if x.startswith("keep:")], log["repairs"])
-    return ok & keep_accessory() & keep_band() & keep_pieces() & keep_swaying() & keep_walking()
+    return ok & keep_named() & keep_accessory() & keep_band() & keep_pieces() & keep_swaying() & keep_walking()
 
 
 KNOT = "#c8403a"
@@ -1554,6 +1555,85 @@ def band_frame(band=KNOT):
     return g
 
 
+def keep_named():
+    """What must stay named by eye, a box on the drawing (named_part): a mouth in the eye's own dark, one eye and a hand
+    resting on the robe, which the drawing's own reading either took for something that may blink or did not list at
+    all. Each erased on its own poses is named there and nowhere else, and drawn back; `leave` lets a pose keep its own
+    drawing of one; one lost on most poses is drawn from the drawing on every pose, so it does not flicker."""
+    ok = True
+
+    def case(name, cond, got):
+        nonlocal ok
+        print(f"keep     {name:52s} {'ok' if cond else 'WRONG'}" + ("" if cond else f"  ({got})"))
+        ok &= bool(cond)
+
+    n, hand = 8, {(y, x) for y in range(27, 31) for x in range(13, 18)}
+
+    def pose(k, lose=()):
+        bob = 1 if (k * 4 // n) % 2 else 0
+        g = [[None] * 32 for _ in range(44)]
+        _disc(g, 16, 31, 9, 11, ROBE)
+        _disc(g, 16, 13 + bob, 7, 7, SKIN)
+        if "hand" not in lose:
+            for y, x in hand:
+                g[y][x] = SKIN
+        for name, x in (("left eye", 13), ("right eye", 19)):
+            for y in (11, 12):
+                g[y + bob][x] = SKIN if name in lose else EYE
+        if "mouth" not in lose:
+            for x in (15, 16, 17):
+                g[16 + bob][x] = EYE
+        return _outline(g)
+
+    ref, truth = pose(0), [pose(k) for k in range(n)]
+    boxes = {"left eye": (11, 13, 12, 13), "right eye": (11, 19, 12, 19), "mouth": (16, 15, 16, 17),
+             "hand": (27, 13, 30, 17)}
+
+    def listed(leave=()):
+        feats = [pac.named_part(ref, name, box, i + 1) for i, (name, box) in enumerate(boxes.items())]
+        for f in feats:
+            f["leave"] = [k for name, k in leave if name == f["name"]]
+        found = pac.features(ref, Spec(fps=10, style="redrawn"))
+        return Spec(fps=10, style="redrawn", keep=pac.read_keep({**found, "features": feats}))
+
+    def named(frames, spec):
+        out = {}
+        for x in pac.kept({"idle": frames}, spec):
+            out.setdefault(x.detail["name"], set()).update(pac.fault_frames([x], {"idle": frames}).get("idle", set()))
+        return out
+
+    import repair_sheet as rs
+    case("named by eye, a loop that holds them all is clean", not named(truth, listed()), named(truth, listed()))
+    gone = {2: ("mouth",), 6: ("mouth",), 4: ("left eye",), 3: ("hand",)}
+    broken = [pose(k, gone.get(k, ())) for k in range(n)]
+    want = {"mouth": {2, 6}, "left eye": {4}, "hand": {3}}
+    case("each named where it was erased, nowhere else", named(broken, listed()) == want, named(broken, listed()))
+    out, log = rs.repair(broken, listed())
+    case("  and drawn back, pixel for pixel", out == truth, [k for k in range(n) if out[k] != truth[k]])
+    left = listed([("left eye", 4), ("hand", 3)])
+    case("the poses left on purpose are not named", named(broken, left) == {"mouth": {2, 6}}, named(broken, left))
+    most = [pose(k, () if k == 5 else ("hand",)) for k in range(n)]
+    out, log = rs.repair(most, listed())
+    case("lost on most poses: from the drawing on every pose", out == truth and {r["donor"] for r in log[
+        "repairs"]} == {"drawing"}, [(r["frame"], r["donor"]) for r in log["repairs"]])
+    refused = []
+    for box in ((11, 13, 12, 40), (0, 0, 1, 1)):
+        try:
+            pac.named_part(ref, "x", box, 1)
+        except ValueError as e:
+            refused.append(str(e))
+    case("a box off the drawing or on air is refused", len(refused) == 2, refused)
+    bare = [[list(r) for r in f] for f in truth]          # an edge the drawing itself leaves open is its style
+    for f in bare:
+        for y in range(20, 40):
+            row = [x for x in range(32) if f[y][x] is not None]
+            f[y][row[0]] = ROBE if row else None
+    plain, own = ([x for x in pac.check({"idle": bare}, Spec(fps=10, ink={INK}, ref=r)) if x.startswith("outline")]
+                  for r in (None, bare[0]))
+    case("an outline the drawing leaves open itself is no fault", len(plain) == n and not own, (len(plain), own))
+    return ok
+
+
 def keep_band():
     """A band across the head (_bands): no mark and no part, kept as a band beside the face, named when redrawn in
     the hair's or the face's colour (a red headband redrawn in the skin under it is under KEEP_COLOUR off it), passed
@@ -1594,7 +1674,7 @@ def keep_band():
         half[11][x] = KNOT
     capped = [[list(r) for r in (half if k == 0 else band_frame(BAND_HAIR))] for k in range(n)]
     out, log = rs.repair(capped, Spec(**spec, keep=found))
-    case("lost on all poses but one with half of it: drawn from the drawing", out[1:] == frames[1:] and out[0] == half
+    case("no pose holds it whole: drawn from the drawing on every one", out == frames
          and {r["donor"] for r in log["repairs"]} == {"drawing"}, (log["repairs"][:2], log["skipped"][:2]))
     return ok
 

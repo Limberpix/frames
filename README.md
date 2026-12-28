@@ -14,7 +14,7 @@
 <p align="center">
   <a href="https://github.com/Limberpix/frames/actions/workflows/selftest.yml"><img src="https://img.shields.io/github/actions/workflow/status/Limberpix/frames/selftest.yml?branch=main&style=flat-square&label=selftest" alt="selftest"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="License: MIT"></a>
-  <img src="https://img.shields.io/badge/version-0.1.44-informational?style=flat-square" alt="Version 0.1.44">
+  <img src="https://img.shields.io/badge/version-0.1.45-informational?style=flat-square" alt="Version 0.1.45">
   <img src="https://img.shields.io/badge/python-3.11%2B-3776ab?style=flat-square&logo=python&logoColor=white" alt="Python 3.11+">
   <img src="https://img.shields.io/badge/NumPy-013243?style=flat-square&logo=numpy&logoColor=white" alt="NumPy">
   <img src="https://img.shields.io/badge/Pillow-imaging-6d4aff?style=flat-square" alt="Pillow">
@@ -55,8 +55,8 @@ in another. Limberpix Frames finds those losses and draws them back from the fra
 <table>
   <tr>
     <td align="center" width="25%"><h3>1 · Prepare</h3>Key out the ground, split the poses, bring each onto the drawing's pixel grid</td>
-    <td align="center" width="25%"><h3>2 · Keep list</h3>Propose what must stay (the face first) for you to confirm</td>
-    <td align="center" width="25%"><h3>3 · Find</h3>Name every frame that drops a kept mark, or slides its feet</td>
+    <td align="center" width="25%"><h3>2 · What must stay</h3>Name it on the drawing: each eye, the mouth, each hand</td>
+    <td align="center" width="25%"><h3>3 · Find</h3>Name every frame that lost one, and measure how each part moves</td>
     <td align="center" width="25%"><h3>4 · Repair</h3>Draw it back from the nearest frame that has it; the rest stay pixel for pixel</td>
   </tr>
 </table>
@@ -66,14 +66,14 @@ in another. Limberpix Frames finds those losses and draws them back from the fra
 ```sh
 python -m pip install -r requirements.txt
 
-# 1. what must stay: the face's marks come kept; confirm them on out/idle_features.png
-python skills/pixel-anim-check/fix_sheet.py sheet.png --ref drawing.png \
-    --features --eye "#495d89" --out out --name idle
-
-# 2. prepare, repair and check: a fixed strip, and out/idle_before_after.gif to play
-python skills/pixel-anim-check/fix_sheet.py sheet.png --ref drawing.png \
-    --keep out/idle_features.json --fps 8 --out out --name idle
+# prepare, find, repair and check: a fixed strip, and out/idle_before_after.gif to play
+python skills/pixel-anim-check/fix_sheet.py sheet.png --ref drawing.png --fps 8 --out out --name idle \
+    --must "left eye=17,11,20,15" --must "right eye=23,11,25,15" --must "mouth=20,18,22,18" --must "hand=6,37,10,43"
 ```
+
+Each `--must` is a box on the drawing, in its own pixels: left, top, right, bottom. In Claude Code or Codex the agent
+finds the boxes itself, and for a small idle it may build every frame from the drawing instead, with the sheet as the
+motion to follow: nothing is redrawn, so nothing is lost.
 
 > [!TIP]
 > Play the GIF before using the strip. The check names what is missing; whoever plays the loop judges the motion.
@@ -108,7 +108,7 @@ idle, a move and an attack.
   <img src="docs/img/gallery/workflow.gif" width="100%" alt="The wolf's drawing and rig at rest, then the same rig moving in sync with the finished walk, then a walk frame shifted sideways and the check naming it">
 </p>
 
-**Scripts:** `body_parts.py` · [`pose.py`](skills/pixel-animate/POSE.md) · `shrink.py` · `creature_map.py`<br>
+**Scripts:** `body_parts.py` · [`pose.py`](skills/pixel-animate/POSE.md) · `shrink.py`<br>
 **Ask:** *"Animate this fox's idle and walk from fox.png"*
 
 <details>
@@ -128,7 +128,7 @@ How the body moves (a frozen head, a walk that never rises, shallow beats, the t
 face, and the warnings beside them) is the motion profile: it runs only with `--motion`, as pixel-animate runs it
 on loops posed from one drawing. A generated sheet's motion is the model's, judged by playing it.
 
-Every fault, what it means and its usual fix: [pixel-anim-check/SKILL.md](skills/pixel-anim-check/SKILL.md).
+Every fault, what it means and its usual fix: [CHECKS.md](skills/pixel-anim-check/CHECKS.md).
 
 </details>
 

@@ -1,4 +1,4 @@
 interface:
   display_name: "Pixel Animate"
-  short_description: "Animate a pixel-art creature from one drawing"
-  default_prompt: "Use $pixel-animate to animate this creature's idle and walk from its approved drawing."
+  short_description: "Animate a pixel-art character from one drawing"
+  default_prompt: "Use $pixel-animate to animate this character's idle from its approved drawing."

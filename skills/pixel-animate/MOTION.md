@@ -14,16 +14,17 @@ own choice, from its showcase, judged by one person.
   7 to 8), and everything else follows the torso's motion. Published walk cycles redraw the whole figure every pose.
   That no small part may step alone on a still body is this repo's generalisation, from its showcase (one person's
   judgment); published sprites do not all follow it: hair shifting on 2 of an idle's frames, leaves tipping one
-  after another, a still idle. Here a free tip may finish the body's move a pose late; a part stepping on a beat of
-  its own on a still body is the click to avoid.
+  after another, a still idle. Here loose things finish the body's move a pose or two late; a joined part stepping on
+  a beat of its own on a still body is the click to avoid.
   A working example of this idle: `examples/fighter/fighter.py` (the repo's fighter, clean under pixel-anim-check).
 - **Further from the body, more pixels a pose** (the same idle): head and torso 1 px a step, shoulders and elbows 2,
   the inner fist 4.
 - **Parts joined by a seam move together at 1-px steps** (this repo's showcase, one person's judgment; hand-drawn
   sprites redraw limbs each pose and rarely join cut parts). A cut layer moved a pixel off the layer it joins
   shows the cut: a head off its neck, a neck off the chest it lies over, a back lifted alone under a neck carried
-  whole (the torso splits). Move overlapping layers as one piece, and give the lag to a free tip (a tail's end, a
-  hanging foot), never more than a pixel off its parent a pose; further, a hanging tail's rows stretch.
+  whole (the torso splits). Move overlapping layers as one piece, and give the lag to what is loose (hair, cloth, a
+  lantern, a tail's end, a hanging foot). A tail or a foot stays within a pixel of its parent a pose; further, its
+  rows stretch.
 - **Ease with timing and with step size.** The same idle holds frames 1-4 100 ms and frames 5-8 50 ms (here 3
   frames and 2). Equal idle frames read as robotic, so published idles hold the extremes longer (200, 200, 400 ms).
   A bob is a triangle wave, not a sine: a run's head down 1, down 1, up 2 a step; a walk's head 0, 0, -2, -1.
@@ -48,7 +49,7 @@ own choice, from its showcase, judged by one person.
   means interior detail moving inside a still outline, never a shape shifted by a fraction.
 - **Build on a flat-colour dummy first**, legs, arms, head, then the overall bob, the outline last; detail that
   flickers in motion reads as noise.
-  The part strip of SKILL.md section 2, step 6, is that dummy.
+  The part strip of [RIG.md](RIG.md#the-rig) is that dummy.
 
 ### 3.1 Whole pixels and sub-pixel motion
 
@@ -304,7 +305,8 @@ own choice, from its showcase, judged by one person.
   growing toward the tip. Lag 0 moves the chain as a board; a lag over a quarter loop detaches it. A tail catches
   up in about 0.3 s. This is for links that move several pixels (a tail's swing, a wing); a 1-px rise is carried
   by the parts joined by seams together, and only a free tip lags it.
-- **One pose of lag is enough** at sprite scale, and it may be one-sided. A published plumed knight drops its plume
+- **One pose of lag is enough for a joined chain** at sprite scale (cloth and hanging things take one or two), and it
+  may be one-sided. A published plumed knight drops its plume
   with the body, on the same poses, and lifts it a pose (its top) and two (its tip) after the body has risen. The
   other way round, a free tip coming down a pose late and rising with the body, is this repo's preference. A tail
   base may take the hip's 0, +1, +2, +1 as 0, +1, +1, 0, a pose late and damped: also this repo's preference; a
@@ -396,7 +398,7 @@ An action is a gesture, not a cycle. Its timing has its own rules; everything el
   - Too much anticipation reads as input lag, too much recovery as stickiness; a fully realistic pose looks stiff,
     so stretch the limbs a little at their farthest.
   - The check lets a declared action hold these two keys, each within 13 frames at 30 fps. Its `counter`, `strike`
-    and `recover` warnings ask for the multi-pose pattern above and may show here (pixel-anim-check's SKILL.md says
+    and `recover` warnings ask for the multi-pose pattern above and may show here (pixel-anim-check's CHECKS.md says
     when).
 - **Which to choose:** a quick attack the player triggers takes the few-frame pattern (it answers the button at
   once); a heavy creature's attack that plays by itself, where the telegraph is the point, takes the multi-pose

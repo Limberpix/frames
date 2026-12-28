@@ -9,11 +9,11 @@ frames on the approved drawing's own pixel grid, ready for pixel_anim_check.py a
 SHEET is the generated image. DRAWING is the approved character at game size (transparent background): every
 frame comes out at its size, with the figure on its box.
 1. Background: transparency when the sheet has it; else the colour of its four corners, every pixel within six
-   times the corners' own spread of it (summed over the channels; 24 at least, 90 at most), and on a green key its
-   greenish fringe too, and a ground shadow under the feet (the ground's colour darkened, in the figure's lowest
+   times the corners' own spread of it (summed over the channels; 24 at least, 90 at most), and on a screen (a green
+   key, or another vivid colour the drawing has nothing near) its fringe too, and a ground shadow under the feet (the ground's colour darkened, in the figure's lowest
    quarter); in each cell, only what reaches the cell's edge, or a pocket the figure closes in all round of the
    ground's own colour (a gap); a pocket of another colour (an eye drawn near the ground's) is the figure's, and
-   on a ground that is not a green key so is one of its colour that falls on the drawing's figure (dark trousers).
+   on a ground that is no screen so is one of its colour that falls on the drawing's figure (dark trousers).
 2. Cells: --grid CxR splits the sheet evenly (C columns, R rows, read row by row). Without it the grid is found:
    bands of rows with figure pixels split by empty rows, each band's columns by empty columns (gaps of 0.5 % of the
    sheet's side), a run under a quarter of the median (a spark alone in a gap) joined to its nearest. Give --grid
@@ -36,8 +36,8 @@ frame comes out at its size, with the figure on its box.
    straddles two of its pixels (a generated blob's outline came out doubled and its feet broken), and where step 3 found
    the size of its pixels each line follows them, up to 0.6 of a game pixel (a model's blocks are uneven): on seven
    generated sheets of three characters the face's pixels off the drawing went from 1369 to 678. Then each pose is set
-   up to 4 px sideways ("steady" in the log): its soles onto the first pose's when they are the same (a dragon's
-   swaying tail moved the anchor, and its still feet slid 2 px), else the whole of it where that makes them a tenth more
+   sideways ("steady" in the log): up to 12 px, its soles onto the first pose's when they are the same (a dragon's
+   swaying tail moved the anchor, and its still feet slid 2 px), else up to 4 px, where that makes them a tenth more
    alike: a generated blob's poses sat 1-2 px either side and it slid from side to side, and a generated wizard's feet
    slid 2.5-4.5 px over four frames.
 5. Down to the drawing's grid by vote, never an average: every sheet pixel is snapped to one palette first; a game
@@ -80,6 +80,12 @@ STEADY, STEADY_GAIN = 4, 0.1                              # a pose is set this f
                                                           # makes them this much more alike
 SOLES, SOLES_SAME = 3, 0.85                               # the lowest rows a pose stands on, and how much of them it
                                                           # must share with the first pose's to be set down on them
+SOLES_FAR = 12                                            # how far (px): the same soles are the same place, however far
+                                                          # off the anchor lay
+SCREEN_VIVID, SCREEN_OFF = 120, 90                        # a screen's colour: its channels this far apart, and
+                                                          # this far (summed channels) from every colour of the drawing
+FRINGE_VIVID, FRINGE_HUE = 60, 0.94                       # its fringe: channels this far apart, its hue this near
+                                                          # (the cosine between the two colours less their greys)
 POCKET_DRAWN = 0.6                                        # a pocket this much on the drawing's figure is the figure
 POCKET_GROUND = 0.3                                       # a closed-in pocket this much the ground's colour is a gap
 SHADOW_LEAST = 0.01                                       # and this share of the figure at least (the boy's: 6.7 %; a
@@ -89,12 +95,12 @@ TWO_WIDE = 1.75                                           # a cell this many tim
 ACCENTS = 16                                              # tones cut from the sheet's vivid pixels alone
 
 
-def _air(sheet):
+def _air(sheet, own=None):
     """(air mask, how it was read): transparency, or the corners' colour and its fringe: pixels within KEY_SPREAD
     times the corners' own spread of it (their 99th percentile, summed channels), between KEY_LEAST and KEY_TOL. A
     flat dark background asks a tight reach: an image model drew an idle with a #1c1f2b outline on a #2f3649 ground,
     72 apart, and a fixed 90 keyed the outline out with the ground; a noisy green screen (a generated sheet's corners
-    spread about 21) keeps 90."""
+    spread about 21) keeps 90. own: the drawing's colours, by which another screen's fringe is told (_fringe)."""
     alpha = sheet[..., 3]
     if (alpha < 128).mean() > 0.05:
         return alpha < 128, "transparency"
@@ -104,15 +110,46 @@ def _air(sheet):
     key = np.median(corners, 0)
     spread = float(np.percentile(np.abs(corners - key).sum(-1), 99))
     air = np.abs(rgb - key).sum(-1) < min(KEY_TOL, max(KEY_LEAST, KEY_SPREAD * spread))
-    if _green(key):                                       # a green key leaves a greenish fringe round the figure
-        r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
-        air |= (g > r + 40) & (g > b + 30)
+    air |= _fringe(rgb, key, own)
     return air, "the colour #%02x%02x%02x and its fringe" % tuple(int(v) for v in key)
 
 
 def _green(key):
     """A green key: green well over red and blue."""
     return key is not None and key[1] > key[0] + 60 and key[1] > key[2] + 60
+
+
+def _screen(key, own):
+    """A key colour laid down to be keyed out: green, or another vivid colour the drawing (its colours, own) has
+    nothing near. A figure is never drawn in it."""
+    if _green(key):
+        return True
+    return key is not None and own is not None and max(key) - min(key) >= SCREEN_VIVID and \
+        np.abs(own.astype(int) - np.asarray(key)).sum(-1).min() >= SCREEN_OFF
+
+
+def _fringe(rgb, key, own):
+    """The pixels of a screen's fringe, the tones between it and the figure's edge: greenish ones on a green key; on
+    another screen those of its hue, as far from every colour of the drawing as the screen has to be. A generated
+    keeper's blue ground left dark blue tones along the outline, which the drawing's palette turned to teal specks."""
+    rgb = rgb.astype(int)
+    if _green(key):
+        return (rgb[..., 1] > rgb[..., 0] + 40) & (rgb[..., 1] > rgb[..., 2] + 30)
+    out = np.zeros(rgb.shape[:2], bool)
+    if not _screen(key, own):
+        return out
+    hue = np.asarray(key, float) - np.mean(key)
+    off = rgb - rgb.mean(-1, keepdims=True)
+    size = np.sqrt((off ** 2).sum(-1))
+    out = (rgb.max(-1) - rgb.min(-1) >= FRINGE_VIVID) & \
+          (off @ hue >= FRINGE_HUE * size * np.sqrt((hue ** 2).sum()))
+    ys, xs = np.nonzero(out)
+    if len(ys):
+        tones, back = np.unique(rgb[ys, xs], axis=0, return_inverse=True)
+        far = np.concatenate([np.abs(tones[i:i + 2048, None] - own.astype(int)[None]).sum(-1).min(1) >= SCREEN_OFF
+                              for i in range(0, len(tones), 2048)])
+        out[ys, xs] = far[back.ravel()]
+    return out
 
 
 def _key(sheet):
@@ -124,7 +161,7 @@ def _key(sheet):
                                      rgb[-8:, :8].reshape(-1, 3), rgb[-8:, -8:].reshape(-1, 3)]), 0)
 
 
-def _open_air(a, rgb=None, key=None):
+def _open_air(a, rgb=None, key=None, own=None):
     """A cell's air (a bool array) less the pockets the figure closes in all round with under POCKET_GROUND of
     their pixels within KEY_LEAST of the ground's colour (summed channels): a generated boy's eye, drawn 36 off the
     ground's dark blue, was
@@ -138,8 +175,7 @@ def _open_air(a, rgb=None, key=None):
         return out
     px = rgb.astype(int)
     ground = np.abs(px - np.asarray(key)).sum(-1) <= KEY_LEAST
-    if _green(key):                                       # and a green key's fringe round a gap
-        ground |= (px[..., 1] > px[..., 0] + 40) & (px[..., 1] > px[..., 2] + 30)
+    ground |= _fringe(px, key, own)                       # and a screen's fringe round a gap
     for ys, xs in _pieces(a & ~out):
         if ground[ys, xs].mean() >= POCKET_GROUND:        # the ground itself, closed in: a gap
             out[ys, xs] = True
@@ -468,11 +504,12 @@ def _pitch(cells_, s):
 
 def prepare(sheet, ref, grid=None, colours=32, cover=0.42):
     """(frames as an (n, h, w, 4) array, log): see the module's help."""
-    air, background = _air(sheet)
+    rm = ref[..., 3] >= 128
+    own_px = np.unique(ref[rm][:, :3], axis=0) if rm.any() else None
+    air, background = _air(sheet, own_px)
     boxes = [b for b in cells(air, grid) if (~air[b[0]:b[2] + 1, b[1]:b[3] + 1]).any()]
     if len(boxes) < 2:
         raise ValueError("found fewer than 2 poses on the sheet: give --grid CxR")
-    rm = ref[..., 3] >= 128
     if not rm.any() or rm.all():
         raise ValueError("the drawing needs a transparent background and a figure")
     ry0, ry1, _, _ = _box(rm)
@@ -485,7 +522,7 @@ def prepare(sheet, ref, grid=None, colours=32, cover=0.42):
         shade = _ground_shadow(rgb_cell, cell, key)
         if (cell | shade).all():                          # all of it read as shadow (a dark smear alone in a cell):
             shade[:] = False                              # it is the figure
-        a = _open_air(cell | shade, rgb_cell, key)
+        a = _open_air(cell | shade, rgb_cell, key, own_px)
         plain = _open_air(cell | shade)                   # air without the pockets of ground colour
         if a.all():
             a = cell.copy()
@@ -513,7 +550,7 @@ def prepare(sheet, ref, grid=None, colours=32, cover=0.42):
         _, y1, _, _ = _box(~a)
         oy = (y1 + 1) - (ry1 + 1 + m) * use
         ox = (_lower_middle(~a) + 0.5) - (rmid + 0.5 + m) * use   # pixel centres on both sides
-        if key is not None and not _green(key):          # a green key is never drawn: its pockets are gaps
+        if key is not None and not _screen(key, own_px):   # a screen is never drawn: its pockets are gaps
             a = _drawn_pockets(a, plain, rm, oy, ox, use, m)
         bent = pitch is not None and not own              # on the sheet's own pixels, where they are clear
         sure = 0 if bent else GRID_SURE
@@ -558,7 +595,8 @@ def _drawn_pockets(a, plain, rm, oy, ox, s, m):
     on a drawn pixel, it is the figure, drawn in the ground's tone. A generated boy's dark trousers, 2-20 off the dark
     ground (and the drawing's nearest colour 30-61 off them, its texture as noisy as the ground's) were keyed out
     and left holes in its legs on five crouching poses; the gap between its legs falls on the drawing's air. Not on a
-    green key: no figure is drawn in it, and a generated wizard's gaps between staff and robe fell on its drawing's
+    screen (_screen): no figure is drawn in it, a lantern's handle that swung off its place on the drawing came back
+    filled with teal for the blue ground, and a generated wizard's gaps between staff and robe fell on its drawing's
     figure (laid by the feet, a 160 px robe swaying a few px) and were filled."""
     h, w = rm.shape
     for ys, xs in _pieces(a & ~plain):
@@ -606,10 +644,11 @@ def _misfit(f, g):
 
 
 def _planted(f, first):
-    """The sideways shift (px, STEADY at most) that sets a pose's soles (its SOLES lowest rows) on the first pose's, when
+    """The sideways shift (px, SOLES_FAR at most) that sets a pose's soles (its SOLES lowest rows) on the first pose's, when
     they are the same soles (SOLES_SAME of the pixels either draws there), else None: a step, a squash. The anchor
     reads the middle of the lowest quarter, and what sways there moves it: a generated dragon's feet, on the same
-    pixels of all eight cells, were slid 2 px by its tail, and the check then asked for the frames to be redrawn."""
+    pixels of all eight cells, were slid 2 px by its tail, and the check then asked for the frames to be redrawn. A generated fighter's
+    straightened knees moved it 6 px: with a reach of STEADY its feet were left 2 px off."""
     def soles(g):
         rows = np.nonzero(g[..., 3].any(1))[0]
         return g[max(0, rows[-1] + 1 - SOLES):rows[-1] + 1, :, 3] > 0 if len(rows) else None
@@ -617,7 +656,7 @@ def _planted(f, first):
     if a is None or b is None or a.shape != b.shape:
         return None
     tried = []
-    for d in range(-STEADY, STEADY + 1):
+    for d in range(-SOLES_FAR, SOLES_FAR + 1):
         moved = np.roll(a, d, 1)                          # the frames have more room than this on both sides
         tried.append((-(moved & b).sum() / (moved | b).sum(), abs(d), d))
     same, _, d = min(tried)

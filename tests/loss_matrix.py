@@ -249,7 +249,8 @@ def run_sheet(name, eye, eye_at, folder):
                                         or [set()])
                 else:
                     still = cc.keep_faults(after, fixed, f["id"])
-                t[4] += len((named & pattern) - still)
+                again = (named & pattern) - still
+                t[4] += sum(truth == "added" or cc.back(fixed[k], frames[k], where[k]) for k in again)
     return tally
 
 
@@ -291,9 +292,9 @@ PINS = {
     ("blob", "a pixel lower"): (6, 0, 0, 0),
     ("blob", "twice as wide"): (6, 0, 0, 0),
     ("blob", "half erased"): (6, 0, 0, 0),
-    ("blob", "shrunk to a third"): (6, 0, 0, 0),
+    ("blob", "shrunk to a third"): (6, 1, 0, 0),
     ("blob", "turned a quarter"): (0, 0, 0, 0),
-    ("blob", "shrunk to a pixel"): (6, 0, 0, 0),
+    ("blob", "shrunk to a pixel"): (6, 1, 0, 0),    # an eye left as a speck beside the other, open
     ("blob", "grown three times"): (3, 3, 0, 0),
 }
 

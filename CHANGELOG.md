@@ -6,6 +6,43 @@ Versions are numbered major.minor.patch, and every update to main raises it: an 
 `python tools/version.py bump patch` before the commit. Claude Code gives installed users a new copy only when the
 version in `.claude-plugin/plugin.json` changes: commits pushed without it never reach them.
 
+## [0.1.45] - 2026-12-28
+
+### Added
+- **`fix_sheet.py --must "NAME=X0,Y0,X1,Y1"`** names what every frame has to show as a box on the drawing: an eye, a
+  mouth in the outline's own dark, a hand resting on a coat, a headband. The list read off the drawing had no entry for
+  some of these. A named part is followed, placed to the pixel by the named parts beside it, and drawn from the
+  drawing on every frame when the model changed it on most of them. `--leave "NAME@K"` keeps the sheet's own drawing on
+  a frame (a real blink). On nine generated sheets, 39 parts named by eye, each erased from one pose at a time:
+  324 of 344 losses were named. On the same sheets untouched, 11 poses were named too (eyes shut or squashed, hands
+  moved or drawn smaller), which is what `--leave` is for.
+- `fix_sheet.py` prints how each named part moves, in whole pixels a frame: the motion to follow when the frames are
+  built anew from the drawing.
+
+### Changed
+- **Both skills are rewritten, short, around what to decide.** The agent looks at the sheet beside the drawing first and
+  picks a way: rebuild every frame from the drawing with the sheet as the motion to follow, repair the sheet, or ask
+  the model again. The tables moved to files read when needed: `CHECKS.md`, `SHEETS.md`, `RIG.md`. Tried with Claude
+  Opus 5.6 on three tasks, one run each: the two repairs took 150k tokens where the old text took 192k and 173k; the
+  idle from one drawing took about the same (183k, 187k). In stills the results looked equally good.
+- `pixel-animate` says how to make cloth, hair, hanging things, blinks and flames move, and that what is loose arrives a
+  pose or two late. Its guide said in one place that no part may lag and in another that it should.
+- `outline` allows a frame what the drawing itself leaves open (`--ref`), half as much again.
+- `choppy` no longer faults a loop for the frame rate it was asked for, when every frame is a new pose.
+
+### Fixed
+- **The repair drew a lost eye and then painted it over.** An eye the model drew in a wrong colour is also a piece added;
+  that piece was taken off last, and the eye just drawn over it went too. The check let the bare face pass as a
+  blink, and the tests took the check's word. They now look for the mark in the picture: of 40 marks changed on the boy
+  and the blob, 0.1.44 brought back 30, this version 39.
+- One eye gone while the other looks is a loss, not a blink. An eye that touches the hair or its brow is still seen.
+- A dark edge near a lost eye was taken for the eye moved, and the eye was left out.
+- `prepare_sheet.py` takes a vivid ground (blue and magenta as well as green) for a screen: its fringe is cleaned and
+  what shows through a lantern's handle is a gap. Dark and green grounds come out as before, pixel for pixel.
+- `prepare_sheet.py` left a pose's feet 2 px off when its knees straightened: the same soles are now found up to 12 px
+  away, not 4.
+- The keeper's and the dragon's example pictures are drawn again.
+
 ## [0.1.44] - 2026-12-22
 
 ### Changed

@@ -171,6 +171,45 @@ def _part_offset(feature, a, lut, anchor):
     return round(cy - (top + bottom) / 2), round(cx - (left + right) / 2)
 
 
+def _settled(feature, a, lut, anchor):
+    """(dy, dx, cost): a named part's place on a pose that shows it, to the pixel: where its own colours lie nearest,
+    a pixel at most from where its surroundings put it. A face's marks sway a pixel on a head that stands, and a mouth
+    was copied a pixel off its donor's."""
+    oy, ox = _part_offset(feature, a, lut, anchor)
+    F = np.pad(lut[a], ((3, 3), (3, 3), (0, 0)), constant_values=-999)
+    cells, rgb = feature["cells"] + 3, feature["cell_rgb"][:, :3]
+    best = None
+    for ty, tx in sorted(((y, x) for y in (-1, 0, 1) for x in (-1, 0, 1)), key=lambda q: abs(q[0]) + abs(q[1])):
+        y = np.clip(cells[:, 0] + oy + ty, 0, F.shape[0] - 1)
+        x = np.clip(cells[:, 1] + ox + tx, 0, F.shape[1] - 1)
+        cost = float(np.minimum(np.abs(F[y, x] - rgb).sum(-1), 200).mean())
+        if best is None or cost < best[2] - 1e-9:
+            best = (oy + ty, ox + tx, cost)
+    return best
+
+
+def _beside(feature, spec, a, lut, anchor):
+    """(dy, dx): where a named part a pose has lost belongs on it: by its surroundings, and to the pixel by the named
+    parts beside it (the eyes over a mouth) that the pose shows, when they agree and lie within a pixel of that."""
+    oy, ox = _part_offset(feature, a, lut, anchor)
+    if not feature.get("named"):
+        return oy, ox
+    t, l, b, r = feature["context"]["box"]
+    near = set()
+    for f in spec.keep["features"]:
+        if f is feature or not f.get("named") or f["box"][0] > b or f["box"][2] < t or f["box"][1] > r \
+                or f["box"][3] < l:
+            continue
+        y, x, _ = _settled(f, a, lut, anchor)
+        if pac._part_held(lut[a], a > 0, f, y, x) >= pac.NAMED_HAVE:
+            near.add((y, x))
+    if len(near) == 1:
+        y, x = near.pop()
+        if abs(y - oy) <= 1 and abs(x - ox) <= 1:
+            return y, x
+    return oy, ox
+
+
 def _drawing_pixels(feature):
     """[(row, column, '#rrggbb')]: a kept feature's own pixels on the approved drawing, from the surroundings the keep
     list holds: a part's cells; a mark's pixels in its box under MARK_CONTRAST off its colour (a mouth's browns), and
@@ -209,6 +248,8 @@ def _from_drawing(feature, label, rule, t, out, spec, keys, lut, anchor, repairs
     cy, cx, _ = pac._kept_place(lut[here], here > 0, feature, at[0] - anchor[0], at[1] - anchor[1], height)
     top, left, bottom, right = feature["box"]
     oy, ox = round(cy - (top + bottom) / 2), round(cx - (left + right) / 2)
+    if feature.get("named"):
+        oy, ox = _beside(feature, spec, here, lut, anchor)
     H, W = len(out[t]), len(out[t][0])
     drawn, was = [], []
     for y, x, colour in pixels:
@@ -236,13 +277,21 @@ def _repair_part(fault, label, spec, frames, out, arrs, lut, repairs, skipped, k
     feature = next(f for f in spec.keep["features"] if f["id"] == fault["feature"])
     anchor = tuple(spec.keep["anchor"])
     missing, n = set(fault["frames"]) | set(avoid), len(frames)
-    for t in sorted(set(fault["frames"])):
+    bar = BAND_DONOR if feature.get("band") or feature.get("named") else pac.PART_HAVE
+    held = {d: pac._part_held(lut[arrs[d]], arrs[d] > 0, feature, *_part_offset(feature, arrs[d], lut, anchor))
+            for d in range(n) if d not in missing}
+    lost = set(fault["frames"])
+    if feature.get("named") and 2 * len(lost) > n:         # lost on most poses: the model changed the design, and
+        held = {}                                         # the few that pass are no model for the rest
+        lost = set(range(n)) - set(feature.get("leave", ()))
+    elif bar == BAND_DONOR and not any(v >= bar for v in held.values()):   # no pose holds it whole: each pose that
+        lost |= set(held) - set(feature.get("leave", ()))   # draws some of it takes the drawing's too. Drawn on the
+    for t in sorted(lost):                                # four poses named alone, a generated fighter's headband,
+                                                          # gone from all eight, flickered
         donor = None
-        for d in sorted((d for d in range(n) if d not in missing), key=lambda d: (min((d - t) % n, (t - d) % n), d)):
-            oy, ox = _part_offset(feature, arrs[d], lut, anchor)
-            if pac._part_held(lut[arrs[d]], arrs[d] > 0, feature, oy, ox) >= (
-                    BAND_DONOR if feature.get("band") else pac.PART_HAVE):
-                donor = (d, oy, ox)
+        for d in sorted(held, key=lambda d: (min((d - t) % n, (t - d) % n), d)):
+            if held[d] >= bar:
+                donor = (d, *(_settled if feature.get("named") else _part_offset)(feature, arrs[d], lut, anchor)[:2])
                 break
         if donor is None:
             if not _from_drawing(feature, label, "keep", t, out, spec, keys, lut, anchor, repairs):
@@ -250,7 +299,7 @@ def _repair_part(fault, label, spec, frames, out, arrs, lut, repairs, skipped, k
             continue
         d, oy, ox = donor
         here = pac._arrays([out[t]], spec, keys)[0][0]  # the codes lut was built on: a table of its own gave
-        ty, tx = _part_offset(feature, here, lut, anchor) if here.shape == arrs[d].shape else (oy, ox)   # each
+        ty, tx = _beside(feature, spec, here, lut, anchor) if here.shape == arrs[d].shape else (oy, ox)   # each
         H, W = len(out[t]), len(out[t][0])                # pixel another frame's colour, and the part another place
         Hd, Wd = len(frames[d]), len(frames[d][0])
         drawn, was = [], []
@@ -571,7 +620,8 @@ def repair(frames, spec, name="idle", gaps=False):
     n = len(frames)
     out = copy.deepcopy(frames)
     repairs, skipped = [], []
-    for fault in found["faults"]:
+    # an added piece comes off first: an eye drawn in cyan is one, and taken off last it took the eye just drawn over it
+    for fault in sorted(found["faults"], key=lambda f: f["rule"] != "added"):
         if fault["rule"] not in REPAIRED or (fault["rule"] == "keep" and "feature" not in fault):
             continue                                      # (a keep list naming no eye colour: nothing to draw)
         label = fault.get("name") or f"{fault['rule']} at row {fault.get('row', fault.get('box', [0, 0])[0])}"
@@ -660,9 +710,9 @@ def repair(frames, spec, name="idle", gaps=False):
                         and max(mark["px"] / 2, least + 1e-9) <= q["px"] <= 2 * mark["px"]   # not one kept()
                         and (q["code"] == 0) == (mark["code"] == 0)                       # reads as it shrunk
                         and (not q["code"] or pac._contrast(rgbs[q["code"]], rgbs[mark["code"]]) < pac.KEEP_COLOUR)
-                        and not (q.get("edge") and pac._drawn_there(   # an edge piece the donor draws there too
+                        and not (q["code"] and pac._drawn_there(   # one the donor draws there too is the drawing's
                             lut[arrs[d]], arrs[d] > 0, q["pixels"], rgbs[q["code"]], dy, dx, set(mark["pixels"]))
-                            >= 0.5)
+                            >= 0.5)                       # (a blob's shaded edge, 4 px off, kept its lost eye out)
                         and not (white is not None and pac._blank_eye(q, here, lut[here], white, eye_codes))]
                     if moved:                             # drawn a few px off, not lost: drawing it again doubles it
                         break

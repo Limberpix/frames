@@ -34,8 +34,11 @@ Asked this way, the sheets kept every face, and nothing is left to repair: the w
 They showed that `prepare_sheet.py` broke faces the model had drawn right. The model's blocks are 5 or 6 px, but uneven,
 and a figure that sinks as it breathes made the tool take them for smaller: pupils one pixel wide went, mouths
 changed shape. It now reads the size of the sheet's own pixels and lets each grid line follow them
-(`tests/whole_faces.py` holds it to that). `outline` still warns on some frames, where the drawing itself has coloured
-pixels on its edge.
+(`tests/whole_faces.py` holds it to that). `outline` still warns on two frames of the mushroom, whose
+edge the model drew in colour there.
+
+These lists were confirmed from `--features`. Naming the parts by box is shorter, and needs no list:
+`--must "left eye=17,11,20,15" --must "mouth=20,18,22,18"` (see [fix_sheet.py](../docs/usage.md#fix_sheetpy)).
 
 ### Two sheets on a dark ground
 

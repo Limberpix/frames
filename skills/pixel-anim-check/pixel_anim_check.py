@@ -742,6 +742,7 @@ def _check(loops, spec, warns=None):
     for a in sorted(eyeless):                             # on no frame: the colour given is not the one drawn
         faults.append(f"eye: {a} shows the eye colour {spec.eye} on no frame: give the colour its frames draw the "
                       f"eye in (--eye), or keep the eye in a keep list (--features), which reads its near tones")
+    edge = 2 + (1.5 * _open_edge(spec.ref, spec) if spec.ref is not None else 0)   # the drawing's own is its style
     unlined = {}                                          # a redrawn style's open edges: {loop: {frame: px}}
     for a, i, f in allf:
         drawn = [(x, y) for y, r in enumerate(f) for x, v in enumerate(r) if v is not None and v not in skip]
@@ -755,16 +756,10 @@ def _check(loops, spec, warns=None):
         if spec.eye is not None and a not in spec.glows_eye and not kept_eye and a not in eyeless and not any(
                 f[y][x] == spec.eye for x, y in drawn):
             faults.append(f"eye: {a}[{i}] has no eye ({spec.eye})")
-        h, w = len(f), len(f[0])
-        # a ground shadow lies behind the figure and hides none of its edge: beside it is air. An effect may be drawn
-        # over the edge or on from it (a slash leaving the claw, the showcase beast's strike): its edge is hidden
-        open_edge = sum(1 for x, y in drawn if not spec.is_ink(f[y][x])
-                        and any(not (0 <= x + dx < w and 0 <= y + dy < h)
-                                                      or f[y + dy][x + dx] is None or f[y + dy][x + dx] in spec.shadow
-                                                      for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))))
-        if open_edge > 2 and spec.style == "pixel":
+        open_edge = _open_edge(f, spec)
+        if open_edge > edge and spec.style == "pixel":
             faults.append(f"outline: {a}[{i}] {open_edge} coloured edge pixel(s) with no ink")
-        elif open_edge > 2:                               # a redrawn style may line its edges in colour (selout)
+        elif open_edge > edge:                            # a redrawn style may line its edges in colour (selout)
             unlined.setdefault(a, {})[i] = open_edge
     warns += [_unlined(a, got, len(loops[a])) for a, got in unlined.items()]
     palette_faults = palette(loops, spec)                # only temporal checks need a body in every frame
@@ -830,6 +825,18 @@ def _check(loops, spec, warns=None):
                                                            if spec.motion else ()):   # warnings
         later(loops, spec, warns)
     return faults
+
+
+def _open_edge(f, spec):
+    """How many coloured pixels of a frame lie beside air with no ink of their own. A ground shadow lies behind the
+    figure and hides none of its edge: beside it is air. An effect may be drawn over the edge or on from it (a slash
+    leaving the claw, the showcase beast's strike): its edge is hidden."""
+    h, w = len(f), len(f[0])
+    drawn = [(x, y) for y, r in enumerate(f) for x, v in enumerate(r)
+             if v is not None and v not in spec.shadow and v not in spec.effects]
+    return sum(1 for x, y in drawn if not spec.is_ink(f[y][x])
+               and any(not (0 <= x + dx < w and 0 <= y + dy < h) or f[y + dy][x + dx] is None
+                       or f[y + dy][x + dx] in spec.shadow for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))))
 
 
 def _unlined(a, got, n):
@@ -1101,7 +1108,8 @@ def cadence(loops, spec):
                 floor = CHOPPY_RATE
             if len(js) >= 3:
                 rate, med = len(js) * spec.fps / jn, statistics.median(js)
-                if rate < floor:
+                if rate < floor and not (spec.fps < floor and max(js) == 1):   # a new pose on every frame of the
+                                                          # rate asked for (8 fps): slower than read smooth, as asked
                     most = int(spec.fps // floor)                 # the longest hold that keeps the floor
                     how = (f"at {spec.fps:g} fps hold each pose {most} frame{'s' if most > 1 else ''} at most"
                            if most >= 1 else f"at {spec.fps:g} fps even a new pose every frame is too few: play it "
@@ -2086,6 +2094,11 @@ PART_RIM, PART_OTHER = 0.5, 0.5                          # this share of its out
                                                           # another kept part: not it
 PART_CUT, PART_CUT_MOST = 0.7, 0.65                     # a part cut short: on a pose, under this share of what it
                                                           # shows on the poses either side, and under this share at most
+NAMED_HAVE = 0.7                                          # a named part (named_part) shows when this share of it is: on
+                                                          # nine generated sheets 27 parts named by eye showed 0.71
+                                                          # at least where the pose draws them (eyes shut included)
+NAMED_CORE = 0.15                                         # its own colours judge it when they are this share of it: a
+                                                          # dragon's nostril had 2 px of 20, and 7 poses failed on them
 PART_CUT_PAIR = 0.55                                      # two poses side by side cut short: each under this share of
                                                           # what the whole poses either side of the pair show
 PART_INTO_THIN, PART_INTO_JOIN = 0.15, 0.25              # a part with no core found turned is what it would join
@@ -2224,6 +2237,8 @@ def _part_core(part):
     if not len(outside):
         return None
     core = np.abs(part["cell_rgb"][:, None, :] - outside[None]).max(-1).min(1) >= MARK_CONTRAST
+    if part.get("named"):                                 # one named by eye may be all core: a mouth, a headband
+        return core if core.mean() >= NAMED_CORE else None
     return core if PART_CORE <= int(core.sum()) < len(core) else None
 
 
@@ -2239,8 +2254,43 @@ def _part_held(colours, shown, part, oy, ox):
     core = part.get("core")
     if core is None:
         return share
-    return min(share, _part_shows(colours, shown, {"cells": part["cells"][core], "cell_rgb": part["cell_rgb"][core]},
-                                  oy, ox))
+    own = {"cells": part["cells"][core], "cell_rgb": part["cell_rgb"][core]}
+    if part.get("named"):                                 # its own colours count only where nearer them than what lies
+        own["outside"] = _band_outside(part)              # round it: a red headband gone from every pose passed as the
+    return min(share, _part_shows(colours, shown, own, oy, ox))   # skin under it, 96 off
+
+
+EYE_DRAWN = 0.7                                           # an eye no patch closes in is there all the same when this
+                                                          # share of its pixels, and of those round it, lies together
+
+
+def _eye_drawn(f, colours, shown, dy, dx, height):
+    """Whether a pose draws a kept eye though no mark of it was read: its pixels and the ones round it, as the drawing
+    has them, within 2 px of its place. An eye that touches the hair or its brow is closed in by no patch: on three
+    sheets whose faces are whole (a keeper, a dragon, a mushroom), four such eyes read as lost beside an open one."""
+    ctx = f.get("context")
+    if not ctx or f["colour"] is None:
+        return False
+    t, l = ctx["box"][:2]
+    top, left, bottom, right = f["box"]
+    want = np.array(hexrgb(hexcol(f["colour"])))
+    own = ctx["shown"] & (np.abs(ctx["rgb"] - want).max(-1) < MARK_CONTRAST)
+    box = np.zeros_like(own)
+    box[top - t:bottom - t + 1, left - l:right - l + 1] = True
+    own &= box
+    P = np.pad(own, 1)
+    near = np.zeros_like(own)
+    for y in (0, 1, 2):
+        for x in (0, 1, 2):
+            near |= P[y:y + own.shape[0], x:x + own.shape[1]]
+    ring = near & ~own & ctx["shown"]
+    if not own.any() or not ring.any():
+        return False
+    parts = [{"cells": np.argwhere(m) + (t, l), "cell_rgb": ctx["rgb"][m]} for m in (own, ring)]
+    cy, cx, _ = _kept_place(colours, shown, f, dy, dx, height)
+    oy, ox = cy - (top + bottom) / 2, cx - (left + right) / 2
+    return any(all(_part_shows(colours, shown, q, oy + ty, ox + tx, reach=MARK_CONTRAST) >= EYE_DRAWN for q in parts)
+               for ty in range(-2, 3) for tx in range(-2, 3))
 
 
 def _cut_pair(got, pi, n):
@@ -2386,6 +2436,10 @@ def _part_swung(colours, shown, part, oy, ox):
                 at = cells + np.array([round(oy) + ty, round(ox) + tx])
                 share = _part_shows(colours, shown, {"cells": at, "cell_rgb": part["cell_rgb"]}, 0, 0,
                                     reach=MARK_CONTRAST)
+                if part.get("named") and part.get("core") is not None:   # a hand erased from a coat was found by its
+                    core = part["core"]                   # outline and the coat round it: its own colours must show too
+                    share = min(share, _part_shows(colours, shown, {"cells": at[core], "cell_rgb": part["cell_rgb"][
+                        core]}, 0, 0, reach=MARK_CONTRAST))
                 key = (share, -abs(deg), -abs(ty) - abs(tx))
                 if share < PART_SWUNG or (best is not None and key <= best[0]):
                     continue
@@ -2524,7 +2578,7 @@ def _kept_place(colours, shown, f, dy, dx, height):
     top, left, bottom, right = f["box"]
     if f["kind"] in ("mark", "part") and f.get("context"):
         fy, fx = _followed(colours, shown, f["context"], dy, dx, max(2, round(KEEP_SEARCH * height)),
-                           round(KEEP_WIDE * height) if f["kind"] == "mark" else 0)
+                           round(KEEP_WIDE * height) if f["kind"] == "mark" or f.get("named") else 0)
         return (top + bottom) / 2 + fy, (left + right) / 2 + fx, max(2.0, KEEP_FINE * height)
     return (top + bottom) / 2 + dy, (left + right) / 2 + dx, max(2.0, KEEP_REACH * height)
 
@@ -2977,6 +3031,10 @@ def features(ref, spec, loops=None, drawn=True):
     else:
         ticked = "every mark and every part thinner than the body"
         keep = [f["kind"] == "mark" or (f["kind"] == "part" and f["seen"] and not f.get("band")) for f in found]
+    if eye is not None:                                   # a mouth in the eye's own dark is no eye: it does not blink
+        for f in found:
+            f["blink"] = f["blink"] and (f["box"][0] - max(2.0, KEEP_REACH * height) <= eye[0]
+                                         <= f["box"][2] + max(2.0, KEEP_REACH * height))
     feats = [{"id": i + 1, "name": "", "keep": k, **{n: v for n, v in f.items() if n not in ("patches", "seen")}}
              for i, (f, k) in enumerate(zip(found, keep))]
     out = {"size": [int(a.shape[1]), int(a.shape[0])], "anchor": [round(v, 2) for v in _anchor(a)],
@@ -3014,6 +3072,29 @@ def features(ref, spec, loops=None, drawn=True):
     return out
 
 
+def named_part(ref, name, box, fid):
+    """A keep list's feature for what the user or the agent named on the approved drawing (ref, a frame) by eye: every
+    pixel the drawing shows in box (top, left, bottom, right, both ends in), judged as a part is, whatever its size and
+    colours: a 3 px mouth in the eye's own dark, a hand resting on a coat. The reading of the drawing by itself
+    (features) has no mark for a hand inside the figure and took such a mouth for the eye, which may blink: with a
+    mouth erased on two poses of eight, an eye on one and the hand on one, it named nothing."""
+    top, left, bottom, right = box
+    H, W = len(ref), len(ref[0])
+    if not (0 <= top <= bottom < H and 0 <= left <= right < W):
+        raise ValueError(f"{name!r}: the box {left},{top},{right},{bottom} is not X0,Y0,X1,Y1 inside the "
+                         f"{W}x{H} drawing")
+    cells = [[y, x] for y in range(top, bottom + 1) for x in range(left, right + 1) if ref[y][x] is not None]
+    if not cells:
+        raise ValueError(f"{name!r}: the drawing shows nothing in the box {left},{top},{right},{bottom}")
+    rows = [y for y, r in enumerate(ref) if any(v is not None for v in r)]
+    g = max(3, round(KEEP_CONTEXT * (rows[-1] - rows[0] + 1)))
+    t, l, b, r = max(0, top - g), max(0, left - g), min(H - 1, bottom + g), min(W - 1, right + g)
+    colours = [ref[y][x] for y, x in cells]
+    return {"id": fid, "name": name, "keep": True, "kind": "part", "named": True, "box": [top, left, bottom, right],
+            "px": len(cells), "colour": max(sorted(set(colours)), key=colours.count), "blink": False, "cells": cells,
+            "context": {"box": [t, l, b, r], "pixels": [list(ref[y][l:r + 1]) for y in range(t, b + 1)]}}
+
+
 def _eye_on(drawing, eye):
     """ValueError when no pixel of the approved drawing (a frame) is in the eye colour, naming its nearest colours: the
     list was then written as if no eye had been given, the face's marks unprotected and nothing said."""
@@ -3044,6 +3125,10 @@ def read_keep(raw):
                 if not len(cells):
                     raise ValueError
                 feats[-1]["cells"] = cells
+                if f.get("named"):                        # named_part()
+                    feats[-1]["named"] = True
+            if f.get("leave"):                            # the frames whose drawing of it is on purpose
+                feats[-1]["leave"] = sorted({int(k) for k in f["leave"]})
             if f.get("part"):                             # a joined mark's biggest part (_merged)
                 feats[-1]["part"] = max(1, int(f["part"]))
             if f.get("context") and isinstance(f["context"].get("rgb"), np.ndarray):   # read already
@@ -3190,6 +3275,7 @@ def kept(loops, spec):
         eye_rgb = spec.eye if spec.eye is not None else (spec.keep or {}).get("eye")
         eye_rgb = spec.rgb(eye_rgb) if eye_rgb is not None else None
         whites = {i: _eye_white(f, eye_rgb) for i, f in enumerate(feats)}
+        looks, drawn_yet = {}, {}                         # pose: the kept eyes it draws open; those _eye_drawn sees
         for pi, (k, _) in enumerate(runs):
             p = figs[k]
             rows = np.nonzero(p.any(1))[0]
@@ -3243,7 +3329,7 @@ def kept(loops, spec):
                     continue
                 if f["kind"] == "part":                   # a limb: most of its pixels where its surroundings put it,
                     oy, ox = cy - (top + bottom) / 2, cx - (left + right) / 2   # or by its own shape farther off
-                    if _part_held(colours, shown, f, oy, ox) >= PART_HAVE:
+                    if _part_held(colours, shown, f, oy, ox) >= (NAMED_HAVE if f.get("named") else PART_HAVE):
                         placed[fi] = (f["cells"] + np.array([round(oy), round(ox)]), False)
                         exact[fi][pi] = _part_exact(colours, shown, f, placed[fi][0])
                     else:
@@ -3286,6 +3372,11 @@ def kept(loops, spec):
             for fi, f in enumerate(feats):
                 if f["kind"] == "mark" and fi not in used_f:
                     missing[fi].append(pi)
+            drawn_yet[pi] = {fi for fi, f in enumerate(feats) if f["blink"] and f["kind"] == "mark"
+                             and fi not in used_f and _eye_drawn(f, colours, shown, dy, dx, height)}
+            looks[pi] = {fi for fi, mi in took.items() if feats[fi]["blink"]
+                         and 2 * marks[mi]["px"] >= feats[fi]["px"]
+                         and (marks[mi]["box"][0] < marks[mi]["box"][2] or feats[fi]["box"][0] == feats[fi]["box"][2])}
             for fi, mi in took.items():                   # a second like mark beside a kept one (a third eye); a
                 if feats[fi]["px"] >= (MARK_SPECK * height / MARK_SCALE) ** 2 and not marks[mi].get(
                         "white"):                         # a speck's is the texture's own; an eye read by its white
@@ -3328,9 +3419,13 @@ def kept(loops, spec):
                                   kind=f["kind"], box=f["box"], extra=more))
         for fi, gone in missing.items():
             f = feats[fi]
+            if f.get("leave"):
+                gone = [i for i in gone if not {(runs[i][0] + j) % n for j in range(runs[i][1])} <= set(f["leave"])]
             times = sum(1 for i in gone if (i - 1) % len(runs) not in gone)
-            if not gone or (f["blink"] and times < LOST_RUNS and len(gone) < len(runs)
-                            and _longest_run(gone, len(runs)) <= BLINK_POSES):
+            if gone and f["blink"] and times < LOST_RUNS and len(gone) < len(runs) and _longest_run(
+                    gone, len(runs)) <= BLINK_POSES:       # a blink; but one eye gone while another looks is lost
+                gone = [i for i in gone if looks.get(i) and fi not in drawn_yet[i]]
+            if not gone:
                 continue
             name = f["name"] or f"feature {f['id']}"
             off = [i for i in gone if i in moved[fi]]

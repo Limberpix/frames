@@ -25,8 +25,8 @@ A rule is kept because it helps find or repair such a loss, not because it is al
 - [x] In `--style redrawn`, how the body moves (`stepped`, `frozen`, `stiff`, `snap`, `tick`, `hop`, `shallow`,
   `still`) is a warning. The faults are the frames that lose the character.
 - [x] The README and pixel-anim-check's SKILL.md lead with the generated-sheet workflow: a sheet and the approved
-  drawing in, the faulty frames and a repaired sheet out. Posing one drawing (`pixel-animate`) stays as the second
-  route.
+  drawing in, a finished loop out. The agent looks first and picks the way: rebuild every frame from the drawing with
+  the sheet as the motion to follow, repair the sheet, or ask the model again.
 - [x] Every remaining rule is reviewed against the purpose. A rule that neither finds nor repairs a loss moves to an
   opt-in motion profile: `--motion` (`Spec(motion=True)`, `MOTION_RULES`). Kept by default, as they find what a
   frame loses or breaks: size, empty, apart, eye (gone, or off its head's box), outline, ground (an idle's feet off

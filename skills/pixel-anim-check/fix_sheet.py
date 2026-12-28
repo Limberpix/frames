@@ -1,12 +1,22 @@
-"""One command for a sheet an image model drew: bring it onto the approved drawing's grid, draw back the marks some
+"""One command for a sheet an image model drew: bring it onto the approved drawing's grid, draw back what some
 frames dropped, and check the result, with a contact sheet and a GIF to look at.
 
+    python fix_sheet.py SHEET.png --ref DRAWING.png --must "NAME=X0,Y0,X1,Y1" [--must ...] [--leave "NAME@K,K"]
+                        [--gaps] [--grid CxR] [--fps N] [--move] [--out DIR] [--name NAME]
     python fix_sheet.py SHEET.png --ref DRAWING.png --features [--eye "#rrggbb" [--eye-at X,Y]] [--grid CxR] [--move]
                         [--out DIR] [--name NAME]
     python fix_sheet.py SHEET.png --ref DRAWING.png [--keep LIST.json] [--gaps] [--grid CxR] [--fps N] [--eye "#rrggbb"]
                         [--eye-at X,Y] [--ink C,...] [--effects C,...] [--shadow C,...] [--move] [--out DIR]
                         [--name NAME]
     python fix_sheet.py --selftest
+
+--must names what every frame has to show, by eye: a box on the drawing in its own pixels, column then row, both corners
+inside ("mouth=21,18,23,18"), once for each eye, the mouth, each hand, whatever makes the character who it is. Fit the
+box to the thing itself. It may have any size and colour, and may lie inside the figure. The run prints where each one
+sits on every frame (its motion, in whole pixels) and where it was lost and drawn back. --leave keeps the sheet's own
+drawing of a named thing on the frames named (0-based): a blink, a hand turned on purpose; with no @, on every frame.
+With --must no --eye, --features or --keep is needed; the parts the tool finds on the drawing by itself (limbs, a tail)
+are kept too, named "part N", and --leave takes those names as well.
 
 The sheet is an idle unless --move says it is a travel loop in place (a walk, a run): then it is checked as the move
 loop, whose feet step on purpose (an idle's feet must stay on their pixels: planted).
@@ -60,14 +70,17 @@ def main(argv):
     if not argv or "--help" in argv or "-h" in argv:
         print(__doc__)
         return 0 if argv else 2
+    many = {"--must": [], "--leave": []}
     valued = {"--ref", "--grid", "--keep", "--fps", "--eye", "--eye-at", "--ink", "--effects", "--shadow", "--out",
-              "--name"}
+              "--name", *many}
     try:
         src, got, flags, i = None, {}, set(), 0
         while i < len(argv):
             if argv[i] in valued:
                 if i + 1 >= len(argv):
                     raise ValueError(f"{argv[i]} needs a value")
+                if argv[i] in many:
+                    many[argv[i]].append(argv[i + 1])
                 got[argv[i]] = argv[i + 1]
                 i += 2
             elif argv[i] in ("--features", "--gaps", "--move"):
@@ -84,6 +97,11 @@ def main(argv):
             raise ValueError("--ref needs the approved drawing at game size")
         if "--features" in flags and "--keep" in got:
             raise ValueError("--features writes the keep list; --keep reads it: run them one after the other")
+        if many["--must"] and ("--features" in flags or "--keep" in got):
+            raise ValueError("--must makes the keep list itself: give it without --features and --keep")
+        if many["--leave"] and not many["--must"]:
+            raise ValueError("--leave goes with --must")
+        got["--must"], got["--leave"] = _musts(many["--must"]), _leaves(many["--leave"])
         name = got.get("--name", os.path.splitext(os.path.basename(src))[0])
         if not name or name in (".", "..") or any(c in '/\\:<>"|?*' or ord(c) < 32 for c in name):
             raise ValueError(f"--name must be a file name, not {name!r}")
@@ -98,7 +116,8 @@ def main(argv):
         inputs = [src, got["--ref"]] + ([got["--keep"]] if "--keep" in got else [])
         # the steps guard their own inputs, not the user's: a painted hero_drawing.png given as --ref was written
         # over. Only what this run writes counts: the list --features wrote is the next run's --keep
-        for tail in PREPARED + (LISTED if "--features" in flags else REPAIRED):
+        for tail in PREPARED + (LISTED if "--features" in flags else REPAIRED + (
+                MUST + ("_drawing.png",) if got["--must"] else ())):
             t = os.path.join(folder, name + tail)
             if any(os.path.exists(t) and os.path.exists(s) and os.path.samefile(t, s) for s in inputs):
                 raise ValueError(f"would write over an input: {t} (choose another --out or --name)")
@@ -159,7 +178,78 @@ def _eye_drawn(ref, eye):
         pac._eye_on(drawing, pac.hexcol(eye))
 
 
+def _musts(given):
+    """{name: (top, left, bottom, right)} from --must's "NAME=X0,Y0,X1,Y1"."""
+    out = {}
+    for text in given:
+        name, sep, box = text.partition("=")
+        try:
+            x0, y0, x1, y1 = (int(v) for v in box.split(","))
+        except ValueError:
+            sep = ""
+        name = name.strip()
+        if not sep or not name or "@" in name:
+            raise ValueError(f"--must takes NAME=X0,Y0,X1,Y1 (a box on the drawing, column then row), not {text!r}")
+        if name in out:
+            raise ValueError(f"--must names {name!r} twice")
+        out[name] = (y0, x0, y1, x1)
+    return out
+
+
+def _leaves(given):
+    """{name: the frames, or None for every one} from --leave's "NAME@K,K"."""
+    out = {}
+    for text in given:
+        name, sep, ks = text.partition("@")
+        try:
+            out[name.strip()] = sorted({int(k) for k in ks.split(",")}) if sep else None
+        except ValueError:
+            raise ValueError(f"--leave takes NAME@FRAME,FRAME (0-based), not {text!r}") from None
+    return out
+
+
+def must_list(ref, musts, leaves, pad, n):
+    """The keep list of what --must names on the drawing (ref, a frame with the room prepare gave, pad) and the parts
+    the tool reads off it itself (pac.features' limbs), but those a named box lies on; leaves' frames (of n) marked."""
+    found = pac.features(ref, pac.Spec(style="redrawn"))
+    oy, ox = pad.get("top", 0), pad.get("left", 0)
+    feats = [pac.named_part(ref, name, (t + oy, l + ox, b + oy, r + ox), i + 1)
+             for i, (name, (t, l, b, r)) in enumerate(musts.items())]
+    named = {tuple(q) for f in feats for q in f["cells"]}
+    for f in found["features"]:
+        if f["kind"] == "part" and f["keep"] and not named & {tuple(q) for q in f["cells"]}:
+            feats.append(dict(f, id=len(feats) + 1, name=f"part {len(feats) + 1}"))
+    names = {f["name"] for f in feats}
+    for name, ks in leaves.items():
+        if name not in names:
+            raise ValueError(f"--leave {name!r}: no such name (there is {', '.join(sorted(names))})")
+        if ks is not None and (min(ks) < 0 or max(ks) >= n):
+            raise ValueError(f"--leave {name!r}: the frames are 0 to {n - 1}")
+        for f in feats:
+            if f["name"] == name:
+                f["leave"] = list(range(n)) if ks is None else ks
+    return {**found, "features": feats, "ticked": "what --must names, and the parts read off the drawing"}
+
+
+def _said(keep, frames):
+    """A line for each kept thing: where its surroundings sit on every frame against frame 0's, in whole pixels."""
+    keep = pac.read_keep(json.loads(json.dumps(keep)))
+    spec = pac.Spec(style="redrawn", keep=keep)
+    keys = {}
+    figs, _ = pac._arrays(frames, spec, keys)
+    lut = np.full((len(keys) + 1, 3), -999, int)
+    for colour, code in keys.items():
+        lut[code] = spec.rgb(colour)[:3]
+    lines = []
+    for f in keep["features"]:
+        at = [(rs._settled if f.get("named") else rs._part_offset)(f, a, lut, tuple(keep["anchor"]))[:2] for a in figs]
+        lines.append(f"  {f['name']}: down {' '.join(f'{y - at[0][0]:+d}' for y, _ in at)}   "
+                     f"right {' '.join(f'{x - at[0][1]:+d}' for _, x in at)}")
+    return lines
+
+
 PREPARED = ("_strip.png", "_ref.png", "_prepare.json")    # what every run writes,
+MUST = ("_keep.json", "_features.png")                    # a --must run too,
 LISTED = ("_drawing.png", "_features.json", "_features.png")   # a --features run,
 REPAIRED = ("_repaired.png", "_fixed.png", "_repair.json", "_repair.png", "_before_after.gif",
             "_check.png", "_check.gif", "_check.json")                                # and a repair run
@@ -205,17 +295,31 @@ def _after_prepare(got, flags, folder, name, loop):
     if "--eye-at" in got:                                 # moved by the room prepare gave the frames
         x, y = (int(v) for v in got["--eye-at"].split(","))
         eye_at = ["--eye-at", f"{x + pad.get('left', 0)},{y + pad.get('top', 0)}"]
-    if "--features" in flags:
-        print("2. the keep list's candidates")
-        drawing = ref_path
+    drawing = ref_path
+    if "--features" in flags or got["--must"]:
         if painted:
             with Image.open(strip) as im:
                 snapped, n = on_palette(ref, np.array(im.convert("RGBA")))
             drawing = os.path.join(folder, f"{name}_drawing.png")
             Image.fromarray(snapped).save(drawing)
             print(f"   the painted drawing on the strip's {n} colours -> {drawing}")
+    if "--features" in flags:
+        print("2. the keep list's candidates")
         return pac.main(["--loop", f"{loop}={strip}", "--frame", str(width), "--style", "redrawn", "--features",
                          "--out", folder, "--name", name, "--ref", drawing] + common + eye_at)
+    if got["--must"]:
+        frames = pac.load(strip, frame=width)
+        art = pac.load(drawing, frame=width)[0]
+        keep = must_list(art, got["--must"], got["--leave"], pad, len(frames))
+        got["--keep"] = os.path.join(folder, f"{name}_keep.json")
+        with open(got["--keep"], "w", encoding="utf-8", newline="\n") as fh:
+            json.dump(keep, fh, indent=1)
+            fh.write("\n")
+        shown = os.path.join(folder, f"{name}_features.png")
+        pac.features_png(art, keep, shown)
+        print(f"   what must stay, boxed on the drawing: {shown}\n   how it moves (px against frame 0, frames 0 to "
+              f"{len(frames) - 1}):")
+        print("\n".join(_said(keep, frames)))
     print("2. repair")
     rargs = [strip, "--frame", str(width), "--out", folder, "--name", name] + common
     if "--keep" in got:
@@ -231,7 +335,7 @@ def _after_prepare(got, flags, folder, name, loop):
     pac._replace_manifest(os.path.join(folder, f"{name}_repaired.png"), fixed)
     print("3. check the fixed strip")
     cargs = ["--loop", f"{loop}={fixed}", "--frame", str(width), "--style", "redrawn", "--out", folder,
-             "--name", name] + common + eye_at
+             "--name", name, "--ref", drawing] + common + eye_at
     if "--keep" in got:
         cargs += ["--keep", got["--keep"]]
     code = pac.main(cargs)

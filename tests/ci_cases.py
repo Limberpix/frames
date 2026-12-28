@@ -15,7 +15,8 @@ For each sheet, along the route fix_sheet.py runs (prepare, the keep list off th
           rest): the check names no frame that was not changed (nor read before), and at least the pinned count of
           those that were, of exactly the pinned number changed
   repair  repair_sheet.py on each such strip leaves the frames it was not asked to touch as they were, and the
-          check after it finds the feature again in at least the pinned count of the frames it named
+          check after it finds the feature again, and it is there to see (back), in at least the pinned count of
+          the frames it named
   redrawn each kept mark of REDRAWN_PX or more recoloured 30 a channel farther from its patch, drawn a pixel lower,
           or drawn twice as wide in those frames: the check names none of them. A 1-2 px speck a pixel lower touches
           what is beside it (the blob's highlight joins its eye) and is another mark, so it is left out
@@ -47,6 +48,7 @@ SHEETS = [  # name, eye colour, the eye's place on the drawing, the faults a cle
     ("blob", "#222640", "4,7", {("planted", (2, 3, 4))}, {"erased": (10, 10, 9), "recoloured far": (10, 10, 10)}),
 ]
 REDRAWN_PX = 3
+BACK = 0.5                                                # a mark is back when this share of its pixels is (back)
 
 
 def keep_faults(lines, frames, feature=None):
@@ -56,6 +58,19 @@ def keep_faults(lines, frames, feature=None):
         if line.startswith("keep:") and (feature is None or f"'feature {feature}'" in line):
             out |= pac.fault_frames([line], {"idle": frames}).get("idle", set())
     return out
+
+
+def back(fixed, clean, mark):
+    """Whether a repaired frame shows the mark again where the untouched frame drew it: BACK of its pixels, within 1 px,
+    in a colour under MARK_CONTRAST off the untouched frame's. The check's own word is not enough: until 0.1.45 the
+    repair drew an eye and then painted it over as a piece added, and the check let the bare face pass as a blink."""
+    H, W = len(fixed), len(fixed[0])
+    at = [(y, x) for y, x in mark["pixels"] if clean[y][x] is not None]   # a part's place holds air at its edge
+    rgb = [_rgb(clean[y][x]) for y, x in at]
+    near = [any(fixed[v][u] is not None and max(abs(a - b) for a, b in zip(_rgb(fixed[v][u]), want)) < pac.MARK_CONTRAST
+                for v in range(max(0, y - 1), min(H, y + 2)) for u in range(max(0, x - 1), min(W, x + 2)))
+            for (y, x), want in zip(at, rgb)]
+    return sum(near) >= BACK * len(near)
 
 
 def _rgb(colour):
@@ -182,7 +197,7 @@ def run_sheet(name, eye, eye_at, clean_pin, pins, folder):
                 errors.append(f"{name}: repairing feature {f['id']} {kind} changed a frame it was not asked to")
             still = keep_faults(pac.check({"idle": out}, spec), out, f["id"])
             t[2] += len(got & set(pattern))
-            t[3] += len((got & set(pattern)) - still)
+            t[3] += sum(back(out[k], frames[k], where[k]) for k in (got & set(pattern)) - still)
         if f["kind"] != "mark" or f["px"] < REDRAWN_PX:
             continue
         for kind, change in REDRAWN.items():
