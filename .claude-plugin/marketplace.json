@@ -8,7 +8,7 @@
     {
       "name": "limberpix",
       "source": "./",
-      "description": "Two skills for pixel-art sprite animation: pixel-anim-check (find and repair what a generated sheet loses between frames, and a measured check for broken motion, with a contact sheet and GIF) and pixel-animate (a method to animate creatures from one drawing, with a body-part cutter)."
+      "description": "Three skills for pixel-art characters: pixel-character (draw a new character that fits its game, with a script that reads the look off a screenshot), pixel-anim-check (find and repair what a generated sheet loses between frames, and a measured check for broken motion, with a contact sheet and GIF) and pixel-animate (a method to animate creatures from one drawing, with a body-part cutter)."
     }
   ]
 }

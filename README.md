@@ -14,7 +14,7 @@
 <p align="center">
   <a href="https://github.com/Limberpix/frames/actions/workflows/selftest.yml"><img src="https://img.shields.io/github/actions/workflow/status/Limberpix/frames/selftest.yml?branch=main&style=flat-square&label=selftest" alt="selftest"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="License: MIT"></a>
-  <img src="https://img.shields.io/badge/version-0.1.45-informational?style=flat-square" alt="Version 0.1.45">
+  <img src="https://img.shields.io/badge/version-0.1.46-informational?style=flat-square" alt="Version 0.1.46">
   <img src="https://img.shields.io/badge/python-3.11%2B-3776ab?style=flat-square&logo=python&logoColor=white" alt="Python 3.11+">
   <img src="https://img.shields.io/badge/NumPy-013243?style=flat-square&logo=numpy&logoColor=white" alt="NumPy">
   <img src="https://img.shields.io/badge/Pillow-imaging-6d4aff?style=flat-square" alt="Pillow">
@@ -39,7 +39,7 @@
 <p align="center">
   <a href="#-how-it-works"><b>How it works</b></a> ·
   <a href="#-quick-start"><b>Quick start</b></a> ·
-  <a href="#-two-skills"><b>Two skills</b></a> ·
+  <a href="#-three-skills"><b>Three skills</b></a> ·
   <a href="#-gallery"><b>Gallery</b></a> ·
   <a href="#-install"><b>Install</b></a> ·
   <a href="docs/usage.md"><b>Docs</b></a>
@@ -85,7 +85,15 @@ image model: the sheet with the drawing already in cell 1, and a prompt that nam
 idles the marks lost before the repair went from 98 to 17, and the design held on every pose:
 [PROMPTS.md](skills/pixel-anim-check/PROMPTS.md).
 
-## 🧩 Two skills
+## 🧩 Three skills
+
+### [pixel-character](skills/pixel-character/SKILL.md)
+
+Draw a new character that fits its game: read the pixel size, the figure's height and the light off a screenshot, pick
+one of five measured looks, then silhouette, tones, face and layers ready to animate.
+
+**Script:** `read_look.py`<br>
+**Ask:** *"Draw a hero for this game"*, with a screenshot
 
 ### [pixel-anim-check](skills/pixel-anim-check/SKILL.md)
 
@@ -168,11 +176,11 @@ Every example with the commands that rebuild it: [examples/README.md](examples/R
 <summary><b>Codex, other agents, command line only</b></summary>
 <br>
 
-**Codex:** install both skills with its skill installer, then start a new turn and call `$pixel-animate` or
-`$pixel-anim-check`:
+**Codex:** install the skills with its skill installer, then start a new turn and call `$pixel-character`,
+`$pixel-animate` or `$pixel-anim-check`:
 
 ```
-$skill-installer install https://github.com/Limberpix/frames/tree/main/skills/pixel-animate and https://github.com/Limberpix/frames/tree/main/skills/pixel-anim-check
+$skill-installer install https://github.com/Limberpix/frames/tree/main/skills/pixel-character and https://github.com/Limberpix/frames/tree/main/skills/pixel-animate and https://github.com/Limberpix/frames/tree/main/skills/pixel-anim-check
 ```
 
 **Any agent:** copy `skills/*` into its skills folder (`~/.claude/skills/`, `~/.codex/skills/`, or a project's
@@ -211,7 +219,7 @@ not rank motion. The full list of limits: [docs/usage.md](docs/usage.md#limitati
 |---|---|
 | [docs/usage.md](docs/usage.md) | Every option, sample output, use from code, limits, troubleshooting |
 | [examples/README.md](examples/README.md) | Every example with its pictures and commands |
-| [pixel-anim-check/SKILL.md](skills/pixel-anim-check/SKILL.md) · [pixel-animate/SKILL.md](skills/pixel-animate/SKILL.md) | What each skill tells the agent to do |
+| [pixel-character/SKILL.md](skills/pixel-character/SKILL.md) · [pixel-anim-check/SKILL.md](skills/pixel-anim-check/SKILL.md) · [pixel-animate/SKILL.md](skills/pixel-animate/SKILL.md) | What each skill tells the agent to do |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | What is done and what is next |
 | [CHANGELOG.md](CHANGELOG.md) · [CONTRIBUTING.md](CONTRIBUTING.md) | Changes, and how to change it |
 

@@ -32,6 +32,7 @@ python skills/pixel-animate/body_parts_selftest.py
 python skills/pixel-animate/pose.py --selftest
 python skills/pixel-animate/creature_map_selftest.py
 python skills/pixel-animate/shrink_selftest.py
+python skills/pixel-character/read_look.py --selftest
 python skills/pixel-anim-check/prepare_sheet.py --selftest
 python skills/pixel-anim-check/repair_sheet.py --selftest
 python skills/pixel-anim-check/fix_sheet.py --selftest

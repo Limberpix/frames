@@ -1,6 +1,6 @@
 # Using Limberpix Frames
 
-The full reference for the two skills and their command-line tools. The [README](../README.md) has the short version.
+The full reference for the three skills and their command-line tools. The [README](../README.md) has the short version.
 Every command here runs from the repo root, and each is one line, so it pastes into bash, PowerShell and cmd alike.
 
 - [Requirements](#requirements)
@@ -38,7 +38,7 @@ Every command here runs from the repo root, and each is one line, so it pastes i
   let through is named in the workflow with its reason, and only until a release fixes it.
 - Claude Code or Codex, if you want an agent to use the skills. The scripts also run on their own.
 
-Both skills work with any engine or art tool: they read and write plain PNGs and GIFs.
+The skills work with any engine or art tool: they read and write plain PNGs and GIFs.
 
 ## Install
 
@@ -49,16 +49,16 @@ Both skills work with any engine or art tool: they read and write plain PNGs and
 /plugin install limberpix@limberpix
 ```
 
-Plugin skills are namespaced, so they show up as `limberpix:pixel-animate` and `limberpix:pixel-anim-check`.
+Plugin skills are namespaced, so they show up as `limberpix:pixel-character`, `limberpix:pixel-animate` and `limberpix:pixel-anim-check`.
 
-**2. As Codex skills.** In Codex, ask its skill installer for the two folders, then start a new turn:
+**2. As Codex skills.** In Codex, ask its skill installer for the three folders, then start a new turn:
 
 ```
-$skill-installer install https://github.com/Limberpix/frames/tree/main/skills/pixel-animate and https://github.com/Limberpix/frames/tree/main/skills/pixel-anim-check
+$skill-installer install https://github.com/Limberpix/frames/tree/main/skills/pixel-character and https://github.com/Limberpix/frames/tree/main/skills/pixel-animate and https://github.com/Limberpix/frames/tree/main/skills/pixel-anim-check
 ```
 
 They land in `~/.codex/skills/` (or `$CODEX_HOME/skills`). Or copy them there yourself:
-`mkdir -p ~/.codex/skills && cp -R frames/skills/pixel-animate frames/skills/pixel-anim-check ~/.codex/skills/`.
+`mkdir -p ~/.codex/skills && cp -R frames/skills/pixel-* ~/.codex/skills/`.
 
 **3. As plain skills.** Copy the skill folders into your personal skills folder, or into one project's:
 
@@ -66,7 +66,7 @@ They land in `~/.codex/skills/` (or `$CODEX_HOME/skills`). Or copy them there yo
 git clone https://github.com/Limberpix/frames
 skills_dir="$HOME/.claude/skills"                  # or "$PWD/your-project/.claude/skills"
 mkdir -p "$skills_dir"
-cp -R frames/skills/pixel-animate frames/skills/pixel-anim-check "$skills_dir/"
+cp -R frames/skills/pixel-* "$skills_dir/"
 ```
 
 On Windows PowerShell, from the folder that holds `frames`:
@@ -74,10 +74,10 @@ On Windows PowerShell, from the folder that holds `frames`:
 ```powershell
 $skillsDir = Join-Path $HOME '.claude/skills'
 New-Item -ItemType Directory -Force -Path $skillsDir | Out-Null
-Copy-Item -Recurse -Force -Path 'frames/skills/pixel-animate', 'frames/skills/pixel-anim-check' -Destination $skillsDir
+Copy-Item -Recurse -Force -Path 'frames/skills/pixel-character', 'frames/skills/pixel-animate', 'frames/skills/pixel-anim-check' -Destination $skillsDir
 ```
 
-Check for `pixel-animate/SKILL.md` and `pixel-anim-check/SKILL.md` under that target folder.
+Check for `pixel-character/SKILL.md`, `pixel-animate/SKILL.md` and `pixel-anim-check/SKILL.md` under that target folder.
 
 A copied skill does not update itself: copy again after every pull.
 
@@ -96,6 +96,11 @@ You do not need the commands. Ask for the work, for example "animate this fox's 
 "check walk.png before I put it in the game". Claude loads the right skill, runs the scripts and looks at the
 pictures they write.
 
+- **pixel-character** draws a new figure that belongs in its game. `read_look.py` reads the size of one art pixel, a
+  figure's height, the light and the main hues off a screenshot, and the height, colours, specks and outer edge off your
+  own transparent drawing. On 70 store pictures read whole it was right on 32, said it doubted 36 and was wrong on 2;
+  with a box around one figure it was right on 10 of 10. The method is in
+  [`skills/pixel-character/SKILL.md`](../skills/pixel-character/SKILL.md).
 - **pixel-animate** cuts a drawing into layers and moves them by whole pixels, with `pose.py` or a script of its own.
   Its page is short: what makes a loop feel alive, and what keeps the drawing whole. The detail sits beside it, read
   when needed: `RIG.md` (cutting, posing, shrinking a large reference on one fixed grid) and `MOTION.md` (holds, wings,
@@ -110,11 +115,11 @@ pictures they write.
 
 ## In Codex
 
-The same two skills, read from the same `SKILL.md` files. Ask for the work in words, or name a skill with `$`:
+The same three skills, read from the same `SKILL.md` files. Ask for the work in words, or name a skill with `$`:
 `$pixel-animate animate this fox's idle and walk from fox.png`, `$pixel-anim-check check walk.png`. Each skill
 folder carries `agents/openai.yaml` (the name, the one-line description and the starting prompt Codex shows). The
 commands in the skills write the scripts' folder as `${CLAUDE_SKILL_DIR}`, which only Claude Code fills in: in Codex
-it is the folder the skill was installed to, `~/.codex/skills/<skill>`. Both skills pass Codex's own skill validator
+it is the folder the skill was installed to, `~/.codex/skills/<skill>`. The skills pass Codex's own skill validator
 (`quick_validate.py`); their descriptions stay under its 1024 characters, which `tests/manifest_test.py` checks in
 CI with the validator's other rules.
 

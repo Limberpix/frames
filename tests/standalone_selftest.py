@@ -1,4 +1,4 @@
-"""Run the distributed commands with only the two skill directories installed."""
+"""Run the distributed commands with only the skill directories installed."""
 from pathlib import Path
 import shutil
 import subprocess
@@ -11,13 +11,14 @@ def main():
     failed = False
     with tempfile.TemporaryDirectory() as tmp:
         skills = Path(tmp) / "skills"
-        for name in ("pixel-anim-check", "pixel-animate"):
+        for name in ("pixel-anim-check", "pixel-animate", "pixel-character"):
             shutil.copytree(source / name, skills / name, ignore=shutil.ignore_patterns("__pycache__"))
         scripts = [skills / "pixel-anim-check" / name for name in ("pixel_anim_check.py", "prepare_sheet.py",
                                                                     "repair_sheet.py", "fix_sheet.py",
                                                                     "sheet_prompt.py")]
         for name in ("body_parts", "creature_map", "shrink", "pose"):
             scripts.append(skills / "pixel-animate" / (name + ".py"))
+        scripts.append(skills / "pixel-character" / "read_look.py")
         for script in scripts:
             result = subprocess.run([sys.executable, "-I", "-B", "-X", "utf8", "-W", "error::DeprecationWarning",
                                      str(script), "--selftest"], cwd=tmp, capture_output=True, text=True, encoding="utf-8")

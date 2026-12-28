@@ -6,6 +6,15 @@ Versions are numbered major.minor.patch, and every update to main raises it: an 
 `python tools/version.py bump patch` before the commit. Claude Code gives installed users a new copy only when the
 version in `.claude-plugin/plugin.json` changes: commits pushed without it never reach them.
 
+## [0.1.46] - 2026-12-29
+
+### Added
+- **`pixel-character`, a skill for drawing a new character that fits its game.** It starts from the look: the size of one
+  art pixel, how tall a figure stands, its light and its tones, read off a screenshot by `read_look.py` or taken from a
+  table of five looks measured on store pictures of today's pixel games. Then silhouette, tones in whole areas, the face
+  at each size, layers ready for pixel-animate, and what an attack's poses need.
+- `read_look.py` says when it doubts itself: a store picture is a JPEG, and its 8-pixel squares can pass for art pixels.
+
 ## [0.1.45] - 2026-12-28
 
 ### Added

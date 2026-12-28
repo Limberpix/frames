@@ -107,6 +107,9 @@ jobs:
       - name: shrink selftest
         run: python -I $PYW skills/pixel-animate/shrink_selftest.py
 
+      - name: read_look selftest
+        run: python -I $PYW skills/pixel-character/read_look.py --selftest
+
       - name: Selftests work from a clean skill installation
         run: python -I -B tests/standalone_selftest.py
 

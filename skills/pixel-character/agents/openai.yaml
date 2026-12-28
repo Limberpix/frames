@@ -1,0 +1,4 @@
+interface:
+  display_name: "Pixel Character"
+  short_description: "Draw a new pixel-art character that fits its game"
+  default_prompt: "Use $pixel-character to draw a new character for this game from its screenshot."
