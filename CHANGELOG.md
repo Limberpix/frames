@@ -6,6 +6,12 @@ Versions are numbered major.minor.patch, and every update to main raises it: an 
 `python tools/version.py bump patch` before the commit. Claude Code gives installed users a new copy only when the
 version in `.claude-plugin/plugin.json` changes: commits pushed without it never reach them.
 
+## [0.1.47] - 2026-12-30
+
+### Changed
+- pixel-animate: a large effect needs a new picture on every frame or every second one, how to get them from an image
+  model, and when the effect starts, peaks and falls.
+
 ## [0.1.46] - 2026-12-29
 
 ### Added

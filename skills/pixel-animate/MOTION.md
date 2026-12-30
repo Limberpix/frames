@@ -354,6 +354,12 @@ own choice, from its showcase, judged by one person.
     trail fades over 1-2 frames in darker tones. Other common timings: a fire of 6 frames × 100 ms with a 50 ms
     glint, a jet's thrust 2 × 50 ms and a propeller 4 × 50 ms, a round blast in 3 frames and a hit flash as two
     frames swapped fast or a colour swap.
+  - **A large effect** (a burst, a wave, a pillar of fire, longer than about 6 frames) needs a new picture on every frame
+    or every second one. Four or five key stages held 4-8 frames each read as stutter, however well they are drawn. Ask
+    the image model for sixteen consecutive frames of one motion on one square sheet, not for stages, and read one
+    in-between from the optical flow of each pair before the picture goes onto the pixel grid.
+  - It starts with the weapon or the hand, never ahead of it, reaches its largest within 2-5 frames of the contact, and
+    spends the rest of its time falling.
   - A charge glow may light the creature's own pixels within a few px of its source, no further (Glow, above).
 
 ### 3.13 Actions and attacks
